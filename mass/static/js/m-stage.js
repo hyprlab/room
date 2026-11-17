@@ -1,12 +1,13 @@
 /* What happens around the stage: the top bar (timer, recording, lock,
  * breakout room name, reconnecting), the view menu, full screen, picture in
  * picture, who is speaking, and tiles going when people leave. */
-import { M, on, emit, state, everyone } from "./m-core.js";
+import { M, on, emit, state, everyone, isHost } from "./m-core.js";
 import { pref, setPref } from "./m-prefs.js";
 import { dropTile, speaking, refresh } from "./m-tiles.js";
 import { heard, featured } from "./m-order.js";
 import { schedule, setView } from "./m-layout.js";
 import { toastError } from "./toast.js";
+import { joinSound, leaveSound } from "./m-sound.js";
 
 var $ = function (id) { return document.getElementById(id); };
 var mtg = $("mtg");
@@ -50,6 +51,15 @@ on("prefs", topBar);
 on("gone", function () { clearInterval(timer); });
 on("reconnecting", function (yes) { $("mtg-reconnecting").hidden = !yes; });
 on("left", function (e) { if (e.participant) dropTile(e.participant.identity); });
+
+// The host's choices: a chime as people come and go, the count of people.
+on("joined", function () { if (state("sound_on_join")) joinSound(); });
+on("left", function () { if (state("sound_on_join")) leaveSound(); });
+function count() {
+  var badge = document.querySelector("#btn-people .tbtn-badge");
+  if (badge && state("show_count") === false && !isHost()) badge.hidden = true;
+}
+["meta", "joined", "left", "connected"].forEach(function (name) { on(name, count); });
 on("moving", function () {
   Array.from(document.querySelectorAll(".tile")).forEach(function (t) { if (t.dataset.id !== M.me) dropTile(t.dataset.id); });
 });
