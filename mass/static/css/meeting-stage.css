@@ -61,7 +61,7 @@
 @keyframes pop-in { from { transform: scale(.3); opacity: 0; } }
 
 /* ————— Speaker view ————— */
-.stage[data-view="speaker"] .stage-strip { display: flex; justify-content: center; flex: none; }
+.stage[data-view="speaker"] .stage-strip { display: flex; justify-content: safe center; flex: none; }
 .stage[data-view="speaker"] .stage-strip .tile { width: 160px; height: 90px; flex: none; }
 .stage[data-view="speaker"] .stage-grid .tile { width: var(--tw); height: var(--th); }
 
@@ -87,6 +87,7 @@
 .stage.is-sharing .stage-strip .tile { width: 100%; height: auto; aspect-ratio: 16 / 9; flex: none; }
 
 /* ————— Paging ————— */
+.stage.is-paged .stage-grid { padding-bottom: 30px; }
 .pager-btn {
   position: absolute; top: 50%; transform: translateY(-50%); z-index: 4;
   width: 40px; height: 64px; border-radius: 10px; display: grid; place-items: center;

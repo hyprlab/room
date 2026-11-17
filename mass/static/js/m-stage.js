@@ -80,8 +80,16 @@ function syncViewMenu() {
   $("opt-hide-novideo").classList.toggle("is-active", !!pref("hide_non_video"));
 }
 
+// Choosing in the view menu closes it (menus.js leaves a menu open for clicks inside).
+function closeViewMenu() {
+  var menu = document.querySelector(".mtg-viewmenu");
+  menu.classList.remove("is-open");
+  menu.querySelector(".menupop").hidden = true;
+  menu.querySelector(".menubtn").setAttribute("aria-expanded", "false");
+}
+
 document.querySelectorAll(".menuopt[data-view]").forEach(function (b) {
-  b.addEventListener("click", function () { setView(b.dataset.view); });
+  b.addEventListener("click", function () { setView(b.dataset.view); closeViewMenu(); });
 });
 $("opt-hide-self").addEventListener("click", function () { setPref("hide_self", !pref("hide_self")); syncViewMenu(); });
 $("opt-hide-novideo").addEventListener("click", function () {
@@ -106,6 +114,7 @@ on("fullscreen", fullscreen);
 
 $("opt-pip").hidden = !document.pictureInPictureEnabled;
 $("opt-pip").addEventListener("click", function () {
+  closeViewMenu();
   var tile = document.querySelector('.tile[data-id="' + (featured() || "") + '"] video') ||
     document.querySelector(".tile.has-video video");
   if (!tile) { toastError(new Error("Nobody's video is on to show.")); return; }

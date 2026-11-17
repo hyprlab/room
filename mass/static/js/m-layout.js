@@ -28,22 +28,25 @@ export function pageSize() {
   return pref("gallery_size") || 25;
 }
 
-// The largest 16:9 tile that fits n of them in the box.
-function fit(n, width, height, gap) {
+// The largest tile of this shape (width / height) that fits n of them in the box.
+function fit(n, width, height, gap, ratio) {
   var best = { w: 0, h: 0 };
   for (var cols = 1; cols <= n; cols++) {
     var rows = Math.ceil(n / cols);
-    var w = Math.min((width - (cols - 1) * gap) / cols, ((height - (rows - 1) * gap) / rows) * 16 / 9);
-    if (w > best.w) best = { w: w, h: w * 9 / 16 };
+    var w = Math.min((width - (cols - 1) * gap) / cols, ((height - (rows - 1) * gap) / rows) * ratio);
+    if (w > best.w) best = { w: w, h: w / ratio };
   }
   return best;
 }
 
+// 16:9, except a phone held upright, where taller tiles fill the screen two by two.
 function size(box, n) {
   var gap = phone() ? 4 : 6;
-  var size = fit(Math.max(n, 1), box.clientWidth - gap * 2, box.clientHeight - gap * 2, gap);
-  box.style.setProperty("--tw", Math.floor(size.w) + "px");
-  box.style.setProperty("--th", Math.floor(size.h) + "px");
+  var upright = phone() && box.clientHeight > box.clientWidth;
+  var ratio = upright ? (n === 1 ? box.clientWidth / Math.max(box.clientHeight, 1) : 3 / 4) : 16 / 9;
+  var found = fit(Math.max(n, 1), box.clientWidth - gap * 2, box.clientHeight - gap * 2, gap, ratio);
+  box.style.setProperty("--tw", Math.floor(found.w) + "px");
+  box.style.setProperty("--th", Math.floor(found.h) + "px");
 }
 
 // Put exactly these tiles in this box, in this order, moving as few as possible.
@@ -87,6 +90,7 @@ function gallery(ids) {
   prev.hidden = page === 0;
   next.hidden = page >= pages - 1;
   dots.hidden = pages < 2;
+  stage.classList.toggle("is-paged", pages > 1);
   dots.textContent = (page + 1) + " / " + pages;
   place(grid, shown);
   place(strip, []);
@@ -101,6 +105,7 @@ function speakerView(ids) {
   place(grid, [main]);
   place(strip, others);
   prev.hidden = next.hidden = dots.hidden = true;
+  stage.classList.remove("is-paged");
   size(grid, 1);
   return [main].concat(others);
 }
@@ -110,6 +115,7 @@ function shareView(ids, list) {
   place(grid, []);
   place(strip, shown);
   prev.hidden = next.hidden = dots.hidden = true;
+  stage.classList.remove("is-paged");
   if (list.length) showShare(list);
   return shown;
 }

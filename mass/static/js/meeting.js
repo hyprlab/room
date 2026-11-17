@@ -2,6 +2,7 @@
  * sets itself up on import and talks to the others through m-core.js's
  * bus; this one starts the page at the pre-join screen. */
 import "./dialogs.js";
+import "./menus.js";
 import { M, on } from "./m-core.js";
 import { loadPrefs } from "./m-prefs.js";
 import "./m-audio.js";

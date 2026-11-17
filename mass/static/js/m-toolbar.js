@@ -10,12 +10,15 @@ import { toast, toastError } from "./toast.js";
 var $ = function (id) { return document.getElementById(id); };
 var micBtn = $("btn-mic"), camBtn = $("btn-cam"), shareBtn = $("btn-share");
 
+// LiveKit reports the sources I may publish as protocol numbers.
+var SOURCE_NUMBER = { camera: 1, microphone: 2, screen_share: 3, screen_share_audio: 4 };
+
 function allowed(source) {
-  if (!M.room) return true;
-  var rights = M.room.localParticipant.permissions;
+  var rights = M.room && M.room.localParticipant.permissions;
   if (!rights) return true;
-  return (rights.canPublishSources || []).length === 0 && rights.canPublish ||
-    (rights.canPublishSources || []).indexOf(source) !== -1;
+  var list = rights.canPublishSources || [];
+  if (!rights.canPublish) return false;
+  return !list.length || list.indexOf(SOURCE_NUMBER[source]) !== -1 || list.indexOf(source) !== -1;
 }
 
 function label(btn, text) { btn.querySelector(".tbtn-text").textContent = text; }
