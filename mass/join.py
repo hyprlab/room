@@ -133,8 +133,21 @@ def join(code):
         sessions.admit(att)
     else:
         att.status = "waiting"
+    stood_in = _take_back_host(live, att) if owner else []
     db.session.commit()
+    if stood_in:
+        sessions.publish(live)
     return jsonify(_answer(live, att))
+
+
+def _take_back_host(live, owner: Attendee) -> list[Attendee]:
+    """The owner is back: whoever stood in as host while they were away
+    carries on as a co-host, so there is one host again."""
+    others = live.attendees.filter(Attendee.role == "host", Attendee.id != owner.id).all()
+    for other in others:
+        other.role = "cohost"
+        sessions.update_rights(other)
+    return others
 
 
 def _answer(live, att: Attendee) -> dict:

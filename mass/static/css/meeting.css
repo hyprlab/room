@@ -137,6 +137,7 @@ html:has(.mtg-page) { scrollbar-gutter: auto; }
 /* ————— Phones ————— */
 @media (max-width: 760px) {
   .prejoin-card { grid-template-columns: 1fr; gap: 18px; }
+  .pj-preview { aspect-ratio: 4 / 3; }
   .pj-avatar span, .tile-avatar span { width: 72px; height: 72px; font-size: 26px; }
   .pj-meter { bottom: 70px; }
   :root { --bar-h: 64px; --top-h: 48px; }

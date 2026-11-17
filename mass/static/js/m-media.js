@@ -5,7 +5,7 @@
 import {
   Track, VideoPresets, ScreenSharePresets, createLocalAudioTrack, createLocalVideoTrack, createAudioAnalyser
 } from "livekit-client";
-import { M, emit } from "./m-core.js";
+import { M, emit, state, isHost } from "./m-core.js";
 import { local, pref } from "./m-prefs.js";
 
 export var media = { mic: null, cam: null, micOn: true, camOn: true, problem: "" };
@@ -112,6 +112,8 @@ export function isOn(kind) {
 export function publishPreview() {
   var lp = M.room.localParticipant;
   var jobs = [];
+  // The host may have turned on "mute on entry" since this page loaded.
+  if (state("mute_on_entry") && !isHost()) media.micOn = false;
   if (media.mic) {
     jobs.push(lp.publishTrack(media.mic, Object.assign({ source: Track.Source.Microphone }, publishOptions()))
       .then(function () { if (!media.micOn) return media.mic.mute(); }));
