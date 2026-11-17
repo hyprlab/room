@@ -10,23 +10,53 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-blue" alt="AGPL-3.0 license"></a>
 </p>
 
-MASS is a self-hosted web app that runs in one Docker container with its data
-in a single SQLite volume.
+MASS is a video meeting server you run on your own computer, for the day the
+usual service is down or out of reach. Up to 50 people meet with cameras,
+microphones and shared screens, from any modern browser on a computer or
+phone. Guests need no account and no app: they open the link, type a name and
+join.
 
 ## Features
 
-- Accounts with a first-run setup wizard; the first account is the admin
-- Light and dark themes that follow the system
+- **Meetings for 50**: gallery view of 9 to 49 per page, speaker view, pinning
+  and spotlight, hide self or non-video tiles, full screen, picture in picture
+- **Joining by link**: the passcode travels in the link; a camera and
+  microphone preview with device choice; a waiting room, locking and a
+  participant limit when the host wants them
+- **Host controls**: mute one or all, ask to unmute or start video, stop
+  video, make host or co-host, rename, put in the waiting room, remove, claim
+  host with a host key, and a Security menu for what participants may do
+- **Sharing**: screens with their sound, several at once if allowed, a shared
+  whiteboard, and drawing on someone else's shared screen
+- **Talking**: chat to everyone, the hosts or one person, with files, replies,
+  reactions and saving; emoji reactions, raised hands and yes, no, slower,
+  faster and away
+- **Polls**, **breakout rooms** (automatic, manual or by choice, with
+  broadcasts, help requests, a timer and a countdown) and **live captions**
+  with a saved transcript
+- **Recording** in the browser, uploaded to the server as it goes
+- **Backgrounds**: blur, pictures or your own image, and low-light correction
+- **For hosts**: instant and scheduled meetings (repeating, calendar files,
+  invitations), a personal room with a permanent ID, recordings, attendance
+  reports with chat, polls and transcripts
+- **For admins**: a setup wizard, users, a dashboard of live meetings
+- Works on phones: a two-by-two gallery, swiping between pages, and a toolbar
+  that fits
 
 ## Install with Docker Compose
 
 ```sh
+mkdir mass && cd mass
 curl -O https://raw.githubusercontent.com/hyprlab/mass/main/docker-compose.yml
+printf 'MASS_HOST=192.168.1.20\nMASS_HOST_IP=192.168.1.20\n' > .env   # this computer's address
 docker compose up -d
 ```
 
-Then open http://localhost:8104. The first visit opens the setup wizard.
-Configuration is covered in [docs/DOCUMENTATION.md](docs/DOCUMENTATION.md).
+Then open https://192.168.1.20:8443 (your address) and accept the
+certificate warning once. The first visit opens the setup wizard. HTTPS with
+a real certificate, ports, the firewall, joining from the internet and how
+much bandwidth 50 people need are in
+[docs/DOCUMENTATION.md](docs/DOCUMENTATION.md).
 
 ## Documentation
 

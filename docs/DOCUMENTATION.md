@@ -4,46 +4,147 @@ Installing, configuring and running MASS.
 
 ## Installing
 
-MASS runs as one Docker container with its data in one volume.
+MASS is three containers on one computer: the app, the media server
+([LiveKit](https://livekit.io)) and the HTTPS front door
+([Caddy](https://caddyserver.com)). Browsers only allow the camera and
+microphone on HTTPS, so people join at `https://<address>:8443`.
 
 ```sh
 mkdir mass && cd mass
 curl -O https://raw.githubusercontent.com/hyprlab/mass/main/docker-compose.yml
+# This computer's address on the network, as the others reach it:
+printf 'MASS_HOST=192.168.1.20\nMASS_HOST_IP=192.168.1.20\n' > .env
 docker compose up -d
 ```
 
-Open `http://<host>:8100`. The first visit opens the setup wizard, which
-creates the admin account. There is no default account or password.
-Changing a password, in Settings > Account or by an admin's reset, signs the
-account out everywhere else; the session that changed it stays signed in.
+Open `https://<MASS_HOST>:8443`. The first visit opens the setup wizard,
+which creates the admin account. There is no default account or password.
+On this computer itself, `http://localhost:8104` also works without a
+certificate, because browsers treat `localhost` as secure.
 
 From a clone of the repository, `docker compose up -d --build` builds the
-image from source instead: `docker-compose.override.yml` is picked up
+app's image from source instead: `docker-compose.override.yml` is picked up
 automatically.
+
+## Joining a meeting
+
+Nobody needs an account to join. A host signs in, starts or schedules a
+meeting and shares its link, which carries the meeting ID and passcode. The
+link opens a page with a camera and microphone preview and a name field;
+one click joins. The name is remembered in that browser, and "Join straight
+away next time" skips the preview.
+
+Signed-in hosts get the portal: instant meetings, scheduling (repeating
+meetings, a calendar file, the invitation text), a personal meeting room
+with its own permanent ID, recordings, and reports of who attended. Admins
+also get the dashboard of live meetings and user management.
+
+## HTTPS and certificates
+
+With no other settings, Caddy signs a certificate itself. Each browser warns
+once ("not private" or "not secure"); choose to continue and the meeting
+works. To stop the warning on a computer you manage, trust Caddy's root
+certificate:
+
+```sh
+docker cp mass-caddy:/data/caddy/pki/authorities/local/root.crt mass-root.crt
+```
+
+and add `mass-root.crt` to that computer's trusted certificates (on a phone,
+install it as a profile).
+
+With a domain name pointing at this computer, Caddy gets a free Let's
+Encrypt certificate instead, and nobody sees a warning. Ports 80 and 443 must
+reach this computer:
+
+```sh
+MASS_HOST=meet.example.com
+MASS_TLS=you@example.com
+MASS_HTTPS_PORT=443
+MASS_HTTP_PORT=80
+```
+
+## Network and ports
+
+| Port | Protocol | What uses it |
+| --- | --- | --- |
+| `8443` (`MASS_HTTPS_PORT`) | TCP | The site and the media server's signaling, through Caddy |
+| `7882` | UDP | Audio and video. The one that matters most |
+| `7881` | TCP | Audio and video when UDP is blocked |
+| `7880` | TCP | The media server's signaling for `http://localhost` |
+| `8104` (`MASS_PORT`) | TCP | The app over plain HTTP, for this computer and a proxy of your own |
+
+On a LAN, allow `8443/tcp`, `7881/tcp` and `7882/udp` through this
+computer's firewall, for example:
+
+```sh
+sudo ufw allow 8443/tcp && sudo ufw allow 7881/tcp && sudo ufw allow 7882/udp
+```
+
+### From the internet
+
+1. Forward `8443/tcp` (or `443`), `7881/tcp` and `7882/udp` on the router to
+   this computer.
+2. Set `MASS_PUBLIC=1`, so the media server finds and offers its public
+   address, and set `MASS_HOST` to the domain or public address people use.
+3. Run `docker compose up -d`.
+
+The site can also be published through Cloudflare Tunnel (point the tunnel
+at `https://localhost:8443`), but audio and video can't go through a tunnel:
+the media ports still have to be forwarded, with `MASS_PUBLIC=1`.
+
+## Capacity
+
+The media server forwards each camera only to the people looking at it, at
+the size they see it: each camera sends three sizes, and a 25-tile gallery
+gets the smallest. Video for people on another gallery page is paused at the
+server.
+
+On the development machine (4 cores, 16 GB), a load test with 50 cameras
+publishing and 50 viewers each watching a 25-person gallery forwarded
+200 Mbit/s with no measurable packet loss, using about one core.
+
+| Each person needs | Download | Upload |
+| --- | --- | --- |
+| Gallery of 25 | about 4 Mbit/s | 0.5 Mbit/s (1.5 with HD on) |
+| Speaker view | about 1.5 Mbit/s | the same |
+
+The hosting computer needs the sum: about 200 Mbit/s out when 50 people all
+watch a full gallery, a quarter of that in speaker view. That is easy on a
+LAN; over the internet, the hosting connection's upload decides how many
+people can watch a full gallery at once.
 
 ## Configuration
 
-Everything is optional. Put values in a `.env` file next to
-`docker-compose.yml` (`.env.example` lists them all), then
-`docker compose up -d` to apply.
+Everything is optional except `MASS_HOST`, which other computers need. Put
+values in a `.env` file next to `docker-compose.yml` (`.env.example` lists
+them all), then run `docker compose up -d` to apply.
 
 | Variable | Default | What it does |
 | --- | --- | --- |
-| `IMAGE_TAG` | `latest` | The image to run: `latest` for stable, `beta`, or a version to pin |
+| `MASS_HOST` | `localhost` | The name or address people join at; the certificate is made for it |
+| `MASS_HOST_IP` | empty | The address the media server offers browsers. Empty offers every address the computer has |
+| `MASS_PUBLIC` | `0` | `1` when people join over the internet: the media server finds its public address |
+| `MASS_TLS` | `internal` | `internal` for Caddy's own certificate, or an email address for Let's Encrypt |
+| `MASS_HTTPS_PORT`, `MASS_HTTP_PORT` | `8443`, `8180` | Caddy's ports on this computer |
+| `MASS_PORT` | `8104` | The app's plain HTTP port |
+| `MAX_PARTICIPANTS` | `50` | The most people in one meeting, the default for new meetings |
+| `MAX_UPLOAD_MB` | `2048` | The largest chat file or recording upload |
+| `IMAGE_TAG` | `latest` | The app image: `latest` for stable, `beta`, or a version to pin |
 | `APP_NAME` | `MASS` | What the app calls itself |
 | `APP_TAGLINE` | `Self-hosted video meetings for up to 50 people.` | The line under the name on the sign-in page and in About |
 | `SECRET_KEY` | generated | Signs sessions. If unset, one is generated and kept in the volume |
-| `SESSION_COOKIE_SECURE` | `0` | Set to `1` when the app is served over HTTPS |
-| `TRUST_PROXY` | `0` | How many reverse proxies are in front; see below |
+| `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` | generated | The key pair media tokens are signed with; written into the media server's config |
+| `SESSION_COOKIE_SECURE` | `0` | `1` sends the session cookie over HTTPS only (then `http://localhost:8104` can't sign in) |
+| `TRUST_PROXY` | `1` | How many reverse proxies are in front; Caddy is one |
 | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | empty | Cloudflare Turnstile keys; see [Turnstile](#turnstile). Usually set in the app instead |
-| `ALLOW_REGISTRATION` | `1` | Whether anyone can create an account |
-| `WORKER_MINUTES` | `15` | How often background work runs; `0` turns it off |
-| `ITEMS_PER_PAGE` | `40` | Records per page |
-| `DATA_DIR` | `/data` | Where the database lives inside the container |
+| `ALLOW_REGISTRATION` | `1` | Whether anyone can create an account. Guests never need one |
+| `WORKER_MINUTES` | `5` | How often meetings everyone has left are closed; `0` turns it off |
+| `DATA_DIR` | `/data` | Where the database, recordings and shared files live inside the container |
 
-`ALLOW_REGISTRATION`, `WORKER_MINUTES`, `ITEMS_PER_PAGE` and the Turnstile
-keys are only defaults for a fresh install. Once they are changed in Settings
-(under Admin or Security), what is saved there wins.
+`ALLOW_REGISTRATION`, `MAX_PARTICIPANTS` and the Turnstile keys are only
+defaults for a fresh install. Once they are changed in Settings (under Admin
+or Security), what is saved there wins.
 
 ## Turnstile
 
@@ -108,7 +209,9 @@ existing install needs something done by hand; the changelog says what.
 
 ## Backups
 
-Everything is in the volume: the SQLite database and the generated secret key.
+Everything is in the `mass-data` volume: the SQLite database, the generated
+keys, recordings (`/data/recordings`) and files shared in chat
+(`/data/uploads`).
 For a consistent copy while the app runs:
 
 ```sh
@@ -144,15 +247,41 @@ its database, without signing in. The image's `HEALTHCHECK` uses it, so
 
 ## Keyboard
 
-| Key | Where | What it does |
-| --- | --- | --- |
-| Ctrl K, ⌘K or `/` | anywhere | Search |
-| `n` | the list | New record |
-| `j`, `k` | a record | Next, previous |
-| `p`, `d`, `e` | a record | Pin, mark as done, edit |
-| Esc | a dialog | Close it |
+In a meeting:
+
+| Key | What it does |
+| --- | --- |
+| Alt+A | Mute or unmute |
+| Alt+V | Start or stop video |
+| Alt+S | Share the screen |
+| Alt+H, Alt+U | Chat, participants |
+| Alt+Y | Raise or lower your hand |
+| Alt+R | Record |
+| Alt+W | Whiteboard |
+| Alt+C | Captions |
+| Alt+F | Full screen |
+| Alt+Q | Leave |
+| Space (hold) | Talk while muted |
+| Esc | Close a dialog, menu or panel |
 
 ## Troubleshooting
+
+**"Open this meeting over HTTPS to use your camera and microphone."** The
+page was opened over plain HTTP from another computer. Use
+`https://<MASS_HOST>:8443`.
+
+**Everyone connects but sees no video, or the meeting keeps reconnecting.**
+The media ports don't reach this computer. Check the firewall for
+`7882/udp` and `7881/tcp`, and that `MASS_HOST_IP` is the address the others
+reach. From the internet, check the port forwarding and `MASS_PUBLIC=1`.
+
+**"The media server can't be reached."** The `mass-livekit` container isn't
+running: `docker compose logs livekit`. It starts once the app is healthy and
+reads the config the app writes to `/data/livekit.yaml`; another program on
+ports 7880 to 7882 stops it from starting.
+
+**No sound until a click.** Browsers block sound on a page nobody has
+clicked; the meeting shows a button to turn it on.
 
 **"Your session expired. Reload the page and try again."** The CSRF token no
 longer matches, usually because the secret key changed (a new `SECRET_KEY`, or
