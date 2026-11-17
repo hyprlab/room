@@ -7,6 +7,39 @@
 .poll-opt { display: flex; align-items: center; gap: 9px; padding: 8px 10px; border-radius: var(--radius-sm); background: var(--field); border: 1px solid var(--line); cursor: pointer; font-size: 14px; }
 .poll-opt input { accent-color: var(--accent); }
 .poll-edit-q { padding: 10px; border: 1px solid var(--line); border-radius: var(--radius-sm); display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
-.poll-edit-q input, .poll-edit-q select {
+/* The fields of the poll editor and the rooms panel. */
+.poll-edit-q input, .poll-edit-q select, .poll-edit-title, .room-name, .room-broadcast input, .room-num input {
   width: 100%; padding: 7px 9px; border-radius: 8px; background: var(--field); border: 1px solid var(--line); color: var(--ink); font: inherit; font-size: 13.5px;
 }
+fieldset.poll-q { border: 0; padding: 0; margin: 0 0 12px; }
+fieldset.poll-q legend { padding: 0; margin-bottom: 6px; }
+
+/* ————— Results ————— */
+.poll-results { display: flex; flex-direction: column; gap: 2px; margin-top: 6px; }
+.bar-result-label { display: flex; justify-content: space-between; gap: 8px; }
+.bar-result-num { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.poll-voters { margin-top: 6px; font-size: 13px; }
+.poll-voters summary { cursor: pointer; color: var(--muted); font-weight: 600; }
+.poll-voter { margin: 4px 0 0; overflow-wrap: anywhere; }
+.poll-card-head, .room-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.poll-card-head h4 { margin: 0; overflow-wrap: anywhere; }
+
+/* ————— Writing a poll ————— */
+.poll-edit { display: flex; flex-direction: column; gap: 10px; }
+.poll-edit-title { font-weight: 650; }
+.poll-edit-head, .poll-edit-opt { display: flex; align-items: center; gap: 4px; }
+.poll-edit-opts { display: flex; flex-direction: column; gap: 4px; }
+.poll-edit-q .btn { align-self: flex-start; }
+
+/* ————— Breakout rooms ————— */
+.room-card .person { padding: 4px 2px; }
+.room-card select { max-width: 50%; }
+.room-name { font-weight: 700; }
+.room-status { margin: 4px 4px 10px; font-size: 13px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
+.room-options summary { cursor: pointer; font-weight: 650; font-size: 13.5px; }
+.room-options[open] { display: flex; flex-direction: column; gap: 8px; }
+.room-num { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13.5px; color: var(--muted); }
+.room-num input { width: 84px; flex: none; }
+.room-broadcast { display: flex; gap: 6px; margin-top: 4px; }
+.room-choice { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.room-choice h4 { margin: 0; }
