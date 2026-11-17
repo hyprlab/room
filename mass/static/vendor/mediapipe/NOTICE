@@ -1,0 +1,6 @@
+MediaPipe Tasks Vision 1.2.0 (npm @mediapipe/tasks-vision): vision_bundle.mjs and
+wasm/vision_wasm_internal.{js,wasm}, unchanged except the source map comment.
+The selfie segmenter model (selfie_segmenter.tflite, float16) is from
+storage.googleapis.com/mediapipe-models. Both are Copyright Google LLC and
+licensed under the Apache License 2.0, in LICENSE beside this file.
+https://github.com/google-ai-edge/mediapipe
