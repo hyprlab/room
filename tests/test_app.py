@@ -1,7 +1,7 @@
 """What the template guarantees.
 
 These cover what is easy to break while reshaping the app and expensive to
-notice later: the setup gate, CSRF, record ownership, the admin guard, and the
+notice later: the setup gate, CSRF, meeting ownership, the admin guard, and the
 error shapes the client depends on. Add to them rather than replacing them.
 """
 
@@ -27,69 +27,18 @@ def test_setup_runs_once(client, csrf, admin):
 
 
 def test_post_without_csrf_is_refused(client, csrf, admin):
-    resp = client.post("/items", json={"title": "x"})
+    resp = client.post("/meetings", json={"instant": True})
     assert resp.status_code == 400
     assert "error" in resp.get_json()
 
 
-def test_item_round_trip(client, csrf, admin):
-    h = {"X-CSRF": csrf}
-    item = client.post("/items", json={"title": "Write it down", "body": "Later."}, headers=h).get_json()[
-        "item"
-    ]
-    assert client.get(f"/items/{item['id']}").get_json()["item"]["title"] == "Write it down"
-
-    updated = client.post(f"/items/{item['id']}", json={"pinned": True, "done": True}, headers=h).get_json()[
-        "item"
-    ]
-    assert updated["pinned"] and updated["done"]
-
-    deleted = client.post(f"/items/{item['id']}/delete", headers=h).get_json()
-    assert client.get(f"/items/{item['id']}", headers=h).status_code == 404
-
-    restored = client.post("/items/restore", json=deleted["item"], headers=h).get_json()["item"]
-    assert restored["title"] == "Write it down" and restored["pinned"]
-
-
-def test_item_needs_a_title(client, csrf, admin):
-    resp = client.post("/items", json={"title": "   "}, headers={"X-CSRF": csrf})
-    assert resp.status_code == 400
-    assert "title" in resp.get_json()["error"].lower()
-
-
-def test_records_belong_to_their_owner(client, csrf, admin, second_user):
-    mine = client.post("/items", json={"title": "Private"}, headers={"X-CSRF": csrf}).get_json()["item"]
+def test_meetings_belong_to_their_host(client, csrf, admin, second_user):
+    mine = client.post("/meetings", json={"instant": True}, headers={"X-CSRF": csrf}).get_json()["meeting"]
     other, token = second_user
-    assert other.get(f"/items/{mine['id']}", headers={"X-CSRF": token}).status_code == 404
-    assert (
-        other.post(f"/items/{mine['id']}", json={"title": "Stolen"}, headers={"X-CSRF": token}).status_code
-        == 404
-    )
-    assert other.get("/search?q=priv").get_json()["results"] == []
-
-
-def test_search(client, csrf, admin):
-    client.post("/items", json={"title": "Findable 100%"}, headers={"X-CSRF": csrf})
-    assert client.get("/search?q=F").get_json()["results"] == []
-    assert len(client.get("/search?q=fin").get_json()["results"]) == 1
-    # LIKE wildcards in the query are matched literally.
-    assert len(client.get("/search?q=0%25").get_json()["results"]) == 1
-    assert client.get("/search?q=__").get_json()["results"] == []
-
-
-def test_listing_filters_sorts_and_pages(client, csrf, app, admin):
-    h = {"X-CSRF": csrf}
-    for n in range(12):
-        client.post("/items", json={"title": f"Item {n:02d}"}, headers=h)
-    client.post("/admin/instance", json={"items_per_page": 10}, headers=h)
-
-    first = client.get("/?sort=title&view=list").data.decode()
-    assert first.index("Item 00") < first.index("Item 09")
-    assert 'id="load-more"' in first and "Item 11" not in first
-
-    second = client.get("/?sort=title&view=list&page=2&partial=1").data.decode()
-    assert "Item 11" in second and "<aside" not in second
-    assert "That's everything" in second
+    assert other.get(f"/meetings/{mine['id']}.json", headers={"X-CSRF": token}).status_code == 404
+    stolen = other.post(f"/meetings/{mine['id']}", json={"topic": "Stolen"}, headers={"X-CSRF": token})
+    assert stolen.status_code == 404
+    assert "Instant" not in other.get("/meetings").data.decode()
 
 
 def test_admin_routes_refuse_a_plain_account(second_user):
@@ -111,14 +60,14 @@ def test_admin_cannot_delete_or_demote_itself(client, csrf, admin):
     assert client.post("/admin/users/1/toggle-admin", headers=h).status_code == 400
 
 
-def test_deleting_a_user_deletes_their_records(client, csrf, admin, second_user):
+def test_deleting_a_user_deletes_their_meetings(client, csrf, admin, second_user):
     other, token = second_user
-    other.post("/items", json={"title": "Theirs"}, headers={"X-CSRF": token})
+    other.post("/meetings", json={"instant": True}, headers={"X-CSRF": token})
     assert client.post("/admin/users/2/delete", headers={"X-CSRF": csrf}).status_code == 200
-    from mass.models import Item
+    from mass.meeting_models import Meeting
 
     with client.application.app_context():
-        assert Item.query.count() == 0
+        assert Meeting.query.count() == 0
 
 
 def test_instance_settings_are_range_checked(client, csrf, admin):
@@ -158,7 +107,7 @@ def test_failed_sign_ins_are_throttled(client, csrf, admin):
 
 
 def test_errors_are_json_for_the_api_and_a_page_for_people(client, csrf, admin):
-    api = client.get("/items/999", headers={"X-CSRF": csrf})
+    api = client.get("/meetings/999.json", headers={"X-CSRF": csrf})
     assert api.status_code == 404 and "error" in api.get_json()
     page = client.get("/no-such-page")
     assert page.status_code == 404 and b"error-code" in page.data
@@ -166,7 +115,7 @@ def test_errors_are_json_for_the_api_and_a_page_for_people(client, csrf, admin):
 
 def test_signed_out_api_calls_get_json_401(app, admin):
     stranger = app.test_client()
-    resp = stranger.get("/items/1", headers={"Accept": "application/json"})
+    resp = stranger.get("/meetings/1.json", headers={"Accept": "application/json"})
     assert resp.status_code == 401 and "error" in resp.get_json()
 
 
@@ -184,12 +133,12 @@ def test_changelog_renders_in_the_about_tab(client, csrf, admin):
     assert "Changelog" in body and __version__ in body
 
 
-def test_admin_tab_shows_instance_counts(client, csrf, admin):
-    """A dict key named like a dict method ("items") renders as the method in
-    Jinja; the stats must come out as numbers."""
-    client.post("/items", json={"title": "One"}, headers={"X-CSRF": csrf})
+def test_admin_tab_shows_meeting_counts(client, csrf, admin):
+    """A dict key named like a dict method renders as the method in Jinja;
+    the counts must come out as numbers."""
+    client.post("/meetings", json={"instant": True}, headers={"X-CSRF": csrf})
     body = client.get("/").data.decode()
-    assert "1 user · 1 record" in body
+    assert "· 1 meeting</span>" in body
     assert "built-in method" not in body
 
 

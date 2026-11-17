@@ -38,8 +38,13 @@ def imports_of(name: str) -> list[str]:
 
 
 def test_every_import_is_a_relative_path_to_a_module_here():
+    """Or a vendored library, by the bare name the import map gives it."""
+    from mass.templating import VENDORED
+
     for module in JS.glob("*.js"):
         for spec in imports_of(module.name):
+            if spec in VENDORED:
+                continue
             assert re.fullmatch(r"\./[\w-]+\.js", spec), f"{module.name} imports {spec!r}"
             assert (JS / spec[2:]).exists(), f"{module.name} imports {spec}, which is missing"
 
@@ -51,8 +56,13 @@ def test_every_module_is_mapped_to_its_versioned_url(client, csrf, path):
             "/setup", json={"username": "a@example.com", "password": "password1"}, headers={"X-CSRF": csrf}
         )
         client.post("/logout", headers={"X-CSRF": csrf})
+    from mass.templating import VENDORED
+
     mapping, _, _ = page(client, path)
+    vendored = {name: mapping.pop(name) for name in VENDORED}
     assert mapping == {f"/static/js/{m.name}": versioned(m.name) for m in JS.glob("*.js")}
+    for name, path_ in VENDORED.items():
+        assert vendored[name] == f"/static/{path_}?v={int(os.path.getmtime(JS.parent / path_))}"
 
 
 def test_the_entry_and_its_modules_are_versioned_and_preloaded(client, csrf, admin):
@@ -63,7 +73,7 @@ def test_the_entry_and_its_modules_are_versioned_and_preloaded(client, csrf, adm
         name = queue.pop(0)
         if name not in reachable:
             reachable.append(name)
-            queue += [spec[2:] for spec in imports_of(name)]
+            queue += [spec[2:] for spec in imports_of(name) if spec.startswith("./")]
     assert sorted(preloads) == sorted(versioned(name) for name in reachable)
     assert "wizard.js" not in reachable
 

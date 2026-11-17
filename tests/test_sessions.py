@@ -33,13 +33,13 @@ def test_a_new_password_ends_the_other_sessions(app, client, csrf, admin):
         data={"_csrf": tok, "username": "admin@example.com", "password": "password1", "remember": "on"},
     )
     json = {"Accept": "application/json"}
-    assert other.get("/search?q=ab", headers=json).status_code == 200
+    assert other.get("/meetings/0.json", headers=json).status_code == 404  # signed in, nothing there
     resp = client.post(
         "/account/password", json={"current": "password1", "new": "password2"}, headers={"X-CSRF": csrf}
     )
     assert resp.status_code == 200
-    assert client.get("/search?q=ab", headers=json).status_code == 200  # this session stays
-    assert other.get("/search?q=ab", headers=json).status_code == 401  # that one ends, cookie and all
+    assert client.get("/meetings/0.json", headers=json).status_code == 404  # this session stays
+    assert other.get("/meetings/0.json", headers=json).status_code == 401  # that one ends, cookie and all
     # CSRF survives the fresh sign-in.
     assert (
         client.post(

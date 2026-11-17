@@ -65,7 +65,7 @@ def test_turned_on_the_sign_in_page_needs_the_challenge(client, csrf, admin, app
     stranger = app.test_client()
     page = stranger.get("/login")
     assert b'data-sitekey="site-123"' in page.data
-    from tests.conftest import CSRF_RE
+    from tests.conftest_tokens import CSRF_RE
 
     token = CSRF_RE.search(page.data).group(1).decode()
     creds = {"_csrf": token, "username": admin["username"], "password": admin["password"]}
@@ -252,7 +252,7 @@ def test_sign_up_needs_the_challenge_when_on(client, csrf, admin, app):
     stranger = app.test_client()
     page = stranger.get("/register")
     assert b'data-sitekey="site-123"' in page.data
-    from tests.conftest import CSRF_RE
+    from tests.conftest_tokens import CSRF_RE
 
     token = CSRF_RE.search(page.data).group(1).decode()
     form = {"_csrf": token, "username": "n@example.com", "password": "password1", "confirm": "password1"}

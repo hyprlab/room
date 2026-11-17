@@ -1,4 +1,7 @@
-"""Per-user preferences (POST /settings) and changing one's own password."""
+"""Per-user settings (POST /settings), the picture, the host key, and
+changing one's own password."""
+
+import io
 
 import pytest
 
@@ -14,11 +17,12 @@ def test_settings_answers_ok_and_an_empty_body_changes_nothing(app, post, admin)
     before = me(app)
     assert post("/settings").get_json() == {"ok": True}
     after = me(app)
-    assert (after.name, after.theme, after.view_mode, after.infinite_scroll) == (
+    assert (after.name, after.theme, after.timezone, after.prefs_json, after.defaults_json) == (
         before.name,
         before.theme,
-        before.view_mode,
-        before.infinite_scroll,
+        before.timezone,
+        before.prefs_json,
+        before.defaults_json,
     )
 
 
@@ -61,26 +65,103 @@ def test_theme(app, client, post, admin, theme, stored):
     assert f'data-theme-pref="{stored}"' in client.get("/").data.decode()
 
 
-@pytest.mark.parametrize("view, stored", [("list", "list"), ("cards", "cards"), ("grid", "cards")])
-def test_view_mode(app, post, admin, view, stored):
-    post("/settings", {"view_mode": view})
-    assert me(app).view_mode == stored
+def test_timezone(app, client, post, admin):
+    assert post("/settings", {"timezone": "Europe/Paris"}).get_json() == {"ok": True}
+    assert me(app).timezone == "Europe/Paris"
+    assert '<option value="Europe/Paris" selected>Europe/Paris</option>' in client.get("/").data.decode()
+
+
+@pytest.mark.parametrize("zone", ["Mars/Olympus", "", None, 7])
+def test_an_unknown_timezone_is_refused(app, post, admin, zone):
+    resp = post("/settings", {"timezone": zone})
+    assert resp.status_code == 400 and resp.get_json() == {"error": "Choose a timezone from the list."}
+    assert me(app).timezone == "UTC"
+
+
+def test_preferences_are_merged_and_checked(app, client, post, admin):
+    post("/settings", {"prefs": {"mirror": False, "gallery_size": 49, "nonsense": 1}})
+    post("/settings", {"prefs": {"hd": 1}})
+    assert me(app).prefs == {"mirror": False, "gallery_size": 49, "hd": True}
+    resp = post("/settings", {"prefs": {"gallery_size": 12}})
+    assert resp.status_code == 400 and "Gallery size" in resp.get_json()["error"]
+    html = client.get("/").data.decode()
+    assert '<input type="checkbox" data-pref="mirror" ><span>Mirror my video</span>' in html
+    assert '<option value="49" selected>49</option>' in html
+
+
+def test_meeting_defaults_are_merged_and_live_only_keys_dropped(app, client, post, admin):
+    post("/settings", {"defaults": {"waiting_room": True, "locked": True, "chat": "public"}})
+    assert me(app).meeting_defaults == {"waiting_room": True, "chat": "public"}
+    resp = post("/settings", {"defaults": {"chat": "shouting"}})
+    assert resp.status_code == 400
+    html = client.get("/").data.decode()
+    assert '<input type="checkbox" data-option="waiting_room" checked><span>Waiting room</span>' in html
+    # New meetings start from them.
+    meeting = post("/meetings", {"instant": True}).get_json()["meeting"]
+    assert meeting["options"]["waiting_room"] is True and meeting["options"]["chat"] == "public"
+
+
+def test_settings_sections_are_listed(client, admin):
+    html = client.get("/").data.decode()
+    for section in ("account", "meetings", "av", "appearance", "shortcuts", "admin", "security", "about"):
+        assert f'data-pane="{section}"' in html
+
+
+# ———— host key and picture ————
+
+
+def test_a_new_host_key(app, post, admin):
+    old = me(app).host_key
+    assert len(old) == 6 and old.isdigit()
+    body = post("/account/host-key").get_json()
+    assert body["ok"] and body["host_key"] == me(app).host_key
+
+
+PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 64
+
+
+def upload(client, csrf, data=PNG, mimetype="image/png", name="me.png"):
+    return client.post(
+        "/account/avatar",
+        data={"avatar": (io.BytesIO(data), name, mimetype)},
+        headers={"X-CSRF": csrf},
+        content_type="multipart/form-data",
+    )
+
+
+def test_uploading_and_removing_a_picture(app, client, csrf, post, admin):
+    resp = upload(client, csrf)
+    url = resp.get_json()["url"]
+    assert url.startswith("/avatars/1-") and url.endswith(".png")
+    assert client.get(url).data == PNG
+    assert f'<img src="{url}" alt="">' in client.get("/").data.decode()
+    # A second upload replaces the first file.
+    second = upload(client, csrf, mimetype="image/webp", name="me.webp").get_json()["url"]
+    assert second.endswith(".webp") and client.get(url).status_code == 404
+    assert post("/account/avatar/delete").get_json() == {"ok": True}
+    assert me(app).avatar is None and client.get(second).status_code == 404
 
 
 @pytest.mark.parametrize(
-    "sent, stored", [(False, False), (0, False), ("", False), (True, True), ("no", True)]
+    "data, mimetype, error",
+    [
+        (b"GIF89a", "image/gif", "Choose a PNG, JPEG or WebP picture."),
+        (b"x" * (4 * 1024 * 1024 + 1), "image/jpeg", "Pictures are limited to 4 MB."),
+    ],
 )
-def test_infinite_scroll(app, post, admin, sent, stored):
-    post("/settings", {"infinite_scroll": sent})
-    assert me(app).infinite_scroll is stored
+def test_a_picture_must_be_an_image_of_a_sensible_size(client, csrf, admin, data, mimetype, error):
+    resp = upload(client, csrf, data, mimetype)
+    assert resp.status_code == 400 and resp.get_json() == {"error": error}
 
 
-def test_preferences_render_in_the_appearance_section(client, post, admin):
-    post("/settings", {"theme": "dark", "view_mode": "list", "infinite_scroll": False})
-    html = client.get("/").data.decode()
-    assert '<input type="radio" name="theme" value="dark" checked>' in html
-    assert '<input type="radio" name="view_mode" value="list" checked>' in html
-    assert '<input type="checkbox" id="infinite-scroll" >' in html
+def test_no_file_is_refused(client, csrf, admin):
+    resp = client.post("/account/avatar", headers={"X-CSRF": csrf}, content_type="multipart/form-data")
+    assert resp.status_code == 400
+
+
+@pytest.mark.parametrize("name", [".secret_key", "..", "missing.png"])
+def test_pictures_are_only_pictures(client, admin, name):
+    assert client.get(f"/avatars/{name}").status_code == 404
 
 
 # ———— password ————

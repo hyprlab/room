@@ -3,7 +3,8 @@ Turnstile has its own file."""
 
 import pytest
 
-from mass.models import Item, User, get_setting
+from mass.meeting_models import Meeting
+from mass.models import User, get_setting
 
 from .conftest import token_for
 
@@ -38,9 +39,9 @@ def signs_in(app, username, password) -> bool:
         ({"worker_minutes": [1]}, "The background interval must be a number."),
         ({"worker_minutes": -1}, "The background interval must be between 0 and 1440."),
         ({"worker_minutes": 1441}, "The background interval must be between 0 and 1440."),
-        ({"items_per_page": "abc"}, "The page size must be a number."),
-        ({"items_per_page": 9}, "The page size must be between 10 and 500."),
-        ({"items_per_page": 501}, "The page size must be between 10 and 500."),
+        ({"max_participants": "abc"}, "The participant limit must be a number."),
+        ({"max_participants": 1}, "The participant limit must be between 2 and 100."),
+        ({"max_participants": 101}, "The participant limit must be between 2 and 100."),
     ],
 )
 def test_instance_settings_are_checked(app, post, admin, body, error):
@@ -54,9 +55,9 @@ def test_instance_settings_are_checked(app, post, admin, body, error):
         ({"worker_minutes": 0}, "worker_minutes", "0"),
         ({"worker_minutes": 1440}, "worker_minutes", "1440"),
         ({"worker_minutes": "30"}, "worker_minutes", "30"),
-        ({"items_per_page": 10}, "items_per_page", "10"),
-        ({"items_per_page": 500}, "items_per_page", "500"),
-        ({"items_per_page": 20.7}, "items_per_page", "20"),
+        ({"max_participants": 2}, "max_participants", "2"),
+        ({"max_participants": 100}, "max_participants", "100"),
+        ({"max_participants": 20.7}, "max_participants", "20"),
     ],
 )
 def test_instance_settings_are_saved(app, post, admin, body, key, stored):
@@ -70,23 +71,23 @@ def test_unknown_instance_keys_are_ignored(app, post, admin):
 
 
 def test_a_valid_setting_before_an_invalid_one_is_still_saved(app, post, admin):
-    resp = post("/admin/instance", {"worker_minutes": 30, "items_per_page": 5})
+    resp = post("/admin/instance", {"worker_minutes": 30, "max_participants": 1})
     assert resp.status_code == 400
-    assert setting(app, "worker_minutes") == "30" and setting(app, "items_per_page") is None
+    assert setting(app, "worker_minutes") == "30" and setting(app, "max_participants") == "50"
 
 
 def test_the_admin_section_shows_the_saved_values(client, post, admin):
-    post("/admin/instance", {"worker_minutes": 45, "items_per_page": 60})
+    post("/admin/instance", {"worker_minutes": 45, "max_participants": 30})
     html = client.get("/").data.decode()
     assert 'id="inst-worker" min="0" max="1440" step="1" value="45"' in html
-    assert 'id="inst-perpage" min="10" max="500" step="10" value="60"' in html
+    assert 'id="inst-max" min="2" max="100" step="1" value="30"' in html
 
 
-def test_the_admin_section_defaults(client, admin):
+def test_the_admin_section_defaults(app, client, admin):
     html = client.get("/").data.decode()
-    # The wizard stored worker_minutes 0; nothing stored a page size.
+    # Nothing stored a worker interval; the wizard stored the participant limit.
     assert 'id="inst-worker" min="0" max="1440" step="1" value="0"' in html
-    assert 'id="inst-perpage" min="10" max="500" step="10" value="40"' in html
+    assert 'id="inst-max" min="2" max="100" step="1" value="50"' in html
 
 
 # ———— registration ————
@@ -172,10 +173,10 @@ def test_a_created_user_without_a_name_or_admin_flag(app, post, admin):
 
 def test_the_user_list(client, post, second_user):
     other, token = second_user
-    other.post("/items", json={"title": "One"}, headers={"X-CSRF": token})
+    other.post("/meetings", json={"instant": True}, headers={"X-CSRF": token})
     html = client.get("/").data.decode()
     assert 'data-user="2" data-username="other@example.com"' in html
-    assert "other@example.com · joined" in html and "· 1 record</span>" in html
+    assert "other@example.com · joined" in html and "· 1 meeting</span>" in html
     assert '<span class="chip chip--muted">you</span>' in html
     assert 'aria-label="Make admin"' in html and 'aria-label="Delete user"' in html
 
@@ -188,7 +189,7 @@ def test_resetting_a_password(app, post, second_user):
     assert post("/admin/users/2/password", {"new": "password9"}).get_json() == {"ok": True}
     assert signs_in(app, "other@example.com", "password9")
     # The user's own session ends with the old password.
-    assert other.get("/search?q=ab", headers={"Accept": "application/json"}).status_code == 401
+    assert other.get("/meetings/0.json", headers={"Accept": "application/json"}).status_code == 401
 
 
 @pytest.mark.parametrize("body", [{"new": "short"}, {}])
@@ -201,7 +202,7 @@ def test_a_reset_password_needs_eight_characters(post, second_user, body):
 def test_resetting_your_own_password_here_signs_you_out(client, post, admin):
     """Unlike Settings > Account, the admin route does not sign the session back in."""
     assert post("/admin/users/1/password", {"new": "password2"}).status_code == 200
-    assert client.get("/search?q=ab", headers={"Accept": "application/json"}).status_code == 401
+    assert client.get("/meetings/0.json", headers={"Accept": "application/json"}).status_code == 401
 
 
 # ———— admin flag and deletion ————
@@ -227,11 +228,11 @@ def test_an_admin_cannot_delete_themselves(post, admin):
 
 def test_deleting_a_user(app, post, second_user):
     other, token = second_user
-    other.post("/items", json={"title": "Theirs"}, headers={"X-CSRF": token})
+    other.post("/meetings", json={"instant": True}, headers={"X-CSRF": token})
     assert post("/admin/users/2/delete").get_json() == {"ok": True}
     assert user(app, "other@example.com") is None
     with app.app_context():
-        assert Item.query.count() == 0
+        assert Meeting.query.count() == 0
     assert other.get("/", headers={"Accept": "text/html"}).status_code == 302
 
 

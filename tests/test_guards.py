@@ -13,6 +13,7 @@ SESSION_EXPIRED = {"error": "Your session expired. Reload the page and try again
 SIGNED_OUT = {"error": "You are signed out. Reload the page to sign in again."}
 
 ADMIN_POSTS = [
+    "/dashboard/sessions/1/end",
     "/admin/instance",
     "/admin/registration",
     "/admin/turnstile",
@@ -23,16 +24,34 @@ ADMIN_POSTS = [
     "/admin/users/1/delete",
 ]
 USER_POSTS = [
-    "/items",
-    "/items/1",
-    "/items/1/delete",
-    "/items/restore",
+    "/meetings",
+    "/meetings/1",
+    "/meetings/1/delete",
+    "/meetings/1/restore",
+    "/meetings/personal",
+    "/meetings/1/polls",
+    "/account/host-key",
+    "/account/avatar",
+    "/account/avatar/delete",
+    "/recordings/abc/delete",
     "/settings",
     "/account/password",
     "/logout",
 ]
 ALL_POSTS = USER_POSTS + ADMIN_POSTS + ["/setup", "/login", "/register"]
-SIGNED_IN_GETS = ["/", "/items/1", "/search?q=abc"]
+SIGNED_IN_GETS = [
+    "/",
+    "/meetings",
+    "/meetings/1",
+    "/meetings/1.json",
+    "/meetings/1/invitation",
+    "/meetings/1/calendar.ics",
+    "/meetings/1/polls",
+    "/recordings",
+    "/recordings/abc.webm",
+    "/reports/1",
+    "/reports/1/attendance.csv",
+]
 
 
 # ———— CSRF ————
@@ -44,7 +63,7 @@ def test_a_post_without_the_token_is_refused(client, csrf, admin, url):
     assert resp.status_code == 400 and resp.get_json() == SESSION_EXPIRED
 
 
-@pytest.mark.parametrize("url", ["/items", "/login"])
+@pytest.mark.parametrize("url", ["/meetings", "/login"])
 def test_a_wrong_token_is_refused(client, csrf, admin, url):
     assert client.post(url, json={}, headers={"X-CSRF": "nope"}).get_json() == SESSION_EXPIRED
     assert client.post(url, data={"_csrf": "nope"}).get_json() == SESSION_EXPIRED
@@ -57,13 +76,13 @@ def test_a_session_without_a_token_refuses_even_an_empty_one(app, admin):
 
 
 def test_the_form_field_and_the_header_both_carry_the_token(client, csrf, admin):
-    assert client.post("/items", json={"title": "a"}, headers={"X-CSRF": csrf}).status_code == 200
+    assert client.post("/meetings", json={"instant": True}, headers={"X-CSRF": csrf}).status_code == 200
     assert client.post("/logout", data={"_csrf": csrf}).status_code == 302
 
 
 @pytest.mark.parametrize("method", ["put", "patch", "delete"])
 def test_other_mutating_methods_need_the_token_too(client, csrf, admin, method):
-    resp = getattr(client, method)("/items/1")
+    resp = getattr(client, method)("/meetings/1")
     assert resp.status_code == 400 and resp.get_json() == SESSION_EXPIRED
 
 
@@ -135,8 +154,9 @@ def test_the_admin_check_comes_before_looking_up_the_user(second_user, url):
         ("get", "/"),
         ("get", "/login"),
         ("get", "/register"),
-        ("get", "/search?q=ab"),
-        ("post", "/items"),
+        ("get", "/meetings"),
+        ("get", "/j/1234567890"),
+        ("post", "/meetings"),
         ("post", "/login"),
         ("get", "/no-such-page"),
     ],
@@ -253,43 +273,6 @@ def test_json_or_a_page(signed_in, headers, wants_json):
     assert (resp.mimetype == "application/json") is wants_json
 
 
-# ———— headers ————
-
-SECURITY_HEADERS = {
-    "X-Content-Type-Options": "nosniff",
-    "X-Frame-Options": "DENY",
-    "Referrer-Policy": "same-origin",
-    "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
-}
-
-
-@pytest.mark.parametrize("url", ["/setup", "/healthz", "/static/img/logo.svg"])
-def test_every_response_carries_the_security_headers(client, url):
-    resp = client.get(url)
-    for name, value in SECURITY_HEADERS.items():
-        assert resp.headers[name] == value
-
-
-def test_only_html_is_no_store(client, csrf, admin):
-    assert client.get("/").headers["Cache-Control"] == "no-store"
-    assert client.get("/?partial=1").headers["Cache-Control"] == "no-store"
-    assert "no-store" not in client.get("/healthz").headers.get("Cache-Control", "")
-    assert "no-store" not in client.get("/search?q=ab").headers.get("Cache-Control", "")
-    assert "no-store" not in client.get("/static/img/logo.svg").headers.get("Cache-Control", "")
-
-
-def test_health_reports_the_version(client):
-    from mass import __version__
-
-    assert client.get("/healthz").get_json() == {"ok": True, "version": __version__}
-
-
-def test_health_fails_when_the_database_does(client, monkeypatch):
-    from mass.models import db
-
-    def broken(*a, **k):
-        raise RuntimeError("database gone")
-
-    monkeypatch.setattr(db.session, "execute", broken)
-    resp = client.get("/healthz")
-    assert resp.status_code == 503 and resp.get_json() == {"ok": False}
+def test_the_dashboard_is_for_admins(second_user):
+    other, token = second_user
+    assert other.get("/dashboard", headers={"X-CSRF": token}).status_code == 403

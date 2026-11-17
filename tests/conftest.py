@@ -4,11 +4,10 @@ Every test gets its own temporary data directory and database, so nothing
 touches the developer's var/ and the tests run in any order.
 """
 
-import re
-
 import pytest
 
-CSRF_RE = re.compile(rb'name="csrf" content="([^"]+)"')
+from .conftest_tokens import token_for  # noqa: F401  (tests import it from here)
+from .fakes import FakeLiveKit, Person
 
 
 @pytest.fixture()
@@ -33,19 +32,6 @@ def app(tmp_path, monkeypatch):
         from mass.models import db
 
         db.engine.dispose()  # close its SQLite connections now, not at exit
-
-
-def make(post, title="Record", **extra) -> dict:
-    """A record, created through the API as the client creates one."""
-    resp = post("/items", {"title": title, **extra})
-    assert resp.status_code == 200, resp.get_json()
-    return resp.get_json()["item"]
-
-
-def token_for(client) -> str:
-    """The session's CSRF token, read out of a page the way a browser would."""
-    page = client.get("/login", follow_redirects=True)
-    return CSRF_RE.search(page.data).group(1).decode()
 
 
 @pytest.fixture()
@@ -78,7 +64,6 @@ def admin(client, csrf):
             "password": "password1",
             "name": "Ada",
             "registration_open": True,
-            "worker_minutes": 0,
         },
         headers={"X-CSRF": csrf},
     )
@@ -102,3 +87,42 @@ def second_user(app, admin):
     )
     assert resp.status_code == 302
     return other, token
+
+
+# ———— meetings ————
+
+
+@pytest.fixture(autouse=True)
+def lk(monkeypatch):
+    """LiveKit, faked for every test: nothing reaches the network."""
+    fake = FakeLiveKit()
+    monkeypatch.setattr("mass.livekit.call", fake)
+    return fake
+
+
+@pytest.fixture()
+def meeting(post, admin) -> dict:
+    """An instant meeting the admin hosts, with its passcode."""
+    resp = post("/meetings", {"instant": True, "topic": "Standup"})
+    return resp.get_json()["meeting"]
+
+
+@pytest.fixture()
+def host(client, meeting) -> Person:
+    """The admin, in their meeting as host."""
+    person = Person(client, meeting["code"])
+    assert person.join("Ada").status_code == 200
+    return person
+
+
+@pytest.fixture()
+def guest(app, meeting):
+    """guest(name) puts a new browser in the meeting, with no account."""
+
+    def make(name="Guest", join=True, pwd=None):
+        person = Person(app.test_client(), meeting["code"])
+        if join:
+            person.join(name, meeting["passcode"] if pwd is None else pwd)
+        return person
+
+    return make

@@ -10,7 +10,8 @@ import pytest
 from flask import render_template_string
 
 import mass
-from mass.models import Item, Setting, User, db, get_setting, int_setting, set_setting, utcnow
+from mass.meeting_models import Meeting
+from mass.models import Setting, User, db, dumps, get_setting, int_setting, loads, set_setting, utcnow
 
 # ———— template globals and filters ————
 
@@ -81,8 +82,13 @@ def config(monkeypatch, tmp_path):
             "TRUST_PROXY",
             "ALLOW_REGISTRATION",
             "WORKER_MINUTES",
-            "ITEMS_PER_PAGE",
+            "MAX_PARTICIPANTS",
             "SECRET_KEY",
+            "LIVEKIT_API_SECRET",
+            "LIVEKIT_API_KEY",
+            "LIVEKIT_API_URL",
+            "MASS_HOST_IP",
+            "MASS_PUBLIC",
             "APP_NAME",
             "DATABASE_URL",
             "SOURCE_URL",
@@ -122,7 +128,13 @@ def test_defaults(config, tmp_path):
     cfg = module.Config
     assert (cfg.APP_NAME, cfg.APP_TAGLINE) == ("MASS", "Self-hosted video meetings for up to 50 people.")
     assert cfg.SOURCE_URL == "https://github.com/hyprlab/mass"
-    assert (cfg.TRUST_PROXY, cfg.WORKER_MINUTES, cfg.ITEMS_PER_PAGE) == (0, 15, 40)
+    assert (cfg.TRUST_PROXY, cfg.WORKER_MINUTES, cfg.MAX_PARTICIPANTS) == (0, 15, 50)
+    assert (cfg.LIVEKIT_API_URL, cfg.LIVEKIT_API_KEY, cfg.LIVEKIT_SIGNAL_PORT) == (
+        "http://127.0.0.1:7880",
+        "mass",
+        7880,
+    )
+    assert (cfg.MASS_HOST_IP, cfg.MASS_PUBLIC) == ("", False)
     assert cfg.ALLOW_REGISTRATION is True and cfg.SESSION_COOKIE_SECURE is False
     assert cfg.SQLALCHEMY_DATABASE_URI == f"sqlite:///{tmp_path / 'data' / 'mass.db'}"
     assert (cfg.SESSION_COOKIE_HTTPONLY, cfg.SESSION_COOKIE_SAMESITE) == (True, "Lax")
@@ -132,8 +144,8 @@ def test_defaults(config, tmp_path):
 
 
 def test_numbers_fall_back_when_garbled(config):
-    cfg = config(TRUST_PROXY="two", WORKER_MINUTES="", ITEMS_PER_PAGE="25").Config
-    assert (cfg.TRUST_PROXY, cfg.WORKER_MINUTES, cfg.ITEMS_PER_PAGE) == (0, 15, 25)
+    cfg = config(TRUST_PROXY="two", WORKER_MINUTES="", MAX_PARTICIPANTS="25").Config
+    assert (cfg.TRUST_PROXY, cfg.WORKER_MINUTES, cfg.MAX_PARTICIPANTS) == (0, 15, 25)
 
 
 def test_a_secret_key_is_generated_once_and_kept(config, tmp_path):
@@ -143,6 +155,15 @@ def test_a_secret_key_is_generated_once_and_kept(config, tmp_path):
     assert stat.S_IMODE(keyfile.stat().st_mode) == 0o600
     assert config().Config.SECRET_KEY == first
     assert config(SECRET_KEY="from-env").Config.SECRET_KEY == "from-env"
+
+
+def test_a_livekit_secret_is_generated_once_and_kept(config, tmp_path):
+    first = config().Config.LIVEKIT_API_SECRET
+    keyfile = tmp_path / "data" / ".livekit_secret"
+    assert len(first) >= 40 and keyfile.read_text() == first
+    assert stat.S_IMODE(keyfile.stat().st_mode) == 0o600
+    assert config().Config.LIVEKIT_API_SECRET == first
+    assert config(LIVEKIT_API_SECRET="env-secret").Config.LIVEKIT_API_SECRET == "env-secret"
 
 
 def test_database_url_wins(config):
@@ -167,11 +188,11 @@ def test_the_connection_pragmas(app):
 def test_foreign_keys_cascade_in_the_database(app, admin):
     with app.app_context():
         owner = User.query.one()
-        db.session.add(Item(user_id=owner.id, title="x"))
+        db.session.add(Meeting(code="1234567890", host_id=owner.id, topic="x"))
         db.session.commit()
         db.session.execute(db.text("DELETE FROM users"))
         db.session.commit()
-        assert db.session.execute(db.text("SELECT COUNT(*) FROM items")).scalar() == 0
+        assert db.session.execute(db.text("SELECT COUNT(*) FROM meetings")).scalar() == 0
 
 
 # ———— models ————
@@ -193,10 +214,18 @@ def test_display_name_and_password_stamp(app):
         assert user.get_id() == f"{user.id}.{user.password_stamp}"
 
 
-def test_summary_is_one_line_and_short():
-    item = Item(title="t", body="  one\n\ntwo\tthree  " + "x" * 300)
-    assert item.summary.startswith("one two three ") and len(item.summary) == 220
-    assert Item(title="t", body=None).summary == ""
+@pytest.mark.parametrize("text, value", [('{"a": 1}', {"a": 1}), ("[1]", {}), ("nope", {}), (None, {})])
+def test_json_columns_read_as_objects(text, value):
+    assert loads(text) == value
+
+
+def test_json_columns_write_compactly():
+    assert dumps({"a": [1, 2]}) == '{"a":[1,2]}'
+
+
+def test_preferences_and_defaults_read_from_their_columns():
+    user = User(username="a@example.com", prefs_json='{"hd": true}', defaults_json="not json")
+    assert user.prefs == {"hd": True} and user.meeting_defaults == {}
 
 
 def test_settings_helpers(app):
