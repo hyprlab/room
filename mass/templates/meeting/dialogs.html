@@ -1,0 +1,84 @@
+{% from "partials/buttons.html" import close_button %}
+{# The meeting's small dialogs. None comes back after a reload. #}
+<dialog class="modal" id="dlg-info" data-restore="off" aria-labelledby="info-title">
+  <div class="modal-head"><h3 id="info-title">{{ meeting.topic }}</h3>{{ close_button() }}</div>
+  <div class="modal-body">
+    <dl class="facts">
+      <dt>Meeting ID</dt><dd>{{ meeting.pretty_code }}</dd>
+      <dt>Host</dt><dd id="info-host">{{ meeting.host.display_name }}</dd>
+      <dt>Passcode</dt><dd id="info-passcode">{{ "Not needed" if not meeting.passcode else "Included in the link" }}</dd>
+      <dt>Invite link</dt><dd class="facts-link" id="info-link"></dd>
+      <dt>Media</dt><dd>Encrypted in transit (DTLS-SRTP), through this server only</dd>
+    </dl>
+    <div class="row-actions">
+      <button type="button" class="btn btn--primary" id="info-copy-link">{{ icon("copy") }}Copy invite link</button>
+      <button type="button" class="btn btn--ghost" id="info-copy-text">Copy invitation</button>
+      <a class="btn btn--ghost" id="info-email" href="#">Email</a>
+    </div>
+  </div>
+</dialog>
+
+<dialog class="modal" id="dlg-leave" data-restore="off" aria-labelledby="leave-title">
+  <div class="modal-head"><h3 id="leave-title">Leave the meeting?</h3>{{ close_button() }}</div>
+  <div class="modal-body">
+    <div class="host-only stack" id="leave-host">
+      <p class="hint">Everyone else can stay if you pick a new host first.</p>
+      <label class="field"><span class="field-label">New host</span><select id="leave-new-host"></select></label>
+      <button type="button" class="btn btn--ghost btn--block" id="leave-assign">Assign and leave</button>
+      <button type="button" class="btn btn--leave btn--block" id="leave-end">End meeting for all</button>
+    </div>
+    <button type="button" class="btn btn--danger btn--block" id="leave-confirm">Leave meeting</button>
+  </div>
+</dialog>
+
+<dialog class="modal" id="dlg-rename" data-restore="off" aria-labelledby="rename-title">
+  <div class="modal-head"><h3 id="rename-title">Rename</h3>{{ close_button() }}</div>
+  <form class="modal-body" id="rename-form">
+    <input type="hidden" id="rename-target">
+    <label class="field"><span class="field-label">New name</span><input id="rename-name" maxlength="80" required></label>
+    <p class="form-error" id="rename-error" hidden></p>
+    <button class="btn btn--primary btn--block" type="submit">Rename</button>
+  </form>
+</dialog>
+
+<dialog class="modal" id="dlg-claim" data-restore="off" aria-labelledby="claim-title">
+  <div class="modal-head"><h3 id="claim-title">Claim host</h3>{{ close_button() }}</div>
+  <form class="modal-body" id="claim-form">
+    <p class="hint">Enter the host key from the meeting owner's account settings.</p>
+    <label class="field"><span class="field-label">Host key</span><input id="claim-key" inputmode="numeric" maxlength="6" required></label>
+    <p class="form-error" id="claim-error" hidden></p>
+    <button class="btn btn--primary btn--block" type="submit">Claim host</button>
+  </form>
+</dialog>
+
+<dialog class="modal" id="dlg-ask" data-restore="off" aria-labelledby="ask-title">
+  <div class="modal-head"><h3 id="ask-title">The host asks you to unmute</h3></div>
+  <div class="modal-body">
+    <p class="hint" id="ask-text"></p>
+    <div class="row-actions">
+      <button type="button" class="btn btn--primary" id="ask-yes">Unmute</button>
+      <button type="button" class="btn btn--ghost" data-close>Stay muted</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog class="modal modal--wide" id="dlg-stats" data-restore="off" aria-labelledby="stats-title">
+  <div class="modal-head"><h3 id="stats-title">Connection statistics</h3>{{ close_button() }}</div>
+  <div class="modal-body"><table class="stats" id="stats-table"></table></div>
+</dialog>
+
+<dialog class="modal modal--wide" id="dlg-poll" data-restore="off" aria-labelledby="poll-title">
+  <div class="modal-head"><h3 id="poll-title">Poll</h3>{{ close_button() }}</div>
+  <form class="modal-body" id="poll-form"></form>
+</dialog>
+
+<dialog class="modal" id="dlg-confirm" data-restore="off" aria-labelledby="confirm-title">
+  <div class="modal-head"><h3 id="confirm-title"></h3></div>
+  <div class="modal-body">
+    <p class="hint" id="confirm-text"></p>
+    <div class="row-actions">
+      <button type="button" class="btn btn--primary" id="confirm-yes">OK</button>
+      <button type="button" class="btn btn--ghost" id="confirm-no">Cancel</button>
+    </div>
+  </div>
+</dialog>

@@ -1,5 +1,7 @@
-# The project name, fixed so the container and its volume keep their names
-# whatever the folder is called.
+# MASS: the app, the media server (LiveKit) and the HTTPS front door (Caddy).
+# Browsers only allow the camera and microphone on HTTPS (or localhost), so
+# people join at https://<MASS_HOST>:<MASS_HTTPS_PORT>. Settings go in a .env
+# file beside this one; see .env.example.
 name: mass
 
 services:
@@ -8,28 +10,88 @@ services:
     image: hyprlab/mass:${IMAGE_TAG:-latest}
     container_name: mass
     ports:
-      # host:container. Change the left side if 8104 is taken on your host.
-      - "8104:8000"
+      # host:container. Plain HTTP, for this machine only (camera and
+      # microphone work on localhost) and for a reverse proxy of your own.
+      - "${MASS_PORT:-8104}:8000"
     environment:
-      # What the app calls itself.
       - APP_NAME=${APP_NAME:-MASS}
       - APP_TAGLINE=${APP_TAGLINE:-Self-hosted video meetings for up to 50 people.}
-      # Session signing key. If unset, one is generated and kept in the volume.
       - SECRET_KEY=${SECRET_KEY:-}
-      # Set to 1 when the app is served over HTTPS.
       - SESSION_COOKIE_SECURE=${SESSION_COOKIE_SECURE:-0}
-      # How many reverse proxies sit in front (Cloudflare Tunnel, Caddy...).
-      - TRUST_PROXY=${TRUST_PROXY:-0}
-      # Cloudflare Turnstile. Usually set up in Settings > Security instead.
+      # Caddy sits in front.
+      - TRUST_PROXY=${TRUST_PROXY:-1}
       - TURNSTILE_SITE_KEY=${TURNSTILE_SITE_KEY:-}
       - TURNSTILE_SECRET_KEY=${TURNSTILE_SECRET_KEY:-}
-      # Fresh-install defaults. After setup, Settings > Admin wins.
       - ALLOW_REGISTRATION=${ALLOW_REGISTRATION:-1}
-      - WORKER_MINUTES=${WORKER_MINUTES:-15}
-      - ITEMS_PER_PAGE=${ITEMS_PER_PAGE:-40}
+      - WORKER_MINUTES=${WORKER_MINUTES:-5}
+      - MAX_PARTICIPANTS=${MAX_PARTICIPANTS:-50}
+      # LiveKit: the app writes /data/livekit.yaml, which the livekit service
+      # starts from, with a key pair generated on first start.
+      - LIVEKIT_API_URL=http://host.docker.internal:7880
+      - LIVEKIT_WEBHOOK_URL=http://127.0.0.1:${MASS_PORT:-8104}/api/livekit/webhook
+      - LIVEKIT_SIGNAL_PORT=7880
+      # The address other computers reach this one on (a LAN IP or a domain's
+      # IP). Empty lets LiveKit offer every address the machine has.
+      - MASS_HOST_IP=${MASS_HOST_IP:-}
+      # 1 when people join over the internet: LiveKit finds its public IP.
+      - MASS_PUBLIC=${MASS_PUBLIC:-0}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     volumes:
       - mass-data:/data
     restart: unless-stopped
 
+  livekit:
+    # The selective forwarding unit: every camera, microphone and screen goes
+    # through it. Host networking, so the addresses it offers browsers are
+    # this machine's own. Ports: 7880 (signal), 7881/tcp and 7882/udp (media).
+    image: livekit/livekit-server:v1.13.10
+    container_name: mass-livekit
+    command: ["--config", "/mass/livekit.yaml"]
+    network_mode: host
+    volumes:
+      - mass-data:/mass:ro
+    depends_on:
+      mass:
+        condition: service_healthy
+    restart: unless-stopped
+
+  caddy:
+    # HTTPS for the app and LiveKit's signal (/rtc), on one port. With no
+    # MASS_TLS it signs its own certificate (browsers warn once); set MASS_TLS
+    # to an email address and MASS_HOST to a domain for a Let's Encrypt one.
+    image: caddy:2-alpine
+    container_name: mass-caddy
+    ports:
+      - "${MASS_HTTPS_PORT:-8443}:443"
+      - "${MASS_HTTP_PORT:-8180}:80"
+    environment:
+      - MASS_HOST=${MASS_HOST:-localhost}
+      - MASS_TLS=${MASS_TLS:-internal}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    configs:
+      - source: caddyfile
+        target: /etc/caddy/Caddyfile
+    volumes:
+      - caddy-data:/data
+    depends_on:
+      - mass
+    restart: unless-stopped
+
+configs:
+  caddyfile:
+    content: |
+      {
+        default_sni {$$MASS_HOST}
+      }
+      https://{$$MASS_HOST} {
+        tls {$$MASS_TLS}
+        @rtc path /rtc /rtc/*
+        reverse_proxy @rtc host.docker.internal:7880
+        reverse_proxy mass:8000
+      }
+
 volumes:
   mass-data:
+  caddy-data:

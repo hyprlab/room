@@ -1,0 +1,51 @@
+{# Before joining: the camera and microphone as others will get them, a name,
+   and one button. The passcode field shows only when the link lacks it. #}
+<section class="prejoin" id="prejoin">
+  <div class="prejoin-card">
+    <div class="pj-preview" id="pj-preview">
+      <video id="pj-video" playsinline muted autoplay></video>
+      <div class="pj-avatar" id="pj-avatar"><span id="pj-initials">?</span></div>
+      <p class="pj-camnote" id="pj-camnote" hidden></p>
+      <div class="pj-meter" aria-hidden="true"><span id="pj-level"></span></div>
+      <div class="pj-controls">
+        <button type="button" class="rbtn" id="pj-mic" aria-label="Mute microphone" title="Microphone">
+          {{ icon("mic", "when-on") }}{{ icon("mic-off", "when-off") }}
+        </button>
+        <button type="button" class="rbtn" id="pj-cam" aria-label="Stop video" title="Camera">
+          {{ icon("video", "when-on") }}{{ icon("video-off", "when-off") }}
+        </button>
+        <button type="button" class="rbtn" data-open="dlg-settings" aria-label="Audio and video settings" title="Settings">
+          {{ icon("settings") }}
+        </button>
+      </div>
+    </div>
+
+    <form class="pj-side" id="pj-form" novalidate>
+      <div class="brand pj-brand">{% include "partials/mark.html" %}<span class="wordmark">{{ app_name }}</span></div>
+      <p class="pj-kicker">Meeting ID {{ meeting.pretty_code }}</p>
+      <h1 class="pj-topic">{{ meeting.topic }}</h1>
+      <p class="pj-host">Hosted by {{ meeting.host.display_name }}</p>
+
+      <label class="field">
+        <span class="field-label">Your name</span>
+        <input id="pj-name" maxlength="80" autocomplete="name" enterkeyhint="go" required>
+      </label>
+      <label class="field" id="pj-pwd-field" hidden>
+        <span class="field-label">Meeting passcode</span>
+        <input id="pj-pwd" maxlength="10" autocomplete="off" spellcheck="false" autocapitalize="off">
+      </label>
+      <p class="form-error" id="pj-error" hidden></p>
+      <button class="btn btn--primary btn--block pj-join" id="pj-join" type="submit">
+        <span class="btn-label">{{ "Start meeting" if config.owner else "Join meeting" }}</span>
+        <span class="btn-busy" hidden>Joining…</span>
+      </button>
+      <label class="check pj-remember">
+        <input type="checkbox" id="pj-skip">
+        <span>Join straight away next time</span>
+      </label>
+      {% if not config.signedIn %}
+      <p class="hint pj-signin">The host? <a class="link" href="{{ url_for('auth.login', next=request.full_path) }}">Sign in</a> to start the meeting.</p>
+      {% endif %}
+    </form>
+  </div>
+</section>

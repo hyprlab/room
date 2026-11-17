@@ -1,0 +1,13 @@
+{# The side panel: one section at a time, beside the stage on a wide
+   screen and over it on a phone. Each section's module fills it. #}
+<aside class="panel" id="panel" hidden>
+  <header class="panel-head">
+    <h2 class="panel-title" id="panel-title">Participants</h2>
+    <button type="button" class="iconbtn" id="panel-close" aria-label="Close panel">{{ icon("close") }}</button>
+  </header>
+  <section class="panel-sec" data-panel="people" id="sec-people" hidden></section>
+  <section class="panel-sec" data-panel="chat" id="sec-chat" hidden></section>
+  <section class="panel-sec" data-panel="polls" id="sec-polls" hidden></section>
+  <section class="panel-sec" data-panel="rooms" id="sec-rooms" hidden></section>
+  <section class="panel-sec" data-panel="transcript" id="sec-transcript" hidden></section>
+</aside>

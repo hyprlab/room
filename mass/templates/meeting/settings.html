@@ -1,0 +1,61 @@
+{% from "partials/buttons.html" import close_button %}
+{# Audio and video settings, open before and during the meeting. Changes
+   apply at once and are kept: on the account when signed in, in the
+   browser otherwise. #}
+<dialog class="modal modal--wide mset" id="dlg-settings" data-restore="off" aria-labelledby="mset-title">
+  <div class="modal-head">
+    <h3 id="mset-title">Settings</h3>
+    {{ close_button() }}
+  </div>
+  <div class="mset-tabs seg" role="tablist">
+    {% for id, label in (("audio", "Audio"), ("video", "Video"), ("background", "Background"), ("general", "General")) %}
+    <label><input type="radio" name="mset-tab" value="{{ id }}" {{ "checked" if loop.first }}><span>{{ label }}</span></label>
+    {% endfor %}
+  </div>
+  <div class="modal-body mset-body">
+    <div class="mset-pane" data-tab="audio">
+      <label class="field"><span class="field-label">Microphone</span><select id="set-mic"></select></label>
+      <div class="meter" aria-label="Input level"><span id="set-level"></span></div>
+      <label class="field"><span class="field-label">Speaker</span><select id="set-speaker"></select></label>
+      <button type="button" class="btn btn--ghost btn--xs" id="set-test-speaker">Test speaker</button>
+      <label class="check"><input type="checkbox" data-pref="noise_suppression"><span>Suppress background noise</span></label>
+      <label class="check"><input type="checkbox" data-pref="echo_cancellation"><span>Echo cancellation</span></label>
+      <label class="check"><input type="checkbox" data-pref="auto_gain"><span>Adjust microphone volume automatically</span></label>
+      <label class="check"><input type="checkbox" data-pref="mute_on_join"><span>Mute my microphone when joining</span></label>
+      <label class="check"><input type="checkbox" data-pref="push_to_talk"><span>Hold Space to talk while muted</span></label>
+    </div>
+    <div class="mset-pane" data-tab="video" hidden>
+      <div class="mset-preview"><video id="set-video" playsinline muted autoplay></video></div>
+      <label class="field"><span class="field-label">Camera</span><select id="set-cam"></select></label>
+      <label class="check"><input type="checkbox" data-pref="hd"><span>HD video (720p)</span></label>
+      <label class="check"><input type="checkbox" data-pref="mirror"><span>Mirror my video</span></label>
+      <label class="check"><input type="checkbox" data-pref="low_light"><span>Adjust for low light</span></label>
+      <label class="check"><input type="checkbox" data-pref="video_off_on_join"><span>Turn off my video when joining</span></label>
+      <label class="check"><input type="checkbox" data-pref="show_names"><span>Show names on video</span></label>
+      <label class="field field--narrow"><span class="field-label">Gallery: people per page</span>
+        <select data-pref="gallery_size">
+          {% for n in (9, 16, 25, 49) %}<option value="{{ n }}">{{ n }}</option>{% endfor %}
+        </select>
+      </label>
+    </div>
+    <div class="mset-pane" data-tab="background" hidden>
+      <div class="mset-preview"><video id="set-video-bg" playsinline muted autoplay></video></div>
+      <p class="hint">Blur or replace what's behind you. Works best in good light.</p>
+      <div class="bg-choices" id="bg-choices"></div>
+    </div>
+    <div class="mset-pane" data-tab="general" hidden>
+      <label class="check"><input type="checkbox" data-pref="always_preview"><span>Show my video preview before joining</span></label>
+      <label class="check"><input type="checkbox" data-pref="confirm_leave"><span>Ask before leaving a meeting</span></label>
+      <label class="check"><input type="checkbox" data-pref="chat_sound"><span>Play a sound for new chat messages</span></label>
+      <label class="check"><input type="checkbox" data-pref="captions"><span>Show captions when they're available</span></label>
+      <label class="field field--narrow"><span class="field-label">Reaction skin tone</span>
+        <select data-pref="reaction_tone">
+          <option value="">Default</option><option value="1f3fb">Light</option><option value="1f3fc">Medium light</option>
+          <option value="1f3fd">Medium</option><option value="1f3fe">Medium dark</option><option value="1f3ff">Dark</option>
+        </select>
+      </label>
+      <p class="setting-label">Keyboard shortcuts</p>
+      <dl class="keys" id="keys-list"></dl>
+    </div>
+  </div>
+</dialog>

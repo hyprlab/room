@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-theme-pref="{{ current_user.theme if current_user.is_authenticated else 'system' }}">
+<html lang="en" data-theme-pref="{% block themepref %}{{ current_user.theme if current_user.is_authenticated else 'system' }}{% endblock %}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">

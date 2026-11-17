@@ -1,0 +1,19 @@
+/* The whiteboard and annotation on a shared screen (m-board.js, m-annotate.js). */
+
+/* ————— Whiteboard and annotation ————— */
+.board { position: absolute; inset: 0; background: #FAFAF7; touch-action: none; }
+.board canvas, .annotate canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.annotate { position: absolute; inset: 0; z-index: 2; touch-action: none; }
+.annotate.is-idle { pointer-events: none; }
+.board-tools {
+  position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 5;
+  display: flex; align-items: center; gap: 4px; padding: 5px; border-radius: 12px;
+  background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow-2); max-width: calc(100% - 16px); overflow-x: auto;
+}
+.board-tools .iconbtn.is-active { background: var(--wash); color: var(--ink); }
+.swatch { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--surface); box-shadow: 0 0 0 1px var(--line-strong); flex: none; }
+.swatch.is-active { box-shadow: 0 0 0 2px var(--accent); }
+.board-text {
+  position: absolute; z-index: 6; min-width: 120px; padding: 2px 4px; font: 600 20px var(--font);
+  background: rgb(255 255 255 / .9); color: #111; border: 1px dashed #888; outline: none;
+}

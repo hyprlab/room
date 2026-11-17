@@ -241,4 +241,4 @@ def write_server_config(app: Flask) -> None:
     text = server_config(app.config)
     if not path.exists() or path.read_text() != text:
         path.write_text(text)
-        path.chmod(0o644)
+        path.chmod(0o600)

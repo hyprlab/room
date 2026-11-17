@@ -1,0 +1,12 @@
+/* Polls and breakout rooms: answering and running polls, managing rooms
+   (m-polls.js, m-rooms.js). */
+
+/* ————— Answering a poll ————— */
+.poll-q { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+.poll-q-text { font-weight: 650; font-size: 14.5px; }
+.poll-opt { display: flex; align-items: center; gap: 9px; padding: 8px 10px; border-radius: var(--radius-sm); background: var(--field); border: 1px solid var(--line); cursor: pointer; font-size: 14px; }
+.poll-opt input { accent-color: var(--accent); }
+.poll-edit-q { padding: 10px; border: 1px solid var(--line); border-radius: var(--radius-sm); display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
+.poll-edit-q input, .poll-edit-q select {
+  width: 100%; padding: 7px 9px; border-radius: 8px; background: var(--field); border: 1px solid var(--line); color: var(--ink); font: inherit; font-size: 13.5px;
+}

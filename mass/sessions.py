@@ -139,6 +139,8 @@ def metadata(live: MeetingSession) -> dict:
         "code": meeting.code,
         "topic": meeting.topic,
         "host": meeting.host.display_name,
+        # Everyone in the meeting may invite others, as the info dialog does.
+        "passcode": meeting.passcode,
         "state": live.state,
         "roles": roles,
         "started": live.started_at.isoformat() + "Z",
@@ -195,7 +197,7 @@ def find_attendee(live: MeetingSession, key: str, user_id: int | None) -> Attend
 
 def new_attendee(live: MeetingSession, key: str, user, name: str, role: str) -> Attendee:
     att = Attendee(
-        session_id=live.id,
+        session=live,
         identity=new_identity(),
         key=key,
         user_id=user.id if user else None,

@@ -1,0 +1,13 @@
+{# After: ended by the host, left, removed, or the connection lost for good. #}
+<section class="lobby" id="ended" hidden>
+  <div class="lobby-card">
+    <div class="brand">{% include "partials/mark.html" %}<span class="wordmark">{{ app_name }}</span></div>
+    <h1 class="lobby-title" id="ended-title">You left the meeting.</h1>
+    <p class="lobby-topic">{{ meeting.topic }}</p>
+    <p class="hint" id="ended-hint"></p>
+    <div class="lobby-actions">
+      <button type="button" class="btn btn--primary" id="ended-rejoin">Rejoin</button>
+      {% if config.signedIn %}<a class="btn btn--ghost" href="{{ url_for('main.index') }}">Back to {{ app_name }}</a>{% endif %}
+    </div>
+  </div>
+</section>

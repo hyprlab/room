@@ -45,7 +45,7 @@ def headers(resp):
     resp.headers.setdefault(
         "Permissions-Policy",
         "camera=(self), microphone=(self), display-capture=(self), fullscreen=(self), "
-        "picture-in-picture=(self), speaker-selection=(self), geolocation=()",
+        "picture-in-picture=(self), geolocation=()",
     )
     return resp
 

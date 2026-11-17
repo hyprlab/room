@@ -26,4 +26,5 @@ def migrate(app: Flask) -> None:
     # fmt: off
 
 
+
     # fmt: on

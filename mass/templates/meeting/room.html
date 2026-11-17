@@ -1,0 +1,52 @@
+{# The meeting: a bar of facts on top, the stage (the shared screen or
+   whiteboard, the gallery or the speaker), a side panel, and the toolbar. #}
+<section class="mtg" id="mtg" hidden>
+  <header class="mtg-top">
+    <button type="button" class="mtg-info" data-open="dlg-info" title="Meeting information">
+      {{ icon("shield") }}<span class="mtg-topic" id="mtg-topic">{{ meeting.topic }}</span>
+    </button>
+    <span class="mtg-chip mtg-rec" id="mtg-rec" hidden>{{ icon("record") }}<span>Recording</span></span>
+    <span class="mtg-chip" id="mtg-locked" hidden>{{ icon("lock") }}<span>Locked</span></span>
+    <span class="mtg-chip" id="mtg-room" hidden></span>
+    <span class="mtg-timer" id="mtg-timer">00:00</span>
+    <span class="mtg-spacer"></span>
+    <span class="mtg-chip mtg-reconnecting" id="mtg-reconnecting" hidden>Reconnecting…</span>
+    <div class="menu mtg-viewmenu">
+      <button type="button" class="tbtn tbtn--flat menubtn" aria-haspopup="true" aria-expanded="false" title="View">
+        {{ icon("gallery", "view-gallery") }}{{ icon("speaker", "view-speaker") }}<span class="tbtn-text" id="view-label">Gallery</span>
+      </button>
+      <div class="menupop" role="menu" hidden>
+        <button class="menuopt" data-view="speaker" role="menuitem">{{ icon("speaker") }}<span>Speaker</span>{{ icon("tick", "tick") }}</button>
+        <button class="menuopt" data-view="gallery" role="menuitem">{{ icon("gallery") }}<span>Gallery</span>{{ icon("tick", "tick") }}</button>
+        <button class="menuopt" id="opt-hide-self" role="menuitem"><span>Hide self view</span>{{ icon("tick", "tick") }}</button>
+        <button class="menuopt" id="opt-hide-novideo" role="menuitem"><span>Hide non-video participants</span>{{ icon("tick", "tick") }}</button>
+        <button class="menuopt" id="opt-pip" role="menuitem">{{ icon("pip") }}<span>Picture in picture</span></button>
+      </div>
+    </div>
+    <button type="button" class="tbtn tbtn--flat" id="btn-fullscreen" aria-label="Full screen" title="Full screen (Alt+F)">
+      {{ icon("fullscreen", "when-on") }}{{ icon("fullscreen-exit", "when-off") }}
+    </button>
+    <button type="button" class="btn btn--leave mtg-top-leave" data-leave>Leave</button>
+  </header>
+
+  <div class="mtg-main">
+    <main class="stage" id="stage" data-view="gallery">
+      <div class="stage-share" id="stage-share" hidden>
+        <div class="share-tabs" id="share-tabs" hidden></div>
+        <div class="share-frame" id="share-frame"></div>
+      </div>
+      <div class="stage-grid" id="grid" aria-label="Participants' video"></div>
+      <div class="stage-strip" id="strip"></div>
+      <button type="button" class="pager-btn pager-btn--prev" id="page-prev" aria-label="Previous page" hidden>{{ icon("back") }}</button>
+      <button type="button" class="pager-btn pager-btn--next" id="page-next" aria-label="Next page" hidden>{{ icon("next") }}</button>
+      <p class="page-dots" id="page-dots" hidden></p>
+      <div class="captions" id="captions" aria-live="polite" hidden></div>
+      <div class="reaction-layer" id="reaction-layer" aria-hidden="true"></div>
+      <div class="banner" id="banner" hidden></div>
+      <button type="button" class="btn btn--primary audio-unlock" id="audio-unlock" hidden>Click to turn on meeting audio</button>
+    </main>
+    {% include "meeting/panels.html" %}
+  </div>
+
+  {% include "meeting/toolbar.html" %}
+</section>

@@ -1,0 +1,35 @@
+{% macro tbtn(id, label, icon_on, icon_off=None, title="", cls="") -%}
+<button type="button" class="tbtn {{ cls }}" id="{{ id }}" title="{{ title or label }}">
+  <span class="tbtn-icon">{{ icon(icon_on, "when-on" if icon_off else "") }}{% if icon_off %}{{ icon(icon_off, "when-off") }}{% endif %}<span class="tbtn-badge" hidden></span></span>
+  <span class="tbtn-text">{{ label }}</span>
+</button>
+{%- endmacro %}
+{% macro caret(id, label) -%}
+<button type="button" class="tbtn-caret" id="{{ id }}" aria-label="{{ label }}" title="{{ label }}">{{ icon("chevron-up") }}</button>
+{%- endmacro %}
+<footer class="mtg-bar" id="bar">
+  <div class="bar-group bar-av">
+    <div class="tbtn-split">{{ tbtn("btn-mic", "Mute", "mic", "mic-off", "Mute (Alt+A)") }}{{ caret("caret-mic", "Audio options") }}</div>
+    <div class="tbtn-split">{{ tbtn("btn-cam", "Stop video", "video", "video-off", "Video (Alt+V)") }}{{ caret("caret-cam", "Video options") }}</div>
+  </div>
+  <div class="bar-group bar-mid">
+    {{ tbtn("btn-security", "Security", "shield", cls="host-only") }}
+    {{ tbtn("btn-people", "Participants", "people", title="Participants (Alt+U)") }}
+    {{ tbtn("btn-chat", "Chat", "chat", title="Chat (Alt+H)") }}
+    <div class="tbtn-split tbtn-split--share">{{ tbtn("btn-share", "Share", "share", title="Share screen (Alt+S)", cls="tbtn--share") }}{{ caret("caret-share", "Sharing options") }}</div>
+    {{ tbtn("btn-record", "Record", "record", title="Record (Alt+R)", cls="wide-only") }}
+    {{ tbtn("btn-react", "Reactions", "smile") }}
+    {{ tbtn("btn-more", "More", "more") }}
+  </div>
+  <div class="bar-group bar-end">
+    <button type="button" class="btn btn--leave" data-leave>Leave</button>
+  </div>
+
+  {# Popovers that open above the bar. #}
+  <div class="menupop pop" id="pop-mic" hidden></div>
+  <div class="menupop pop" id="pop-cam" hidden></div>
+  <div class="menupop pop" id="pop-share" hidden></div>
+  <div class="menupop pop pop--react" id="pop-react" hidden></div>
+  <div class="menupop pop" id="pop-security" hidden></div>
+  <div class="menupop pop pop--more" id="pop-more" hidden></div>
+</footer>

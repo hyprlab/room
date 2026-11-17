@@ -1,0 +1,16 @@
+{% from "partials/buttons.html" import close_button %}
+{# Dialogs for hosts: breakout rooms. #}
+<dialog class="modal modal--wide" id="dlg-rooms-new" data-restore="off" aria-labelledby="rooms-new-title">
+  <div class="modal-head"><h3 id="rooms-new-title">Create breakout rooms</h3>{{ close_button() }}</div>
+  <form class="modal-body" id="rooms-new-form">
+    <label class="field field--narrow"><span class="field-label">Number of rooms</span>
+      <input type="number" id="rooms-count" min="1" max="50" value="2"></label>
+    <div class="seg">
+      <label><input type="radio" name="rooms-mode" value="auto" checked><span>Assign automatically</span></label>
+      <label><input type="radio" name="rooms-mode" value="manual"><span>Assign manually</span></label>
+      <label><input type="radio" name="rooms-mode" value="choose"><span>Let people choose</span></label>
+    </div>
+    <p class="hint" id="rooms-per">About 0 people per room.</p>
+    <button class="btn btn--primary btn--block" type="submit">Create</button>
+  </form>
+</dialog>

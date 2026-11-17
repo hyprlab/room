@@ -1,0 +1,134 @@
+/* The stage: the gallery of tiles, the speaker view, a shared screen with
+   its strip of faces, paging, captions and floating reactions. The layout
+   module sets --tw and --th, the size of a gallery tile, from the space
+   there is and the number of tiles on the page. */
+
+.stage { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; overflow: hidden; }
+.stage-grid {
+  flex: 1; min-height: 0; display: flex; flex-wrap: wrap; align-content: center; justify-content: center;
+  gap: 6px; padding: 6px;
+}
+.stage-strip { display: none; gap: 6px; padding: 6px; overflow: auto; scrollbar-width: none; }
+.stage-strip::-webkit-scrollbar { display: none; }
+
+/* ————— A tile ————— */
+.tile {
+  position: relative; width: var(--tw, 320px); height: var(--th, 180px);
+  border-radius: 10px; overflow: hidden; background: var(--tile);
+  border: 2px solid transparent; transition: border-color .15s;
+  contain: strict;
+}
+.tile video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.tile.is-contain video { object-fit: contain; background: #000; }
+.tile.is-mirrored video { transform: scaleX(-1); }
+.tile.is-speaking { border-color: var(--accent); }
+.tile-avatar { position: absolute; inset: 0; display: grid; place-items: center; }
+.tile.has-video .tile-avatar { display: none; }
+.tile:not(.has-video) video { visibility: hidden; }
+.tile-name {
+  position: absolute; left: 6px; bottom: 6px; max-width: calc(100% - 12px);
+  display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px 3px 6px; border-radius: 6px;
+  background: rgb(0 0 0 / .62); color: #fff; font-size: 12.5px; font-weight: 600;
+}
+.tile-name span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tile-name svg { width: 14px; height: 14px; flex: none; }
+.tile-name .tile-mic { color: var(--live); display: none; }
+.tile.is-muted .tile-name .tile-mic { display: inline; }
+.tile-name .tile-role { color: var(--accent); display: none; }
+.tile[data-role="host"] .tile-role, .tile[data-role="cohost"] .tile-role { display: inline; }
+.mtg.hide-names .tile-name span { display: none; }
+.tile-badges { position: absolute; top: 6px; left: 6px; display: flex; gap: 4px; }
+.tile-badge {
+  display: grid; place-items: center; min-width: 28px; height: 28px; padding: 0 6px; border-radius: 8px;
+  background: rgb(0 0 0 / .62); font-size: 16px; color: #fff;
+}
+.tile-badge svg { width: 16px; height: 16px; }
+.tile-badge--hand { background: var(--accent); color: var(--accent-ink); }
+.tile-quality { position: absolute; right: 8px; bottom: 8px; color: #3FB950; display: none; }
+.tile-quality svg { width: 15px; height: 15px; }
+.tile[data-quality="poor"] .tile-quality { display: block; color: var(--live); }
+.tile[data-quality="good"] .tile-quality { display: block; color: var(--accent); }
+.tile-menu {
+  position: absolute; top: 6px; right: 6px; width: 30px; height: 30px; border-radius: 8px;
+  display: grid; place-items: center; background: rgb(0 0 0 / .62); color: #fff; opacity: 0; transition: opacity .15s;
+}
+.tile:hover .tile-menu, .tile-menu:focus-visible, .tile-menu[aria-expanded="true"] { opacity: 1; }
+@media (hover: none) { .tile-menu { opacity: .85; } }
+.tile-reaction {
+  position: absolute; top: 8px; right: 44px; font-size: 30px; line-height: 1;
+  animation: pop-in .25s cubic-bezier(.2, .9, .3, 1.4) both;
+}
+@keyframes pop-in { from { transform: scale(.3); opacity: 0; } }
+
+/* ————— Speaker view ————— */
+.stage[data-view="speaker"] .stage-strip { display: flex; justify-content: center; flex: none; }
+.stage[data-view="speaker"] .stage-strip .tile { width: 160px; height: 90px; flex: none; }
+.stage[data-view="speaker"] .stage-grid .tile { width: var(--tw); height: var(--th); }
+
+/* ————— A shared screen or the whiteboard ————— */
+.stage-share { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.share-frame { position: relative; flex: 1; min-height: 0; background: #000; }
+.share-frame video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.share-tabs { display: flex; gap: 6px; padding: 6px; overflow-x: auto; }
+.share-tab {
+  padding: 5px 12px; border-radius: 99px; background: rgb(255 255 255 / .08); color: var(--muted);
+  font-size: 12.5px; font-weight: 650; white-space: nowrap;
+}
+.share-tab.is-active { background: var(--accent); color: var(--accent-ink); }
+.share-label {
+  position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 3;
+  padding: 5px 12px; border-radius: 99px; background: rgb(0 0 0 / .7); color: #fff; font-size: 12.5px; font-weight: 650;
+}
+.stage.is-sharing { flex-direction: row; }
+.stage.is-sharing .stage-grid { display: none; }
+.stage.is-sharing .stage-strip {
+  display: flex; flex-direction: column; width: 200px; flex: none;
+}
+.stage.is-sharing .stage-strip .tile { width: 100%; height: auto; aspect-ratio: 16 / 9; flex: none; }
+
+/* ————— Paging ————— */
+.pager-btn {
+  position: absolute; top: 50%; transform: translateY(-50%); z-index: 4;
+  width: 40px; height: 64px; border-radius: 10px; display: grid; place-items: center;
+  background: rgb(30 30 30 / .85); color: var(--ink);
+}
+.pager-btn--prev { left: 8px; }
+.pager-btn--next { right: 8px; }
+.page-dots {
+  position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); z-index: 4;
+  padding: 2px 10px; border-radius: 99px; background: rgb(0 0 0 / .6); font-size: 12px; color: var(--muted);
+}
+
+/* ————— Captions, reactions, banners ————— */
+.captions {
+  position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 6;
+  width: min(880px, calc(100% - 24px)); display: flex; flex-direction: column; gap: 4px; align-items: center;
+  pointer-events: none;
+}
+.caption-line {
+  max-width: 100%; padding: 6px 12px; border-radius: 8px; background: rgb(0 0 0 / .78); color: #fff;
+  font-size: clamp(14px, 1.6vw, 19px); line-height: 1.35; text-align: center;
+}
+.caption-line b { color: var(--accent); font-weight: 650; margin-right: 6px; }
+.reaction-layer { position: absolute; inset: 0; pointer-events: none; z-index: 7; overflow: hidden; }
+.float-emoji {
+  position: absolute; bottom: 0; font-size: 34px; animation: float-up 3.2s ease-out forwards;
+}
+@keyframes float-up { to { transform: translateY(-70vh); opacity: 0; } }
+.banner {
+  position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 8;
+  display: flex; align-items: center; gap: 10px; max-width: calc(100% - 24px);
+  padding: 10px 14px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line);
+  box-shadow: var(--shadow-2); font-size: 14px;
+}
+.audio-unlock { position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 9; }
+
+@media (max-width: 760px) {
+  .stage-grid { gap: 4px; padding: 4px; }
+  .stage.is-sharing { flex-direction: column; }
+  .stage.is-sharing .stage-strip { flex-direction: row; width: auto; height: 84px; }
+  .stage.is-sharing .stage-strip .tile { width: 120px; height: 72px; aspect-ratio: auto; }
+  .stage[data-view="speaker"] .stage-strip .tile { width: 112px; height: 70px; }
+  .pager-btn { display: none; }
+  .tile-name { font-size: 11.5px; }
+}

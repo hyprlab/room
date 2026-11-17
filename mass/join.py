@@ -10,7 +10,7 @@ answer here, before anyone reaches the media server.
 from flask import Blueprint, abort, current_app, jsonify, render_template, request
 from flask_login import current_user
 
-from . import livekit, sessions
+from . import icons, livekit, sessions
 from .meeting_models import Attendee, Meeting
 from .models import User, db
 from .options import prefs_with_defaults
@@ -66,7 +66,9 @@ def _client_config(meeting: Meeting) -> dict:
 def page(code):
     meeting = meeting_by_code(code)
     sessions.browser_key()
-    return render_template("meeting.html", meeting=meeting, config=_client_config(meeting))
+    return render_template(
+        "meeting.html", meeting=meeting, config=_client_config(meeting), icon_names=sorted(icons.PATHS)
+    )
 
 
 # ———— the join call ————

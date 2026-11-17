@@ -1,0 +1,24 @@
+{#- The meeting window: the page a shared link opens. Everyone, signed in or
+    not, goes through the same screens: pre-join, the waiting room if there is
+    one, the meeting, and the screen after it ends. It is always dark, as a
+    video window is. -#}
+{% extends "base.html" %}
+{% block themepref %}dark{% endblock %}
+{% block title %}{{ meeting.topic }} · {{ app_name }}{% endblock %}
+{% block sheets %}tokens base layout overlays settings meeting meeting-stage meeting-bar meeting-panels meeting-extras meeting-rooms meeting-board meeting-media{% endblock %}
+{% block entry %}meeting.js{% endblock %}
+{% block bodyclass %}mtg-page{% endblock %}
+{% block body %}
+<script type="application/json" id="meeting-config">{{ config|tojson }}</script>
+{% include "meeting/prejoin.html" %}
+{% include "meeting/lobby.html" %}
+{% include "meeting/room.html" %}
+{% include "meeting/ended.html" %}
+{% include "meeting/settings.html" %}
+{% include "meeting/dialogs.html" %}
+{% include "meeting/dialogs_host.html" %}
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+<div id="audio-sink" hidden></div>
+{# Every icon once, for the modules to clone (m-core.js icon()). #}
+<div id="icon-defs" hidden>{% for name in icon_names %}<span data-icon="{{ name }}">{{ icon(name) }}</span>{% endfor %}</div>
+{% endblock %}

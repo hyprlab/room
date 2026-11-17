@@ -27,6 +27,7 @@ max-line-length = 120
 [tool.ruff.lint.per-file-ignores]
 # SVG path data reads better as one line per icon.
 "mass/icons.py" = ["E501"]
+"mass/icons_meeting.py" = ["E501"]
 
 [tool.ruff.lint.mccabe]
 max-complexity = 10

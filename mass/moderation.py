@@ -78,6 +78,7 @@ def mute(me, data):
     _not_above(me, att)
     source = "CAMERA" if data.get("what") == "video" else "MICROPHONE"
     _mute_source(att.room or me.session.room, att.identity, source)
+    sessions.send(me.session, {"type": "muted", "what": source.lower(), "from": me.name}, [att.identity])
     return {"quiet": True}
 
 
