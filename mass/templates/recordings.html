@@ -1,0 +1,25 @@
+{% extends "app.html" %}
+{% from "partials/meeting_rows.html" import empty %}
+{% set page_title = "Recordings" %}
+{% block page %}
+{% if recordings %}
+<ul class="rec-grid">
+  {% for rec in recordings %}
+  {% set ext = "mp4" if rec.mime == "video/mp4" else "webm" %}
+  <li class="rec-card" data-recording="{{ rec.token }}">
+    <video class="rec-video" src="{{ url_for('recordings.play', token=rec.token, ext=ext) }}" controls preload="metadata" playsinline></video>
+    <div class="rec-meta">
+      <span class="rec-title">{{ rec.meeting.topic }}</span>
+      <span class="rec-sub">{{ rec.created_at|local }} · {{ rec.seconds|minutes }} · {{ (rec.size / 1048576)|round(1) }} MB · by {{ rec.by_name }}{% if rec.status != "done" %} · <span class="chip chip--muted">in progress</span>{% endif %}</span>
+    </div>
+    <div class="rec-tools">
+      <a class="iconbtn iconbtn--sm" href="{{ url_for('recordings.play', token=rec.token, ext=ext, download=1) }}" aria-label="Download" title="Download">{{ icon("download") }}</a>
+      <button class="iconbtn iconbtn--sm iconbtn--danger" data-delete-recording="{{ rec.token }}" aria-label="Delete" title="Delete">{{ icon("delete") }}</button>
+    </div>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+{% call empty("No recordings yet", "Record a meeting from its toolbar. The recording is kept on this server and shows here.") %}{% endcall %}
+{% endif %}
+{% endblock %}

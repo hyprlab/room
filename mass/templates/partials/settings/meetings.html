@@ -1,0 +1,27 @@
+{% from "partials/fields.html" import select, toggle %}
+      <p class="hint">How new meetings start out. Each meeting can still be changed when it is scheduled, and the host can change most of these during the meeting.</p>
+      <div id="defaults-pane">
+      <p class="setting-label setting-label--spaced">Joining</p>
+      {% for key in ("waiting_room", "join_before_host", "auth_only", "mute_on_entry", "host_video", "participant_video", "sound_on_join") %}
+      {{ toggle(key, option_labels[key], my_defaults[key]) }}
+      {% endfor %}
+
+      <p class="setting-label setting-label--spaced">In the meeting</p>
+      <div class="inst-grid">
+        <label class="field">
+          <span class="field-label">Who can share their screen</span>
+          {{ select("", [("all", "Everyone"), ("host", "Hosts only")], my_defaults.share, 'data-option="share"') }}
+        </label>
+        <label class="field">
+          <span class="field-label">Chat</span>
+          {{ select("", [("all", "Everyone, publicly and privately"), ("public", "Everyone, publicly"), ("host", "Hosts only"), ("none", "No one")], my_defaults.chat, 'data-option="chat"') }}
+        </label>
+        <label class="field">
+          <span class="field-label">Who can record</span>
+          {{ select("", [("host", "Hosts, and people they allow"), ("all", "Everyone")], my_defaults.record, 'data-option="record"') }}
+        </label>
+      </div>
+      {% for key in ("allow_unmute", "allow_video", "allow_rename", "multi_share", "file_transfer", "reactions", "whiteboard", "annotation", "polls", "captions", "breakout_rooms", "focus_mode", "show_count") %}
+      {{ toggle(key, option_labels[key], my_defaults[key]) }}
+      {% endfor %}
+      </div>

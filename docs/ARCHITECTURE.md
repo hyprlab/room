@@ -58,20 +58,23 @@ insides.
 
 | A change | Goes in |
 | --- | --- |
-| A route | The blueprint for its concern: `main.py` (the home page and the worked example), `account.py`, `admin.py`, `auth.py`, `setup.py`, `turnstile.py`, `health.py`. A new blueprint joins `BLUEPRINTS` in `__init__.py`; a new route, `tests/snapshots/routes.txt` |
-| A model or a column | `models.py`; a column on an existing table also needs a migration step |
+| A portal page | `main.py` (Home, Meetings, a meeting, Recordings), `reports.py` (reports and the admin dashboard, on main's blueprint); the page's template extends `app.html` and fills its `page` block |
+| A route | The blueprint for its concern: `main.py`, `meetings.py` (scheduling) and `invite.py`, `account.py`, `admin.py`, `auth.py`, `setup.py`, `turnstile.py`, `health.py`; in a meeting `join.py`, `control.py` and `moderation.py`, `chat.py`, `polls.py`, `breakouts.py`, `recordings.py`, and LiveKit's `webhook.py`. A new blueprint joins `BLUEPRINTS` in `__init__.py`; a new route, `tests/snapshots/routes.txt` |
+| A model or a column | `models.py` (accounts, settings), `meeting_models.py` (meetings and what they keep); a column on an existing table also needs a migration step |
+| A meeting option or preference | `OPTIONS` or `PREFS` in `options.py`; its label in `account.py` and its control in `partials/settings/meetings.html` or `av.html` |
+| A call to LiveKit | `livekit.py`, through `call()`; what a person may publish, and the room's state, in `sessions.py` |
 | A migration step | The end of `migrate()` in `migrations.py`, inside its `fmt: off` fence |
 | A validation rule or refusal | `validation.py` when more than one route checks it; the route's module otherwise |
-| A per-user setting | See "Code" below; `infinite_scroll` is the worked example |
+| A per-user setting | A preference in `PREFS` (`options.py`), saved through `account.settings` |
 | An admin setting | `INSTANCE_SETTINGS` in `admin.py` (see "Code" below) |
 | A settings section | A row in `settings_sections` in `partials/settings.html`, and `partials/settings/<id>.html` |
-| A dialog | A partial in `templates/partials/`, included by `app.html`; its behavior in its JavaScript module |
+| A dialog | A partial in `templates/partials/`, included by `app.html` or the page that uses it; its behavior in its JavaScript module |
 | An icon | `icons.py`, drawn with `{{ icon("name") }}` |
 | A JavaScript feature | One module in `static/js/` that guards on its own elements, imported by `app.js` |
-| A style | The stylesheet for its part: `tokens`, `base`, `layout`, `records`, `overlays`, `settings`, `pages` (linked in that order) |
+| A style | The stylesheet for its part: `tokens`, `base`, `layout`, `records` (lists and tables), `overlays`, `settings`, `pages`, `portal` (linked in that order); the meeting window's own `meeting*` sheets |
 | A template global or filter | `templating.py` |
 | A request guard or header | `security.py`; error pages in `errors.py` |
-| Periodic work | `_work()` in `worker.py` |
+| Periodic work | `_work()` in `worker.py`, which ends meetings everyone has left |
 | A command | `cli.py` |
 | A test | `tests/test_<concern>.py`; behavior in the browser in `tests/browser/`; a deliberate new look, `UPDATE_BASELINES=1` and commit the screenshots |
 

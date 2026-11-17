@@ -1,9 +1,11 @@
 """Instance settings, registration and user management, for admins only."""
 
-from flask import Blueprint, jsonify
+from flask import Blueprint, current_app, jsonify
 from flask_login import current_user
+from sqlalchemy import func
 
 from . import turnstile
+from .meeting_models import Meeting
 from .models import User, db, int_setting, set_setting
 from .security import admin_required
 from .validation import (
@@ -31,14 +33,21 @@ def pane_context() -> dict:
     the queries never run for an ordinary account."""
     if not current_user.is_admin:
         return {}
+    counts = db.session.query(Meeting.host_id, func.count(Meeting.id)).filter(
+        Meeting.deleted.is_(False), Meeting.kind != "personal"
+    )
     return {
         "admin_users": User.query.order_by(User.created_at).all(),
-        "admin_item_counts": {},
-        "admin_stats": {"users": User.query.count(), "records": 0},
-        "inst_worker": int_setting("worker_minutes", 15),
-        "inst_per_page": int_setting("max_participants", 50),
+        "admin_meeting_counts": dict(counts.group_by(Meeting.host_id).all()),
+        "inst_worker": int_setting("worker_minutes", current_app.config["WORKER_MINUTES"]),
+        "inst_max": max_participants(),
         "turnstile": turnstile.status(),
     }
+
+
+def max_participants() -> int:
+    """How many people a meeting holds: the admin setting, else MAX_PARTICIPANTS."""
+    return int_setting("max_participants", current_app.config["MAX_PARTICIPANTS"])
 
 
 @bp.post("/instance")
@@ -104,6 +113,6 @@ def delete_user(user_id):
     user = db.get_or_404(User, user_id)
     if user.id == current_user.id:
         refuse("You can't delete your own account from here.")
-    db.session.delete(user)  # their records cascade through the relationship
+    db.session.delete(user)  # their meetings cascade through the relationship
     db.session.commit()
     return jsonify(ok=True)

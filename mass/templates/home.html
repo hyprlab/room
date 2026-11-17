@@ -1,0 +1,44 @@
+{% extends "app.html" %}
+{% from "partials/meeting_rows.html" import meeting_row, empty %}
+{% set page_title = "Home" %}
+{% block page %}
+<section class="home">
+  <div class="home-actions">
+    <div class="tile-action tile-action--primary">
+      <button class="tile-action-main" data-new-meeting>
+        <span class="tile-action-icon">{{ icon("video") }}</span>
+        <span class="tile-action-label">New meeting</span>
+      </button>
+      <button class="tile-action-alt" data-new-meeting="personal" title="Start in your personal room">Use my personal room</button>
+    </div>
+    <button class="tile-action" data-open="join-modal">
+      <span class="tile-action-icon">{{ icon("plus") }}</span>
+      <span class="tile-action-label">Join</span>
+    </button>
+    <button class="tile-action" data-open="schedule-modal">
+      <span class="tile-action-icon">{{ icon("calendar") }}</span>
+      <span class="tile-action-label">Schedule</span>
+    </button>
+    <button class="tile-action" data-copy-text="{{ url_for('join.page', code=personal.code, pwd=personal.passcode or None, _external=True) }}" data-copied="Personal room link copied">
+      <span class="tile-action-icon">{{ icon("link") }}</span>
+      <span class="tile-action-label">Copy my room link</span>
+    </button>
+  </div>
+
+  <aside class="home-agenda">
+    <div class="clock" id="clock" data-timezone="{{ current_user.timezone }}">
+      <p class="clock-time" id="clock-time">{{ now()|local("%-I:%M %p") }}</p>
+      <p class="clock-date" id="clock-date">{{ now()|local("%A, %B %-d") }}</p>
+    </div>
+    <p class="setting-label">Next 7 days</p>
+    {% if upcoming %}
+    <ul class="mlist">
+      {% for meeting, start in upcoming %}{{ meeting_row(meeting, start) }}{% endfor %}
+    </ul>
+    {% else %}
+    {% call empty("No meetings scheduled", "Schedule one, or start a meeting now and share its link.") %}{% endcall %}
+    {% endif %}
+  </aside>
+</section>
+{% endblock %}
+{% block dialogs %}{% include "partials/join_form.html" %}{% endblock %}

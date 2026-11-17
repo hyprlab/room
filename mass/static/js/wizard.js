@@ -1,5 +1,5 @@
 /* The first-run wizard on /setup: four steps, the admin account created on
- * the third. Loaded only by setup.html. */
+ * the third, a test meeting offered on the fourth. Loaded only by setup.html. */
 import { setBusy } from "./api.js";
 import { formError } from "./dom.js";
 
@@ -62,7 +62,7 @@ document.querySelectorAll("[data-next]").forEach(function (btn) {
         username: document.getElementById("wiz-email").value.trim(),
         password: document.getElementById("wiz-password").value,
         registration_open: document.getElementById("wiz-registration").checked,
-        worker_minutes: parseInt(document.getElementById("wiz-worker").value, 10)
+        max_participants: parseInt(document.getElementById("wiz-max").value, 10)
       }).then(function () {
         accountCreated = true;
         show(3);
@@ -73,24 +73,14 @@ document.querySelectorAll("[data-next]").forEach(function (btn) {
   });
 });
 
-document.getElementById("wiz-add-form").addEventListener("submit", function (e) {
-  e.preventDefault();
+document.getElementById("wiz-test").addEventListener("click", function () {
+  var btn = this;
   if (!accountCreated) return;
-  var input = document.getElementById("wiz-title");
-  var title = input.value.trim();
-  if (!title) return;
-  var btn = this.querySelector("button");
   err(3, null);
   setBusy(btn, true);
-  post("/items", { title: title })
-    .then(function (data) {
-      var li = document.createElement("li");
-      li.textContent = data.item.title;
-      document.getElementById("wiz-added").appendChild(li);
-      input.value = "";
-    })
-    .catch(function (e) { err(3, e.message); })
-    .finally(function () { setBusy(btn, false); });
+  post("/meetings", { instant: true, topic: "Test meeting" })
+    .then(function (data) { location.href = data.meeting.url; })
+    .catch(function (e) { err(3, e.message); setBusy(btn, false); });
 });
 
 document.getElementById("wiz-finish").addEventListener("click", function () {

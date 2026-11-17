@@ -9,12 +9,11 @@
           <input type="number" id="inst-worker" min="0" max="1440" step="1" value="{{ inst_worker }}">
         </label>
         <label class="field">
-          <span class="field-label">Records per page</span>
-          <input type="number" id="inst-perpage" min="10" max="500" step="10" value="{{ inst_per_page }}">
+          <span class="field-label">People per meeting, at most</span>
+          <input type="number" id="inst-max" min="2" max="100" step="1" value="{{ inst_max }}">
         </label>
       </div>
-      <p class="hint">0 minutes pauses the background worker. A change takes effect after the current wait.</p>
-      <p class="hint admin-stats">{{ admin_stats.users }} {{ 'user' if admin_stats.users == 1 else 'users' }} · {{ admin_stats.records }} {{ 'record' if admin_stats.records == 1 else 'records' }}</p>
+      <p class="hint">The background work ends meetings everyone has left; 0 minutes pauses it. More than 50 people in one meeting needs a fast machine and network.</p>
 
       <p class="setting-label">Users</p>
       <form class="adduser" id="admin-adduser">
@@ -29,15 +28,15 @@
       <p class="form-error" id="au-error" hidden></p>
       <ul class="manage-list">
         {% for u in admin_users %}
-        {% set n = admin_item_counts.get(u.id, 0) %}
+        {% set n = admin_meeting_counts.get(u.id, 0) %}
         <li class="manage-item" data-user="{{ u.id }}" data-username="{{ u.username }}">
-          <span class="avatar">{{ u.display_name[0]|upper }}</span>
+          <span class="avatar">{% if u.avatar %}<img src="/avatars/{{ u.avatar }}" alt="">{% else %}{{ u.display_name[0]|upper }}{% endif %}</span>
           <div class="manage-meta">
             <span class="manage-title">{{ u.display_name }}
               {% if u.is_admin %}<span class="chip">admin</span>{% endif %}
               {% if u.id == current_user.id %}<span class="chip chip--muted">you</span>{% endif %}
             </span>
-            <span class="manage-sub">{{ u.username }} · joined {{ u.created_at.strftime('%b %-d, %Y') }} · {{ n }} {{ 'record' if n == 1 else 'records' }}</span>
+            <span class="manage-sub">{{ u.username }} · joined {{ u.created_at.strftime('%b %-d, %Y') }} · {{ n }} {{ 'meeting' if n == 1 else 'meetings' }}</span>
           </div>
           <button class="iconbtn iconbtn--sm" data-admin-password aria-label="Reset password" title="Reset password">
             {{ icon("key") }}

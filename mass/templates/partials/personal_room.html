@@ -1,0 +1,21 @@
+<section class="panel-card">
+  <div class="panel-card-head">
+    <div>
+      <p class="setting-label">Personal room</p>
+      <h3 class="panel-card-title">{{ personal.topic }}</h3>
+    </div>
+    <a class="btn btn--primary" href="{{ url_for('join.page', code=personal.code) }}">Start</a>
+  </div>
+  <dl class="facts">
+    <dt>Meeting ID</dt><dd>{{ personal.pretty_code }}</dd>
+    <dt>Passcode</dt><dd>{{ personal.passcode or "None" }}</dd>
+    <dt>Host key</dt><dd><span id="host-key-value">{{ current_user.host_key }}</span></dd>
+    <dt>Link</dt><dd class="facts-link">{{ url_for('join.page', code=personal.code, pwd=personal.passcode or None, _external=True) }}</dd>
+  </dl>
+  <div class="panel-card-tools">
+    <button class="btn btn--ghost btn--xs" data-copy-text="{{ url_for('join.page', code=personal.code, pwd=personal.passcode or None, _external=True) }}" data-copied="Link copied">{{ icon("link") }} Copy link</button>
+    <button class="btn btn--ghost btn--xs" data-copy-invite="{{ personal.id }}">{{ icon("copy") }} Copy invitation</button>
+    <button class="btn btn--ghost btn--xs" data-edit-meeting="{{ personal.id }}">{{ icon("edit") }} Edit</button>
+  </div>
+  <p class="hint">The host key lets you take over as host from any device, signed in or not. Keep it to yourself.</p>
+</section>

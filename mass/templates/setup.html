@@ -15,8 +15,8 @@
       <p class="wiz-text">Setting up this instance takes about a minute.</p>
       <ul class="wiz-list">
         <li>Create the admin account</li>
-        <li>Choose how the instance behaves</li>
-        <li>Add a first record</li>
+        <li>Choose who can sign up and how big meetings get</li>
+        <li>Try a test meeting</li>
       </ul>
       <div class="wiz-nav">
         <button class="btn btn--primary btn--block" data-next>Get started</button>
@@ -63,10 +63,11 @@
           <span>Allow others to create accounts</span>
         </label>
         <label class="field">
-          <span class="field-label">Background work every (minutes)</span>
-          <input id="wiz-worker" type="number" min="0" max="1440" step="1" value="15">
+          <span class="field-label">People per meeting, at most</span>
+          <input id="wiz-max" type="number" min="2" max="100" step="1" value="50">
         </label>
-        <p class="hint">0 turns the background worker off.</p>
+        <p class="hint">Guests never need an account: anyone with a meeting's link joins with just a name. Accounts are for people who host.</p>
+        <p class="hint">Browsers only allow the camera and microphone on HTTPS, or on localhost. Share links from the HTTPS address (the bundled Caddy, port 8443 by default) so others can join.</p>
       </div>
       <p class="form-error" id="wiz-error-2" hidden></p>
       <div class="wiz-nav">
@@ -78,28 +79,22 @@
       </div>
     </section>
 
-    <!-- Step 4 · First record -->
+    <!-- Step 4 · A test meeting -->
     <section class="wiz-step" data-step="3">
-      <h2 class="wiz-title">Add a first record</h2>
-      <p class="wiz-text">Something to look at when the app opens. This step can be skipped.</p>
-      <form class="auth-form" id="wiz-add-form">
-        <label class="field">
-          <span class="field-label">Title</span>
-          <input id="wiz-title" type="text" maxlength="300" placeholder="Shape this app into something">
-        </label>
-        <button class="btn btn--ghost" type="submit">
-          <span class="btn-label">Add</span>
-          <span class="btn-busy" hidden>Adding…</span>
-        </button>
-      </form>
+      <h2 class="wiz-title">Ready</h2>
+      <p class="wiz-text">Start a test meeting to check the camera and microphone, or go straight to the portal.</p>
       <p class="form-error" id="wiz-error-3" hidden></p>
-      <ul class="wiz-added" id="wiz-added"></ul>
-      <div class="wiz-nav">
-        <button class="btn btn--primary btn--block" id="wiz-finish">Open {{ app_name }}</button>
+      <div class="wiz-nav wiz-nav--stack">
+        <button class="btn btn--primary btn--block" id="wiz-test">
+          <span class="btn-label">Start a test meeting</span>
+          <span class="btn-busy" hidden>Starting…</span>
+        </button>
+        <button class="btn btn--ghost btn--block" id="wiz-finish">Open {{ app_name }}</button>
       </div>
     </section>
 
 {% endblock %}
+
 {% block after_card %}
 <script type="module" src="{{ static_url('js/wizard.js') }}"></script>
 {% endblock %}

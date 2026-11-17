@@ -1,0 +1,75 @@
+{% from "partials/buttons.html" import close_button %}
+{% from "partials/fields.html" import select %}
+<!-- ————— Schedule or edit a meeting ————— -->
+<dialog class="modal modal--wide" id="schedule-modal" aria-labelledby="schedule-title">
+  <div class="modal-head">
+    <h3 id="schedule-title">Schedule a meeting</h3>
+    {{ close_button() }}
+  </div>
+  <form id="schedule-form" class="modal-body modal-body--scroll" data-defaults="{{ my_defaults|tojson|forceescape }}">
+    <input type="hidden" id="sf-id">
+    <label class="field">
+      <span class="field-label">Topic</span>
+      <input id="sf-topic" maxlength="200" autocomplete="off" placeholder="{{ current_user.display_name }}'s Meeting">
+    </label>
+    <label class="field">
+      <span class="field-label">Description</span>
+      <textarea id="sf-agenda" rows="2" maxlength="5000"></textarea>
+    </label>
+    <div class="form-grid">
+      <label class="field">
+        <span class="field-label">When</span>
+        <input id="sf-start" type="datetime-local" required>
+      </label>
+      <label class="field">
+        <span class="field-label">Duration</span>
+        {{ select("sf-duration", [(15, "15 minutes"), (30, "30 minutes"), (45, "45 minutes"), (60, "1 hour"), (90, "1.5 hours"), (120, "2 hours"), (180, "3 hours"), (240, "4 hours"), (480, "8 hours")], 60) }}
+      </label>
+      <label class="field">
+        <span class="field-label">Timezone</span>
+        <select id="sf-timezone" data-timezones><option value="{{ current_user.timezone }}" selected>{{ current_user.timezone.replace("_", " ") }}</option></select>
+      </label>
+      <label class="field">
+        <span class="field-label">Repeats</span>
+        {{ select("sf-recurrence", [("none", "Does not repeat"), ("daily", "Every day"), ("weekly", "Every week"), ("monthly", "Every month")], "none") }}
+      </label>
+    </div>
+
+    <p class="setting-label setting-label--spaced">Security</p>
+    <div class="form-grid">
+      <label class="field">
+        <span class="field-label">Passcode</span>
+        <input id="sf-passcode" maxlength="10" autocomplete="off" spellcheck="false" pattern="[A-Za-z0-9]*">
+      </label>
+      <label class="field">
+        <span class="field-label">Alternative hosts</span>
+        <input id="sf-alt" autocomplete="off" spellcheck="false" placeholder="emails, separated by commas">
+      </label>
+    </div>
+    <p class="hint">The passcode travels inside the invitation link, so people who click it join without typing it. Clear it to need none.</p>
+    {% for key in ("waiting_room", "auth_only") %}
+    <label class="check"><input type="checkbox" data-option="{{ key }}"><span>{{ option_labels[key] }}</span></label>
+    {% endfor %}
+
+    <p class="setting-label setting-label--spaced">Meeting</p>
+    {% for key in ("join_before_host", "mute_on_entry", "host_video", "participant_video") %}
+    <label class="check"><input type="checkbox" data-option="{{ key }}"><span>{{ option_labels[key] }}</span></label>
+    {% endfor %}
+    <div class="form-grid">
+      <label class="field">
+        <span class="field-label">Who can share their screen</span>
+        {{ select("", [("all", "Everyone"), ("host", "Hosts only")], "all", 'data-option="share"') }}
+      </label>
+      <label class="field">
+        <span class="field-label">Chat</span>
+        {{ select("", [("all", "Everyone, publicly and privately"), ("public", "Everyone, publicly"), ("host", "Hosts only"), ("none", "No one")], "all", 'data-option="chat"') }}
+      </label>
+    </div>
+
+    <p class="form-error" id="sf-error" hidden></p>
+    <button class="btn btn--primary btn--block" type="submit">
+      <span class="btn-label">Save</span>
+      <span class="btn-busy" hidden>Saving…</span>
+    </button>
+  </form>
+</dialog>

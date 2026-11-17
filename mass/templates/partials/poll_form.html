@@ -1,0 +1,33 @@
+{% from "partials/buttons.html" import close_button %}
+<!-- ————— Write or edit a poll ————— -->
+<dialog class="modal modal--wide" id="poll-modal" aria-labelledby="poll-modal-title" data-restore="off">
+  <div class="modal-head">
+    <h3 id="poll-modal-title">New poll</h3>
+    {{ close_button() }}
+  </div>
+  <form id="poll-form" class="modal-body modal-body--scroll">
+    <input type="hidden" id="pf-id">
+    <label class="field">
+      <span class="field-label">Title</span>
+      <input id="pf-title" maxlength="200" autocomplete="off" placeholder="Poll">
+    </label>
+    <label class="check"><input type="checkbox" id="pf-anonymous"><span>Anonymous: hosts see totals, not who chose what</span></label>
+    <ol class="poll-questions" id="pf-questions"></ol>
+    <button type="button" class="btn btn--ghost btn--xs" id="pf-add-question">{{ icon("plus") }} Add a question</button>
+    <p class="form-error" id="pf-error" hidden></p>
+    <button class="btn btn--primary btn--block" type="submit">Save poll</button>
+  </form>
+  <template id="pf-question">
+    <li class="poll-q">
+      <div class="poll-q-head">
+        <input class="poll-q-text" maxlength="500" placeholder="Question" aria-label="Question">
+        <select class="poll-q-type" aria-label="Answer type">
+          <option value="single">One answer</option>
+          <option value="multi">Several answers</option>
+        </select>
+        <button type="button" class="iconbtn iconbtn--sm iconbtn--danger poll-q-remove" aria-label="Remove question">{{ icon("delete") }}</button>
+      </div>
+      <textarea class="poll-q-options" rows="3" placeholder="One answer per line, 2 to 10" aria-label="Answers, one per line"></textarea>
+    </li>
+  </template>
+</dialog>

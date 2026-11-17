@@ -4,8 +4,11 @@
    the header and the panes all follow it; a section's pane is
    partials/settings/<id>.html. About is pinned at the rail's foot. #}
 {% set settings_sections = [
-  ('appearance', 'Appearance', 'Preferences', 'sun'),
   ('account', 'Account', 'Preferences', 'account'),
+  ('meetings', 'Meetings', 'Preferences', 'calendar'),
+  ('av', 'Audio & video', 'Preferences', 'video'),
+  ('appearance', 'Appearance', 'Preferences', 'sun'),
+  ('shortcuts', 'Keyboard shortcuts', 'Preferences', 'keyboard'),
 ] + ([
   ('admin', 'Admin', 'Instance', 'admin'),
   ('security', 'Security', 'Instance', 'security'),

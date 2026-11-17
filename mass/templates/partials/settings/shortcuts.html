@@ -1,0 +1,6 @@
+      <p class="hint">In a meeting, on a computer. On a Mac, Option stands in for Alt.</p>
+      <dl class="shortcuts">
+        {% for keys, what in (("Alt A", "Mute or unmute"), ("Space", "Hold to talk while muted"), ("Alt V", "Start or stop video"), ("Alt S", "Share the screen"), ("Alt H", "Chat"), ("Alt U", "Participants"), ("Alt Y", "Raise or lower your hand"), ("Alt R", "Start or stop recording"), ("Alt W", "Whiteboard"), ("Alt C", "Captions"), ("Alt F", "Full screen"), ("Alt Q", "Leave the meeting")) %}
+        <div class="shortcut"><dt>{% for k in keys.split(" ") %}<kbd>{{ k }}</kbd>{% endfor %}</dt><dd>{{ what }}</dd></div>
+        {% endfor %}
+      </dl>

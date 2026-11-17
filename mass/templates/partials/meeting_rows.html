@@ -1,0 +1,37 @@
+{#- A meeting in a list: when, what, and what can be done with it. -#}
+{% macro meeting_row(meeting, start) %}
+<li class="mrow" data-meeting="{{ meeting.id }}">
+  <div class="mrow-when">
+    <span class="mrow-day">{{ start|local("%a, %b %-d") }}</span>
+    <span class="mrow-time">{{ start|local("%-I:%M %p") }}</span>
+  </div>
+  <div class="mrow-main">
+    <a class="mrow-title" href="{{ url_for('main.meeting_page', meeting_id=meeting.id) }}">{{ meeting.topic }}</a>
+    <span class="mrow-sub">
+      ID {{ meeting.pretty_code }} · {{ meeting.duration|minutes }}
+      {%- if meeting.recurrence != "none" %} · {{ icon("repeat", "inline-icon") }} {{ meeting.recurrence|capitalize }}{% endif %}
+      {%- if meeting.live_session %} <span class="chip">Live</span>{% endif %}
+    </span>
+  </div>
+  <div class="mrow-actions">
+    <a class="btn btn--ghost btn--xs" href="{{ url_for('join.page', code=meeting.code) }}">Start</a>
+    {{ meeting_tools(meeting) }}
+  </div>
+</li>
+{% endmacro %}
+
+{% macro meeting_tools(meeting, delete=true) %}
+    <button class="iconbtn iconbtn--sm" data-copy-invite="{{ meeting.id }}" aria-label="Copy invitation" title="Copy invitation">{{ icon("copy") }}</button>
+    <button class="iconbtn iconbtn--sm" data-edit-meeting="{{ meeting.id }}" aria-label="Edit" title="Edit">{{ icon("edit") }}</button>
+    {% if delete and meeting.kind != "personal" %}
+    <button class="iconbtn iconbtn--sm iconbtn--danger" data-delete-meeting="{{ meeting.id }}" aria-label="Delete" title="Delete">{{ icon("delete") }}</button>
+    {% endif %}
+{% endmacro %}
+
+{% macro empty(title, text) %}
+<div class="empty empty--small">
+  <p class="empty-title">{{ title }}</p>
+  <p class="empty-text">{{ text }}</p>
+  {{ caller() if caller else "" }}
+</div>
+{% endmacro %}

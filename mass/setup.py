@@ -2,7 +2,8 @@
 
 Shown exactly once: while the instance has zero users, every request is steered
 to /setup. The wizard creates the admin account and the initial instance
-settings in one POST, signs the admin in, and hands over to the app. There is
+settings (registration, how many people a meeting holds) in one POST, signs
+the admin in, and offers a test meeting. There is
 no seeded account and no default password.
 """
 
@@ -68,11 +69,13 @@ def submit():
     password = data.get("password") or ""
     check(email_problem(username))
     check(password_problem(password))
-    worker = bounded_int(data.get("worker_minutes", 15), 0, 1440, "The background interval", " minutes")
+    cap = bounded_int(
+        data.get("max_participants", current_app.config["MAX_PARTICIPANTS"]), 2, 100, "The participant limit"
+    )
 
     admin = User.create(username, password, name=clean_name(data.get("name")), is_admin=True)
     set_setting("registration_open", "1" if data.get("registration_open", True) else "0")
-    set_setting("worker_minutes", str(worker))
+    set_setting("max_participants", str(cap))
 
     current_app.extensions["setup_done"] = True
     login_user(admin, remember=True)

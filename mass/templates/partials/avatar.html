@@ -1,0 +1,2 @@
+{#- The signed-in account's picture, or its initial. -#}
+<span class="avatar" id="user-avatar">{% if current_user.avatar %}<img src="/avatars/{{ current_user.avatar }}" alt="">{% else %}{{ current_user.display_name[0]|upper }}{% endif %}</span>

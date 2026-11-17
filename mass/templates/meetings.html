@@ -1,0 +1,44 @@
+{% extends "app.html" %}
+{% from "partials/meeting_rows.html" import meeting_row, meeting_tools, empty %}
+{% set page_title = "Meetings" %}
+{% block page %}
+<nav class="tabs" aria-label="Meetings">
+  {% for key, label in (("upcoming", "Upcoming"), ("previous", "Previous"), ("personal", "Personal room")) %}
+  <a class="tab {{ 'is-active' if tab == key }}" href="{{ url_for('main.meetings', tab=key) }}"{% if tab == key %} aria-current="page"{% endif %}>{{ label }}</a>
+  {% endfor %}
+</nav>
+
+{% if tab == "upcoming" %}
+  {% if upcoming %}
+  <ul class="mlist">{% for meeting, start in upcoming %}{{ meeting_row(meeting, start) }}{% endfor %}</ul>
+  {% else %}
+  {% call empty("No upcoming meetings", "Meetings you schedule, or are an alternative host of, show here.") %}
+    <button class="btn btn--primary" data-open="schedule-modal">Schedule a meeting</button>
+  {% endcall %}
+  {% endif %}
+
+{% elif tab == "previous" %}
+  {% if sessions %}
+  <table class="data">
+    <thead><tr><th>Started</th><th>Topic</th><th>Meeting ID</th><th>Length</th><th>People</th><th></th></tr></thead>
+    <tbody>
+    {% for live in sessions %}
+      <tr>
+        <td data-label="Started">{{ live.started_at|local }}</td>
+        <td data-label="Topic" class="data-strong">{{ live.meeting.topic }}</td>
+        <td data-label="Meeting ID">{{ live.meeting.pretty_code }}</td>
+        <td data-label="Length">{{ ((live.ended_at - live.started_at).total_seconds())|int|minutes }}</td>
+        <td data-label="People">{{ live.peak }}</td>
+        <td><a class="btn btn--ghost btn--xs" href="{{ url_for('main.report', session_id=live.id) }}">Report</a></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  {% call empty("No meetings yet", "When a meeting ends, its attendance, chat and transcript are kept here.") %}{% endcall %}
+  {% endif %}
+
+{% else %}
+  {% include "partials/personal_room.html" %}
+{% endif %}
+{% endblock %}

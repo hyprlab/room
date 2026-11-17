@@ -1,0 +1,12 @@
+{#- Form parts drawn in more than one place. -#}
+{% macro select(id, choices, chosen, attrs="") -%}
+<select{% if id %} id="{{ id }}"{% endif %} {{ attrs|safe }}>
+  {% for value, label in choices %}
+  <option value="{{ value }}" {{ 'selected' if value|string == chosen|string }}>{{ label }}</option>
+  {% endfor %}
+</select>
+{%- endmacro %}
+
+{% macro toggle(key, label, checked, attr="data-option") -%}
+<label class="check setting-check"><input type="checkbox" {{ attr }}="{{ key }}" {{ 'checked' if checked }}><span>{{ label }}</span></label>
+{%- endmacro %}

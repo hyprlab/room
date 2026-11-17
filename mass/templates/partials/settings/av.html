@@ -1,0 +1,27 @@
+{% from "partials/fields.html" import select, toggle %}
+      <div id="prefs-pane">
+      <p class="setting-label">Joining</p>
+      {% for key in ("always_preview", "join_audio", "mute_on_join", "video_off_on_join", "confirm_leave") %}
+      {{ toggle(key, pref_labels[key], my_prefs[key], "data-pref") }}
+      {% endfor %}
+
+      <p class="setting-label setting-label--spaced">Video</p>
+      {% for key in ("mirror", "hd", "low_light", "show_names", "hide_self", "hide_non_video") %}
+      {{ toggle(key, pref_labels[key], my_prefs[key], "data-pref") }}
+      {% endfor %}
+      <label class="field field--narrow setting-row">
+        <span class="field-label">People per page in gallery view</span>
+        {{ select("", [(9, "9"), (16, "16"), (25, "25"), (49, "49")], my_prefs.gallery_size, 'data-pref="gallery_size"') }}
+      </label>
+
+      <p class="setting-label setting-label--spaced">Audio</p>
+      {% for key in ("noise_suppression", "echo_cancellation", "auto_gain", "push_to_talk") %}
+      {{ toggle(key, pref_labels[key], my_prefs[key], "data-pref") }}
+      {% endfor %}
+
+      <p class="setting-label setting-label--spaced">Chat and captions</p>
+      {% for key in ("chat_sound", "captions") %}
+      {{ toggle(key, pref_labels[key], my_prefs[key], "data-pref") }}
+      {% endfor %}
+      <p class="hint setting-row">The camera, microphone and speaker are chosen in the meeting itself, and remembered by this browser.</p>
+      </div>

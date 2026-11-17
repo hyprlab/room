@@ -1,6 +1,7 @@
+{#- The portal's shell: the sidebar, the topbar and one page. A page sets
+    page_title and fills the page block; topbar_actions adds buttons. -#}
 {% extends "base.html" %}
-{% set titles = {'open': 'Open', 'all': 'All records', 'pinned': 'Pinned', 'done': 'Done'} %}
-{% block title %}{% if filter == 'open' %}{{ app_name }}{% else %}{{ titles[filter] }} — {{ app_name }}{% endif %}{% endblock %}
+{% block title %}{{ page_title }} — {{ app_name }}{% endblock %}
 {% block body %}
 <div class="shell">
 
@@ -10,20 +11,15 @@
   <main class="content">
 {% include "partials/topbar.html" %}
 
-    <div class="records" id="records-root" data-view="{{ view }}" data-filter="{{ filter }}"
-         data-infinite="{{ '1' if current_user.infinite_scroll else '0' }}">
-      {% include "partials/records.html" %}
+    <div class="page" id="page">
+{% block page %}{% endblock %}
     </div>
   </main>
 </div>
 
-{% include "partials/record_form.html" %}
+{% include "partials/schedule_form.html" %}
 {% include "partials/settings.html" %}
-{% include "partials/palette.html" %}
-{% include "partials/sheet.html" %}
+{% block dialogs %}{% endblock %}
 
-<div class="ptr" id="ptr" aria-hidden="true">
-  {{ icon("refresh") }}
-</div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 {% endblock %}

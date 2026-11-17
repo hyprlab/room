@@ -1,0 +1,33 @@
+{% extends "app.html" %}
+{% from "partials/meeting_rows.html" import empty %}
+{% set page_title = "Dashboard" %}
+{% block page %}
+<ul class="stats">
+  {% for label, value in (("Live meetings", live|length), ("People in meetings", live|sum(attribute=1)), ("Meetings this week", totals.sessions_week), ("Meeting minutes", totals.minutes), ("Accounts", totals.users), ("Recordings", (totals.recordings / 1048576)|round(1) ~ " MB"), ("Shared files", (totals.uploads / 1048576)|round(1) ~ " MB")) %}
+  <li class="stat"><span class="stat-value">{{ value }}</span><span class="stat-label">{{ label }}</span></li>
+  {% endfor %}
+</ul>
+
+<p class="setting-label setting-label--spaced">Live now</p>
+{% if live %}
+<table class="data">
+  <thead><tr><th>Topic</th><th>Host</th><th>Started</th><th>People</th><th></th></tr></thead>
+  <tbody>
+  {% for session, present in live %}
+    <tr data-session="{{ session.id }}">
+      <td data-label="Topic" class="data-strong">{{ session.meeting.topic }}</td>
+      <td data-label="Host">{{ session.meeting.host.display_name }}</td>
+      <td data-label="Started">{{ session.started_at|local }}</td>
+      <td data-label="People">{{ present }}</td>
+      <td class="data-tools">
+        <a class="btn btn--ghost btn--xs" href="{{ url_for('join.page', code=session.meeting.code, pwd=session.meeting.passcode or None) }}">Join</a>
+        <button class="btn btn--danger btn--xs" data-end-session="{{ session.id }}">End</button>
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+{% call empty("No meetings running", "Meetings in progress on this server show here, with how many people are in each.") %}{% endcall %}
+{% endif %}
+{% endblock %}

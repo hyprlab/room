@@ -1,8 +1,31 @@
       <p class="setting-label">Profile</p>
-      <label class="field field--narrow">
-        <span class="field-label">Name</span>
-        <input id="acct-name" maxlength="120" placeholder="Your name" autocomplete="name" value="{{ current_user.name or '' }}">
-      </label>
+      <div class="avatar-row">
+        <span class="avatar avatar--lg" id="acct-avatar">{% if current_user.avatar %}<img src="/avatars/{{ current_user.avatar }}" alt="">{% else %}{{ current_user.display_name[0]|upper }}{% endif %}</span>
+        <div class="avatar-tools">
+          <label class="btn btn--ghost btn--xs">{{ icon("upload") }} Upload a picture
+            <input type="file" id="acct-avatar-file" accept="image/png,image/jpeg,image/webp" hidden></label>
+          <button class="btn btn--ghost btn--xs" id="acct-avatar-remove" {% if not current_user.avatar %}hidden{% endif %}>Remove</button>
+          <p class="hint">Shown in meetings while your video is off.</p>
+        </div>
+      </div>
+      <div class="inst-grid">
+        <label class="field">
+          <span class="field-label">Name</span>
+          <input id="acct-name" maxlength="120" placeholder="Your name" autocomplete="name" value="{{ current_user.name or '' }}">
+        </label>
+        <label class="field">
+          <span class="field-label">Timezone</span>
+          <select id="acct-timezone" data-timezones><option value="{{ current_user.timezone }}" selected>{{ current_user.timezone.replace("_", " ") }}</option></select>
+        </label>
+      </div>
+
+      <p class="setting-label setting-label--spaced">Personal meeting room</p>
+      <dl class="facts facts--compact">
+        <dt>Personal Meeting ID</dt><dd>{{ current_user.pmi or "Made the first time you use it" }}</dd>
+        <dt>Host key</dt><dd><span id="acct-host-key">{{ current_user.host_key }}</span>
+          <button class="btn btn--ghost btn--xs" id="acct-host-key-new">New key</button></dd>
+      </dl>
+
       <p class="setting-label setting-label--spaced">Change password</p>
       <form id="password-form" class="stack">
         <label class="field"><span class="field-label">Current password</span>

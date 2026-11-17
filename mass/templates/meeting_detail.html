@@ -1,0 +1,57 @@
+{% extends "app.html" %}
+{% from "partials/meeting_rows.html" import meeting_tools %}
+{% set page_title = meeting.topic %}
+{% block page %}
+<section class="panel-card" data-meeting="{{ meeting.id }}">
+  <div class="panel-card-head">
+    <div>
+      <p class="setting-label">{{ {"scheduled": "Scheduled meeting", "instant": "Instant meeting", "personal": "Personal room"}[meeting.kind] }}{% if meeting.live_session %} <span class="chip">Live</span>{% endif %}</p>
+      <h3 class="panel-card-title">{{ meeting.topic }}</h3>
+    </div>
+    <a class="btn btn--primary" href="{{ url_for('join.page', code=meeting.code) }}">{{ "Join" if meeting.live_session else "Start" }}</a>
+  </div>
+  {% if meeting.agenda %}<p class="panel-card-text">{{ meeting.agenda }}</p>{% endif %}
+  <dl class="facts">
+    {% if start %}<dt>When</dt><dd>{{ start|local }} · {{ meeting.duration|minutes }}{% if meeting.recurrence != "none" %} · repeats {{ meeting.recurrence }}{% endif %}</dd>{% endif %}
+    <dt>Meeting ID</dt><dd>{{ meeting.pretty_code }}</dd>
+    <dt>Passcode</dt><dd>{{ meeting.passcode or "None" }}</dd>
+    {% if meeting.alt_hosts %}<dt>Alternative hosts</dt><dd>{{ meeting.alt_hosts.replace(",", ", ") }}</dd>{% endif %}
+    <dt>Link</dt><dd class="facts-link">{{ url }}</dd>
+  </dl>
+  <div class="panel-card-tools">
+    <button class="btn btn--ghost btn--xs" data-copy-text="{{ url }}" data-copied="Link copied">{{ icon("link") }} Copy link</button>
+    {% if start %}<a class="btn btn--ghost btn--xs" href="{{ url_for('invite.calendar', meeting_id=meeting.id) }}">{{ icon("calendar") }} Add to calendar</a>{% endif %}
+    {{ meeting_tools(meeting) }}
+  </div>
+</section>
+
+<section class="panel-card" id="polls-editor" data-meeting-id="{{ meeting.id }}">
+  <div class="panel-card-head">
+    <div>
+      <p class="setting-label">Polls</p>
+      <h3 class="panel-card-title">Ready to launch in the meeting</h3>
+    </div>
+    <button class="btn btn--ghost btn--xs" id="poll-new">{{ icon("plus") }} New poll</button>
+  </div>
+  <ul class="manage-list" id="poll-list"></ul>
+  <p class="hint" id="poll-empty" hidden>No polls yet. A poll written here can be launched each time the meeting runs.</p>
+</section>
+
+{% if past %}
+<section class="panel-card">
+  <p class="setting-label">Past sessions</p>
+  <ul class="manage-list">
+    {% for live in past %}
+    <li class="manage-item">
+      <div class="manage-meta">
+        <span class="manage-title">{{ live.started_at|local }}</span>
+        <span class="manage-sub">{% if live.ended_at %}{{ ((live.ended_at - live.started_at).total_seconds())|int|minutes }} · {{ live.peak }} people{% else %}Running now{% endif %}</span>
+      </div>
+      {% if live.ended_at %}<a class="btn btn--ghost btn--xs" href="{{ url_for('main.report', session_id=live.id) }}">Report</a>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% endblock %}
+{% block dialogs %}{% include "partials/poll_form.html" %}{% endblock %}

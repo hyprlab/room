@@ -1,7 +1,6 @@
 /* Every <dialog>: opening by [data-open], closing by [data-close], Escape or
- * a click on the backdrop, and the sheet's exit animation. A dialog that
+ * a click on the backdrop. A dialog that
  * needs setting up first registers it with onOpen(). */
-import { prefersReducedMotion } from "./dom.js";
 import { setSidebar } from "./sidebar.js";
 
 var openHooks = {};
@@ -24,24 +23,10 @@ document.addEventListener("click", function (e) {
   if (btn) openDialog(btn.getAttribute("data-open"), btn.getAttribute("data-settings-section"));
 });
 
-// The sheet slides back out through the top before it actually closes, so
-// every way of dismissing it routes through here (button, backdrop, Escape).
-var SHEET_EXIT_MS = 300;   // keep in step with the sheet-out animation
-var sheetExitTimer = null;
+// Every way of dismissing a dialog routes through here (button, backdrop).
 export function closeDialog(dialog, then) {
-  if (dialog.id !== "sheet" || prefersReducedMotion()) {
-    dialog.close();
-    if (then) then();
-    return;
-  }
-  if (dialog.classList.contains("is-closing")) return;
-  dialog.classList.add("is-closing");
-  clearTimeout(sheetExitTimer);
-  sheetExitTimer = setTimeout(function () {
-    dialog.classList.remove("is-closing");
-    dialog.close();
-    if (then) then();
-  }, SHEET_EXIT_MS);
+  dialog.close();
+  if (then) then();
 }
 
 export function markRestoring(d) {
@@ -52,8 +37,7 @@ export function markRestoring(d) {
 
 // A click on a modal's ::backdrop is dispatched to the <dialog> itself, so
 // target identity alone can't tell it from a click on the dialog's own
-// chrome: the sheet's 840px shell is wider than its 660px article column, so
-// its side gutters are the dialog element too. Compare the pointer with the
+// chrome (its padding is the dialog element too). Compare the pointer with the
 // dialog's box (which follows the open/close transform) instead, and require
 // the press to have started outside as well, so a text selection dragged off
 // the article doesn't dismiss it.
@@ -80,10 +64,4 @@ document.querySelectorAll("dialog").forEach(function (dialog) {
   dialog.querySelectorAll("[data-close]").forEach(function (btn) {
     btn.addEventListener("click", function () { closeDialog(dialog); });
   });
-  if (dialog.id === "sheet") {
-    dialog.addEventListener("cancel", function (e) {   // Escape
-      e.preventDefault();
-      closeDialog(dialog);
-    });
-  }
 });

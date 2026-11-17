@@ -1,0 +1,14 @@
+{% from "partials/buttons.html" import close_button %}
+<dialog class="modal" id="join-modal" aria-labelledby="join-title">
+  <div class="modal-head">
+    <h3 id="join-title">Join a meeting</h3>
+    {{ close_button() }}
+  </div>
+  <form class="modal-body" action="{{ url_for('meetings.join_by_id') }}" method="get">
+    <label class="field">
+      <span class="field-label">Meeting ID or link</span>
+      <input name="code" autocomplete="off" spellcheck="false" placeholder="123 456 7890" required autofocus>
+    </label>
+    <button class="btn btn--primary btn--block" type="submit">Join</button>
+  </form>
+</dialog>

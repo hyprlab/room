@@ -1,0 +1,88 @@
+{% extends "app.html" %}
+{% set page_title = "Report" %}
+{% block page %}
+<section class="panel-card">
+  <div class="panel-card-head">
+    <div>
+      <p class="setting-label">{{ live.started_at|local }}</p>
+      <h3 class="panel-card-title">{{ meeting.topic }}</h3>
+    </div>
+    <a class="btn btn--ghost btn--xs" href="{{ url_for('main.attendance_csv', session_id=live.id) }}">{{ icon("download") }} Attendance CSV</a>
+  </div>
+  <dl class="facts">
+    <dt>Meeting ID</dt><dd>{{ meeting.pretty_code }}</dd>
+    <dt>Length</dt><dd>{% if live.ended_at %}{{ ((live.ended_at - live.started_at).total_seconds())|int|minutes }}{% else %}Running{% endif %}</dd>
+    <dt>Most at once</dt><dd>{{ live.peak }}</dd>
+    <dt>Attended</dt><dd>{{ people|length }}</dd>
+  </dl>
+</section>
+
+<section class="panel-card">
+  <p class="setting-label">Attendance</p>
+  <table class="data">
+    <thead><tr><th>Name</th><th>Account</th><th>Role</th><th>Joined</th><th>Left</th><th>Time</th></tr></thead>
+    <tbody>
+    {% for att in people %}
+      <tr>
+        <td data-label="Name" class="data-strong">{{ att.name }}</td>
+        <td data-label="Account">{{ att.user.username if att.user else "Guest" }}</td>
+        <td data-label="Role">{{ {"host": "Host", "cohost": "Co-host"}.get(att.role, "Participant") }}</td>
+        <td data-label="Joined">{{ att.created_at|local("%-I:%M %p") }}</td>
+        <td data-label="Left">{{ att.left_at|local("%-I:%M %p") if att.left_at else "" }}</td>
+        <td data-label="Time">{{ att.seconds|minutes }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+{% if polls %}
+<section class="panel-card">
+  <p class="setting-label">Polls</p>
+  {% for poll in polls %}
+  <div class="poll-result">
+    <h4 class="poll-result-title">{{ poll.title }} <span class="hint">{{ poll.voters }} answered</span></h4>
+    {% for question in poll.questions %}{% set counts = poll.results[loop.index0] %}
+    <p class="poll-result-q">{{ question.text }}</p>
+    <ul class="bars">
+      {% for option in question.options %}{% set n = counts[loop.index0] %}
+      <li class="bar"><span class="bar-label">{{ option }}</span><span class="bar-track"><span class="bar-fill" style="width: {{ (100 * n / poll.voters)|round|int if poll.voters else 0 }}%"></span></span><span class="bar-count">{{ n }}</span></li>
+      {% endfor %}
+    </ul>
+    {% endfor %}
+  </div>
+  {% endfor %}
+</section>
+{% endif %}
+
+{% if recordings %}
+<section class="panel-card">
+  <p class="setting-label">Recordings</p>
+  {% for rec in recordings %}{% set ext = "mp4" if rec.mime == "video/mp4" else "webm" %}
+  <video class="rec-video" src="{{ url_for('recordings.play', token=rec.token, ext=ext) }}" controls preload="metadata" playsinline></video>
+  {% endfor %}
+</section>
+{% endif %}
+
+<section class="panel-card">
+  <p class="setting-label">Chat</p>
+  {% if messages %}
+  <ol class="log">
+    {% for msg in messages %}
+    <li><span class="log-time">{{ msg.created_at|local("%-I:%M %p") }}</span> <strong>{{ msg.sender_name }}</strong>{% if msg.to == "hosts" %} <span class="chip chip--muted">to hosts</span>{% endif %}: {{ msg.body }}{% if msg.file %}<a class="link" href="/files/{{ msg.file.token }}">{{ msg.file.name }}</a>{% endif %}</li>
+    {% endfor %}
+  </ol>
+  {% else %}<p class="hint">No one wrote in the chat.</p>{% endif %}
+</section>
+
+<section class="panel-card">
+  <p class="setting-label">Transcript</p>
+  {% if lines %}
+  <ol class="log">
+    {% for line in lines %}
+    <li><span class="log-time">{{ line.created_at|local("%-I:%M:%S %p") }}</span> <strong>{{ line.name }}</strong>: {{ line.text }}</li>
+    {% endfor %}
+  </ol>
+  {% else %}<p class="hint">No captions were turned on, so there is no transcript.</p>{% endif %}
+</section>
+{% endblock %}
