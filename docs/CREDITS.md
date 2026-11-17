@@ -14,5 +14,9 @@ No outside contributions yet.
 
 - [Inter](https://rsms.me/inter/) by Rasmus Andersson, under the SIL Open Font
   License 1.1, embedded in `static/fonts/`.
+- [MediaPipe Tasks Vision](https://github.com/google-ai-edge/mediapipe) 1.2.0 and
+  its selfie segmenter model by Google, under the Apache License 2.0, in
+  `static/vendor/mediapipe/`: they find the person in the camera picture for
+  background blur and replacement.
 - The technology marks in the About section belong to their projects and are used
   to name them.
