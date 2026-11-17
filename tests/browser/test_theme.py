@@ -69,6 +69,7 @@ def test_system_follows_the_system_live(new_page, api):
 
 def test_the_theme_choices_in_settings(page, api):
     page.get_by_role("button", name="Settings").click()
+    page.locator('.settings-navitem[data-section="appearance"]').click()
     for choice in ("Dark", "Light", "System"):
         page.locator(".theme-chip", has_text=choice).click()
         value = choice.lower()

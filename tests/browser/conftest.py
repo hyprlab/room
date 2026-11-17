@@ -99,7 +99,7 @@ class Api:
         return resp.json()
 
     def setup(self, **fields) -> "Api":
-        self.post("/setup", {**ADMIN, "registration_open": True, "worker_minutes": 15, **fields})
+        self.post("/setup", {**ADMIN, "registration_open": True, **fields})
         return self
 
     def login(self, username: str, password: str) -> "Api":
@@ -111,14 +111,12 @@ class Api:
         assert resp.status_code == 302, resp.status_code
         return self
 
-    def item(self, title: str, body: str = "", **flags) -> dict:
-        item = self.post("/items", {"title": title, "body": body})["item"]
-        if flags:
-            item = self.post(f"/items/{item['id']}", flags)["item"]
-        return item
-
-    def items(self, count: int, prefix: str = "Record") -> list[dict]:
-        return [self.item(f"{prefix} {n:03d}") for n in range(count)]
+    def meeting(self, topic: str = "Standup", **fields) -> dict:
+        """A meeting this account hosts: scheduled when a start is given."""
+        body = (
+            {"topic": topic, **fields} if "start" in fields else {"topic": topic, "instant": True, **fields}
+        )
+        return self.post("/meetings", body)["meeting"]
 
     def cookies(self) -> list[dict]:
         return [{"name": c.name, "value": c.value, "url": self.base} for c in self.http.cookies]
@@ -210,17 +208,6 @@ def page(new_page, api):
     page = new_page(api)
     page.goto("/")
     return page
-
-
-def card(page, title):
-    """A record's card or row."""
-    return page.locator("[data-item]", has_text=title)
-
-
-def open_record(page, title):
-    """Open a record's sheet by clicking it, and wait until it shows."""
-    card(page, title).click()
-    playwright_api.expect(page.locator("#sheet-title")).to_have_text(title)
 
 
 # Short enough that the About pane overflows whatever an app's changelog holds.

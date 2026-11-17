@@ -8,7 +8,7 @@
   <div class="mrow-main">
     <a class="mrow-title" href="{{ url_for('main.meeting_page', meeting_id=meeting.id) }}">{{ meeting.topic }}</a>
     <span class="mrow-sub">
-      ID {{ meeting.pretty_code }} · {{ meeting.duration|minutes }}
+      ID {{ meeting.pretty_code }} · {{ (meeting.duration * 60)|minutes }}
       {%- if meeting.recurrence != "none" %} · {{ icon("repeat", "inline-icon") }} {{ meeting.recurrence|capitalize }}{% endif %}
       {%- if meeting.live_session %} <span class="chip">Live</span>{% endif %}
     </span>

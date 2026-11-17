@@ -170,3 +170,12 @@ def test_allowing_recording_and_nonsense(app, host, guest):
     host.do("allow", target=bo.identity, what="record", value=True)
     assert attendee(app, bo.identity).can_record is True
     assert host.do("allow", target=bo.identity, what="fly").status_code == 400
+
+
+def test_the_owner_coming_back_takes_host_again(app, host, guest, meeting):
+    bo = guest("Bo")
+    host.do("leave")
+    assert attendee(app, bo.identity).role == "host"
+    host.join("Ada")
+    assert attendee(app, host.identity).role == "host"
+    assert attendee(app, bo.identity).role == "cohost"

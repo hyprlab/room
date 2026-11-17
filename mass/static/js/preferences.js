@@ -15,9 +15,12 @@ function save(body, message) {
 function showName(value) {
   var nameEl = document.getElementById("user-name");
   var emailEl = document.getElementById("user-email");
+  var avatar = document.getElementById("user-avatar");
   var email = (emailEl && emailEl.textContent) || "";
   if (nameEl) nameEl.textContent = value || email;
   if (emailEl) emailEl.hidden = !value;
+  // A picture stays; an initial follows the name.
+  if (avatar && !avatar.querySelector("img")) avatar.textContent = (value || email).charAt(0).toUpperCase();
 }
 
 var acctName = document.getElementById("acct-name");

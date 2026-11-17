@@ -13,7 +13,7 @@ from flask_login import current_user, login_required
 from sqlalchemy import or_
 
 from . import account, admin
-from .meeting_models import Meeting, MeetingSession
+from .meeting_models import Meeting, MeetingSession, pretty_code
 from .meetings import join_url, next_start, own, personal_room, zone
 from .models import utcnow
 from .recordings import recordings_for
@@ -33,12 +33,16 @@ def local(when: datetime | None, fmt: str = "%a, %b %-d · %-I:%M %p") -> str:
 
 
 bp.add_app_template_global(utcnow, "now")
+bp.add_app_template_filter(pretty_code, "pretty")
 
 
 @bp.app_template_filter("minutes")
 def minutes(seconds: int | None) -> str:
     total = int(seconds or 0) // 60
-    return f"{total // 60} h {total % 60} min" if total >= 60 else f"{total} min"
+    hours, rest = divmod(total, 60)
+    if not hours:
+        return f"{rest} min"
+    return f"{hours} h {rest} min" if rest else f"{hours} h"
 
 
 def render_page(template: str, page: str, **context) -> str:

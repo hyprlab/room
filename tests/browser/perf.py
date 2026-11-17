@@ -2,11 +2,11 @@
 
     python -m tests.browser.perf OUT.json [--image]
 
-Starts the app as the browser tests do, with 300 records, and records:
+Starts the app as the browser tests do, with 100 scheduled meetings, and records:
   * the first load of / in a cold browser: requests, bytes, the time to
-    DOMContentLoaded, and the time until a click on Search opens the palette
+    DOMContentLoaded, and the time until a click on Schedule opens its dialog
     (median of several loads)
-  * server response times for /, /search and a ?partial=1 page (median, p90)
+  * server response times for /, /meetings and the previous tab (median, p90)
   * with --image, the size of the Docker image built from the working tree
 """
 
@@ -25,15 +25,15 @@ from .conftest import ROOT, Api, Server
 LOADS = 15
 REQUESTS = 60
 
-# Clicks Search as early as the page allows and notes when the palette opens.
+# Clicks Schedule as early as the page allows and notes when its dialog opens.
 FIRST_USE = """
 window.__firstUse = null;
 document.addEventListener("DOMContentLoaded", function () {
   (function attempt() {
-    var button = document.getElementById("search-btn");
-    var palette = document.getElementById("search-modal");
+    var button = document.querySelector('.topbar [data-open="schedule-modal"]');
+    var dialog = document.getElementById("schedule-modal");
     if (button) button.click();
-    if (palette && palette.open) window.__firstUse = performance.now();
+    if (dialog && dialog.open) window.__firstUse = performance.now();
     else requestAnimationFrame(attempt);
   })();
 });
@@ -81,8 +81,8 @@ def server_times(api) -> dict:
     out = {}
     for name, path, headers in [
         ("index", "/", {"Accept": "text/html"}),
-        ("search", "/search?q=record", {"X-CSRF": api.token}),
-        ("page_2_partial", "/?page=2&partial=1", {"Accept": "text/html"}),
+        ("meetings", "/meetings", {"Accept": "text/html"}),
+        ("previous", "/meetings?tab=previous", {"Accept": "text/html"}),
     ]:
         times = []
         for _ in range(REQUESTS):
@@ -114,7 +114,8 @@ def image_size() -> int:
 def main(out: str, with_image: bool) -> None:
     with tempfile.TemporaryDirectory() as tmp, Server(Path(tmp) / "data") as server, sync_playwright() as pw:
         api = Api(server).setup()
-        api.items(300)
+        for n in range(100):
+            api.meeting(f"Meeting {n:03d}", start="2031-01-01T09:00", timezone="UTC", recurrence="weekly")
         browser = pw.chromium.launch()
         result = {
             "git": subprocess.run(

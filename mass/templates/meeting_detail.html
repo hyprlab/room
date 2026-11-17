@@ -12,7 +12,7 @@
   </div>
   {% if meeting.agenda %}<p class="panel-card-text">{{ meeting.agenda }}</p>{% endif %}
   <dl class="facts">
-    {% if start %}<dt>When</dt><dd>{{ start|local }} · {{ meeting.duration|minutes }}{% if meeting.recurrence != "none" %} · repeats {{ meeting.recurrence }}{% endif %}</dd>{% endif %}
+    {% if start %}<dt>When</dt><dd>{{ start|local }} · {{ (meeting.duration * 60)|minutes }}{% if meeting.recurrence != "none" %} · repeats {{ meeting.recurrence }}{% endif %}</dd>{% endif %}
     <dt>Meeting ID</dt><dd>{{ meeting.pretty_code }}</dd>
     <dt>Passcode</dt><dd>{{ meeting.passcode or "None" }}</dd>
     {% if meeting.alt_hosts %}<dt>Alternative hosts</dt><dd>{{ meeting.alt_hosts.replace(",", ", ") }}</dd>{% endif %}

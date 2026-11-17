@@ -11,11 +11,12 @@ def test_every_module_request_is_versioned_and_made_once(new_page, api):
     page.on("request", lambda r: scripts.append(r.url) if "/static/js/" in r.url else None)
     page.goto("/")
     page.wait_for_load_state("networkidle")
-    expect(page.locator(".context-title")).to_have_text("Open")
+    expect(page.locator(".context-title")).to_have_text("Home")
     assert scripts, "no modules were requested"
     paths = [re.sub(r"\?.*", "", url) for url in scripts]
     assert all(re.search(r"\.js\?v=\d+$", url) for url in scripts), scripts
     assert len(paths) == len(set(paths)), scripts
     # The app is wired up: a module far down the graph has run.
-    page.keyboard.press("Control+k")
-    expect(page.locator("#search-modal")).to_be_visible()
+    page.locator(".topbar").get_by_role("button", name="Schedule a meeting").click()
+    expect(page.locator("#schedule-modal")).to_be_visible()
+    expect(page.locator("#sf-passcode")).not_to_have_value("")

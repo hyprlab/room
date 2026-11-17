@@ -21,7 +21,7 @@
 
       <p class="setting-label setting-label--spaced">Personal meeting room</p>
       <dl class="facts facts--compact">
-        <dt>Personal Meeting ID</dt><dd>{{ current_user.pmi or "Made the first time you use it" }}</dd>
+        <dt>Personal Meeting ID</dt><dd>{{ current_user.pmi|pretty if current_user.pmi else "Made the first time you use it" }}</dd>
         <dt>Host key</dt><dd><span id="acct-host-key">{{ current_user.host_key }}</span>
           <button class="btn btn--ghost btn--xs" id="acct-host-key-new">New key</button></dd>
       </dl>

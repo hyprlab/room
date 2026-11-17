@@ -9,8 +9,11 @@ from playwright.sync_api import expect
 from .conftest import PHONE, SHORT, scroll_partway
 
 SECTIONS = [
-    ("appearance", "Appearance"),
     ("account", "Account"),
+    ("meetings", "Meetings"),
+    ("av", "Audio & video"),
+    ("appearance", "Appearance"),
+    ("shortcuts", "Keyboard shortcuts"),
     ("admin", "Admin"),
     ("security", "Security"),
     ("about", "About"),
@@ -33,7 +36,7 @@ def test_every_section_on_the_desktop(page):
     expect(modal.locator(".settings-navitem")).to_have_text([label for _, label in SECTIONS])
     expect(modal.locator(".settings-nav-foot .settings-navitem")).to_have_text("About")
     expect(modal.locator(".settings-nav-version")).to_have_text(re.compile(r"^MASS \d+\.\d+\.\d+"))
-    expect(page.locator("#settings-section-title")).to_have_text("Appearance")
+    expect(page.locator("#settings-section-title")).to_have_text("Account")
     for section, label in SECTIONS:
         modal.locator(f'.settings-navitem[data-section="{section}"]').click()
         expect(page.locator("#settings-section-title")).to_have_text(label)
@@ -76,17 +79,17 @@ def test_arrow_keys_move_through_the_rail(page):
     open_settings(page)
     page.locator(".settings-navitem.is-active").focus()
     for key, expected in [
-        ("ArrowDown", "account"),
-        ("ArrowDown", "admin"),
+        ("ArrowDown", "meetings"),
+        ("ArrowDown", "av"),
         ("End", "about"),
-        ("ArrowDown", "appearance"),
+        ("ArrowDown", "account"),
         ("ArrowUp", "about"),
-        ("Home", "appearance"),
+        ("Home", "account"),
     ]:
         page.keyboard.press(key)
         assert active(page) == expected, key
         expect(page.locator(f'.settings-navitem[data-section="{expected}"]')).to_be_focused()
-    expect(page.locator("#settings-section-title")).to_have_text("Appearance")
+    expect(page.locator("#settings-section-title")).to_have_text("Account")
 
 
 def test_a_section_keeps_its_scroll_when_chosen_again(new_page, api):
@@ -134,7 +137,7 @@ def test_changing_the_password(page, api):
     expect(page.locator("#pw-current")).to_have_value("")
     expect(page.locator("#pw-new")).to_have_value("")
     page.reload()
-    expect(page.locator(".context-title")).to_have_text("Open")  # still signed in
+    expect(page.locator(".context-title")).to_have_text("Home")  # still signed in
 
 
 def phone_settings(new_page, api):
@@ -200,12 +203,25 @@ def test_arrow_keys_on_a_phone_stay_on_the_list(new_page, api):
     page.keyboard.press("ArrowDown")
     expect(page.locator("#settings-modal .settings-nav")).to_be_visible()
     expect(page.locator("#settings-modal .settings-main")).to_be_hidden()
-    assert active(page) == "account"
+    assert active(page) == "meetings"
 
 
-def test_the_view_switch_lives_in_settings_on_a_phone(new_page, api):
+def test_the_portal_fits_a_phone(new_page, api):
     page = new_page(api, viewport=PHONE)
     page.goto("/")
-    expect(page.locator(".viewswitch")).to_be_hidden()
-    expect(page.locator(".menubtn-label")).to_be_hidden()
-    expect(page.locator("#search-kbd")).to_be_hidden()
+    expect(page.locator(".topbar-new-label")).to_be_hidden()
+    expect(page.locator(".topbar").get_by_role("button", name="New meeting")).to_be_visible()
+    assert page.evaluate("document.documentElement.scrollWidth") <= PHONE["width"]
+
+
+def test_preferences_and_defaults_are_saved(page, api):
+    open_settings(page)
+    page.locator('.settings-navitem[data-section="av"]').click()
+    page.locator('[data-pref="gallery_size"]').select_option("49")
+    expect(page.locator("#toast")).to_have_text("Preference saved")
+    page.locator('.settings-navitem[data-section="meetings"]').click()
+    page.locator('#defaults-pane [data-option="waiting_room"]').check()
+    expect(page.locator("#toast")).to_have_text("Default saved")
+    page.reload()
+    expect(page.locator('[data-pref="gallery_size"]')).to_have_value("49")
+    expect(page.locator('#defaults-pane [data-option="waiting_room"]')).to_be_checked()

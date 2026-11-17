@@ -56,3 +56,4 @@ def test_times_in_the_accounts_timezone(app, client, post, admin):
         assert local(None) == ""
         assert local(datetime(2030, 1, 1, 0, 0), "%H:%M") == "00:00"  # signed out: UTC
     assert minutes(59 * 60) == "59 min" and minutes(125 * 60) == "2 h 5 min" and minutes(None) == "0 min"
+    assert minutes(120 * 60) == "2 h"

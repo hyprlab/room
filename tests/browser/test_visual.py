@@ -15,36 +15,38 @@ from playwright.sync_api import expect
 
 from .conftest import DESKTOP, PHONE, Api, Server
 from .visual import compare
+from .visual_data import FIXED, MEETINGS
 
 # Between the breakpoints: 820px is past 1060 and 900, 640px past 700 too
 # but not 560, so a media query applied out of order shows up here.
 TABLET = {"width": 820, "height": 1000}
 SMALL = {"width": 640, "height": 900}
-MASKS = [".settings-nav-version", ".about-version", ".release-list", "p:has(code)"]
-SECTIONS = ["appearance", "account", "admin", "security", "about"]
-RECORDS = [
-    ("Plan the garden", "Seeds, soil and a fence before the first frost.", {"pinned": True}),
-    ("Write the quarterly report", "Numbers from finance, then the summary for the board.", {}),
-    ("Call the plumber", "", {"done": True}),
-    ("Read the field guide", "Chapters four to six, with notes on the birds by the river.", {}),
-    ("Renew the passport", "Photos first.", {}),
+# Masked: what changes with each release or each run (links that carry the
+# test server's port, the schedule form's suggested passcode), and paragraphs
+# drawn in the system's monospace font. The browser's clock is fixed instead.
+MASKS = [
+    ".settings-nav-version",
+    ".about-version",
+    ".release-list",
+    "p:has(code)",
+    ".facts-link",
+    "#sf-passcode",
 ]
+SECTIONS = ["account", "meetings", "av", "appearance", "shortcuts", "admin", "security", "about"]
 
 
 @pytest.fixture(scope="module")
 def shots_server(tmp_path_factory):
     """One instance with fixed data for every shot in this module."""
     with Server(tmp_path_factory.mktemp("visual")) as server:
-        admin = Api(server).setup(worker_minutes=15)
+        admin = Api(server).setup()
         admin.post("/admin/users", {"username": "bob@example.com", "password": "password1", "name": "Bob"})
-        for title, body, flags in reversed(RECORDS):
-            admin.item(title, body, **flags)
+        for topic, start, recurrence, agenda in MEETINGS:
+            admin.meeting(topic, start=start, timezone="UTC", recurrence=recurrence, agenda=agenda)
+        admin.post("/meetings/personal")
         with closing(sqlite3.connect(server.data_dir / "mass.db")) as db:
-            db.execute("UPDATE users SET created_at = '2024-01-15 09:00:00.000000'")
-            db.execute(
-                "UPDATE items SET created_at = datetime('2024-03-01', '+' || id || ' days'), "
-                "updated_at = created_at"
-            )
+            for statement in FIXED:
+                db.execute(statement)
             db.commit()
         bob = Api(server).login("bob@example.com", "password1")
         yield server, {"admin": admin, "bob": bob}
@@ -106,47 +108,62 @@ def _error(page):
     page.goto("/no-such-page")
 
 
-@shot("cards")
-def _cards(page):
+@shot("home")
+def _home(page):
     page.goto("/")
 
 
-@shot("list")
-def _list(page):
-    page.goto("/?view=list&filter=all")
-
-
-@shot("empty", user="bob")
-def _empty(page):
+@shot("home-empty", user="bob")
+def _home_empty(page):
     page.goto("/")
 
 
-@shot("sort-menu")
-def _menu(page):
-    page.goto("/?sort=title")
-    page.locator("#sort-menu .menubtn").click()
+@shot("meetings")
+def _meetings(page):
+    page.goto("/meetings")
 
 
-@shot("sheet")
-def _sheet(page):
+@shot("meetings-previous")
+def _previous(page):
+    page.goto("/meetings?tab=previous")
+
+
+@shot("meetings-personal")
+def _personal(page):
+    page.goto("/meetings?tab=personal")
+
+
+@shot("meeting")
+def _meeting(page):
+    page.goto("/meetings/1")
+
+
+@shot("report")
+def _report(page):
+    page.goto("/reports/1")
+
+
+@shot("recordings")
+def _recordings(page):
+    page.goto("/recordings")
+
+
+@shot("dashboard")
+def _dashboard(page):
+    page.goto("/dashboard")
+
+
+@shot("schedule-form")
+def _schedule(page):
     page.goto("/")
-    page.locator("[data-item]", has_text="Plan the garden").click()
-    expect(page.locator("#sheet-title")).to_have_text("Plan the garden")
+    page.locator(".topbar").get_by_role("button", name="Schedule a meeting").click()
+    page.fill("#sf-topic", "Quarterly review")
 
 
-@shot("palette")
-def _palette(page):
+@shot("join-form")
+def _join(page):
     page.goto("/")
-    page.keyboard.press("Control+k")
-    page.locator("#search-input").fill("the")
-    expect(page.locator(".palette-item")).to_have_count(5)
-
-
-@shot("record-form")
-def _form(page):
-    page.goto("/")
-    page.keyboard.press("n")
-    page.fill("#item-title", "A new record")
+    page.locator(".home-actions").get_by_role("button", name="Join", exact=True).click()
 
 
 for _section in SECTIONS:
@@ -165,9 +182,19 @@ def _phone_login(page):
     page.goto("/login")
 
 
-@shot("phone-cards", viewport=PHONE)
-def _phone_cards(page):
+@shot("phone-home", viewport=PHONE)
+def _phone_home(page):
     page.goto("/")
+
+
+@shot("phone-meetings", viewport=PHONE)
+def _phone_meetings(page):
+    page.goto("/meetings")
+
+
+@shot("phone-report", viewport=PHONE)
+def _phone_report(page):
+    page.goto("/reports/1")
 
 
 @shot("phone-drawer", viewport=PHONE)
@@ -176,11 +203,10 @@ def _phone_drawer(page):
     page.get_by_role("button", name="Open menu").click()
 
 
-@shot("phone-sheet", viewport=PHONE)
-def _phone_sheet(page):
+@shot("phone-schedule-form", viewport=PHONE)
+def _phone_schedule(page):
     page.goto("/")
-    page.locator("[data-item]", has_text="Read the field guide").click()
-    expect(page.locator("#sheet-title")).to_have_text("Read the field guide")
+    page.locator(".topbar").get_by_role("button", name="Schedule a meeting").click()
 
 
 @shot("phone-settings", viewport=PHONE)
@@ -201,24 +227,18 @@ for _section in SECTIONS:
 
 for _prefix, _viewport in (("tablet", TABLET), ("small", SMALL)):
 
-    @shot(f"{_prefix}-cards", viewport=_viewport)
-    def _mid_cards(page):
+    @shot(f"{_prefix}-home", viewport=_viewport)
+    def _mid_home(page):
         page.goto("/")
 
-    @shot(f"{_prefix}-list", viewport=_viewport)
-    def _mid_list(page):
-        page.goto("/?view=list&filter=all")
+    @shot(f"{_prefix}-meetings", viewport=_viewport)
+    def _mid_meetings(page):
+        page.goto("/meetings")
 
     @shot(f"{_prefix}-drawer", viewport=_viewport)
     def _mid_drawer(page):
         page.goto("/")
         page.get_by_role("button", name="Open menu").click()
-
-    @shot(f"{_prefix}-sheet", viewport=_viewport)
-    def _mid_sheet(page):
-        page.goto("/")
-        page.locator("[data-item]", has_text="Plan the garden").click()
-        expect(page.locator("#sheet-title")).to_have_text("Plan the garden")
 
     @shot(f"{_prefix}-settings-admin", viewport=_viewport)
     def _mid_admin(page):
@@ -240,6 +260,7 @@ def test_looks_unchanged(browser, shots_server, fresh_server, name, theme):
         timezone_id="UTC",
     )
     context.set_default_timeout(5000)
+    context.clock.set_fixed_time("2031-03-01T10:00:00Z")
     errors = []
     try:
         if user:

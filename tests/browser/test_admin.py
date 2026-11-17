@@ -31,23 +31,23 @@ def test_instance_settings(page, api):
     page.fill("#inst-worker", "30")
     page.locator("#inst-worker").press("Tab")
     expect(page.locator("#toast")).to_have_text("Background interval saved")
-    page.fill("#inst-perpage", "5")
-    page.locator("#inst-perpage").press("Tab")
-    expect(page.locator("#toast")).to_have_text("The page size must be between 10 and 500.")
+    page.fill("#inst-max", "500")
+    page.locator("#inst-max").press("Tab")
+    expect(page.locator("#toast")).to_have_text("The participant limit must be between 2 and 100.")
     expect(page.locator("#toast")).to_have_class(re.compile(r"toast--error"))
-    page.fill("#inst-perpage", "50")
-    page.locator("#inst-perpage").press("Tab")
-    expect(page.locator("#toast")).to_have_text("Page size saved")
+    page.fill("#inst-max", "30")
+    page.locator("#inst-max").press("Tab")
+    expect(page.locator("#toast")).to_have_text("Participant limit saved")
     page.reload()
     expect(page.locator("#inst-worker")).to_have_value("30")
-    expect(page.locator("#inst-perpage")).to_have_value("50")
+    expect(page.locator("#inst-max")).to_have_value("30")
 
 
-def test_the_instance_counts(page, api):
-    api.item("One")
+def test_the_meeting_counts(page, api):
+    api.meeting("One")
     page.reload()
     admin_section(page)
-    expect(page.locator(".admin-stats")).to_have_text("1 user · 1 record")
+    expect(row(page, "admin@example.com").locator(".manage-sub")).to_contain_text("· 1 meeting")
 
 
 def test_adding_a_user(page, api):
@@ -67,7 +67,7 @@ def test_adding_a_user(page, api):
     grace = row(page, "grace@example.com")
     expect(grace.locator(".manage-title")).to_contain_text("Grace")
     expect(grace.locator(".chip")).to_have_text("admin")
-    expect(page.locator(".admin-stats")).to_have_text("2 users · 0 records")
+    expect(grace.locator(".manage-sub")).to_contain_text("· 0 meetings")
 
 
 def test_resetting_a_password(page, api, server):
@@ -135,7 +135,9 @@ def test_a_plain_account_has_no_admin_sections(new_page, api, server):
     page = new_page(bob)
     page.goto("/")
     page.get_by_role("button", name="Settings").click()
-    expect(page.locator(".settings-navitem")).to_have_text(["Appearance", "Account", "About"])
+    expect(page.locator(".settings-navitem")).to_have_text(
+        ["Account", "Meetings", "Audio & video", "Appearance", "Keyboard shortcuts", "About"]
+    )
     expect(page.locator(".settings-nav-label")).to_have_text(["Preferences"])
     expect(page.locator("#reg-open")).to_have_count(0)
     expect(page.locator("#ts-form")).to_have_count(0)

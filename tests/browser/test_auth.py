@@ -33,22 +33,17 @@ def wizard_instance(page):
     expect(page.locator('.wiz-step[data-step="1"]')).to_have_class("wiz-step is-active")
     page.locator('.wiz-step[data-step="1"]').get_by_role("button", name="Continue").click()
     page.uncheck("#wiz-registration")
-    page.fill("#wiz-worker", "99999")
+    page.fill("#wiz-max", "500")
     step.get_by_role("button", name="Create the instance").click()
-    expect(page.locator("#wiz-error-2")).to_have_text(
-        "The background interval must be between 0 and 1440 minutes."
-    )
-    page.fill("#wiz-worker", "0")
+    expect(page.locator("#wiz-error-2")).to_have_text("The participant limit must be between 2 and 100.")
+    page.fill("#wiz-max", "25")
     step.get_by_role("button", name="Create the instance").click()
 
 
-def wizard_first_record(page):
+def wizard_ready(page):
     step = page.locator('.wiz-step[data-step="3"]')
     expect(step).to_have_class("wiz-step is-active")
-    page.fill("#wiz-title", "My first record")
-    step.get_by_role("button", name="Add").click()
-    expect(page.locator("#wiz-added li")).to_have_text(["My first record"])
-    expect(page.locator("#wiz-title")).to_have_value("")
+    expect(step.get_by_role("button", name="Start a test meeting")).to_be_visible()
     page.get_by_role("button", name="Open MASS").click()
 
 
@@ -60,15 +55,15 @@ def test_the_setup_wizard(new_page, server):
     page.get_by_role("button", name="Get started").click()
     wizard_account(page)
     wizard_instance(page)
-    wizard_first_record(page)
+    wizard_ready(page)
 
     expect(page).to_have_url(server.url + "/")
-    expect(page.locator(".card-title")).to_have_text(["My first record"])
+    expect(page.locator(".context-title")).to_have_text("Home")
     expect(page.locator("#user-name")).to_have_text("Ada")
     page.get_by_role("button", name="Settings").click()
     page.locator('.settings-navitem[data-section="admin"]').click()
     expect(page.locator("#reg-open")).not_to_be_checked()
-    expect(page.locator("#inst-worker")).to_have_value("0")
+    expect(page.locator("#inst-max")).to_have_value("25")
 
 
 def test_signing_in_and_out(new_page, server):
@@ -86,16 +81,16 @@ def test_signing_in_and_out(new_page, server):
     page.fill('input[name="password"]', ADMIN["password"])
     page.get_by_role("button", name="Sign in").click()
     expect(page).to_have_url(server.url + "/")
-    expect(page.locator(".context-title")).to_have_text("Open")
+    expect(page.locator(".context-title")).to_have_text("Home")
 
     page.get_by_role("button", name="Sign out").click()
     expect(page).to_have_url(server.url + "/login")
-    page.goto("/?filter=done")
-    expect(page).to_have_url(server.url + "/login?next=/?filter%3Ddone")
+    page.goto("/meetings?tab=previous")
+    expect(page).to_have_url(server.url + "/login?next=/meetings?tab%3Dprevious")
     page.fill('input[name="username"]', ADMIN["username"])
     page.fill('input[name="password"]', ADMIN["password"])
     page.get_by_role("button", name="Sign in").click()
-    expect(page).to_have_url(server.url + "/?filter=done")
+    expect(page).to_have_url(server.url + "/meetings?tab=previous")
 
 
 def test_registration_open(new_page, server):
@@ -117,7 +112,7 @@ def test_registration_open(new_page, server):
     expect(page).to_have_url(server.url + "/")
     expect(page.locator("#user-name")).to_have_text("Grace")
     page.get_by_role("button", name="Settings").click()
-    expect(page.locator(".settings-navitem")).to_have_text(["Appearance", "Account", "About"])
+    expect(page.locator(".settings-navitem")).to_have_count(6)
 
 
 def test_registration_closed(new_page, server):
