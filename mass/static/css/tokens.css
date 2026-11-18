@@ -11,8 +11,8 @@
 
    Rebranding: change the accent tokens (--accent,
    --accent-ink, --accent-glow, and --wash, which is
-   the accent at low opacity) in both themes, and the
-   mark in templates/partials/mark.html.
+   the accent at low opacity) in both themes, --logo,
+   and the logo in templates/partials/logo.html.
    ———————————————————————————————————————————— */
 
 @font-face {
@@ -34,6 +34,7 @@
   --accent: #FFD60A;
   --accent-ink: #171300;        /* text on the accent */
   --accent-glow: rgb(255 214 10 / .35);
+  --logo: #1B2128;              /* static/img/logo-light.svg */
   --danger: #AC362E;
   --font: "Inter", system-ui, -apple-system, sans-serif;
   --mono: ui-monospace, "SF Mono", Menlo, monospace;
@@ -67,6 +68,7 @@ html[data-theme="light"] {
 html[data-theme="dark"] {
   color-scheme: dark;
   --accent: #F7DF1E;
+  --logo: var(--accent);        /* static/img/logo-dark.svg */
   /* Slate rather than black, from the #212830 family: lifted enough to read
      comfortably, with every text color still at 5:1 or better on each
      surface. */

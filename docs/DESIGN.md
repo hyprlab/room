@@ -48,7 +48,10 @@ Set on `:root` and per theme on `html[data-theme="light"|"dark"]`.
 To rebrand, change the accent tokens in `tokens.css`, in both themes (the dark
 theme may use a slightly different accent for contrast): `--accent`,
 `--accent-ink`, `--accent-glow`, and `--wash`, which is the accent at low
-opacity. Then redraw the mark.
+opacity. Then replace the logo: `static/img/logo-light.svg` and
+`logo-dark.svg`, the inline copy in `templates/partials/logo.html` (colored by
+`--logo`), and the app icon `static/img/favicon.png`, from which
+`favicon-32.png` and `apple-touch-icon.png` are made.
 
 ## Type
 

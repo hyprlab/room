@@ -8,8 +8,7 @@
   <aside class="sidebar" id="sidebar">
     <div class="sidebar-head">
       <a class="brand" href="{{ url_for('main.index') }}">
-        {% include "partials/mark.html" %}
-        <span class="wordmark">{{ app_name }}</span>
+        {% include "partials/logo.html" %}
       </a>
       <button class="iconbtn sidebar-close" data-close-sidebar aria-label="Close menu">
         {{ icon("close") }}

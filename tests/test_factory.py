@@ -17,11 +17,11 @@ from mass.models import Setting, User, db, dumps, get_setting, int_setting, load
 
 
 def test_static_url_carries_the_file_time(app):
-    path = os.path.join(app.static_folder, "img", "logo.svg")
+    path = os.path.join(app.static_folder, "img", "favicon.png")
     with app.test_request_context():
-        url = app.jinja_env.globals["static_url"]("img/logo.svg")
+        url = app.jinja_env.globals["static_url"]("img/favicon.png")
         missing = app.jinja_env.globals["static_url"]("img/none.svg")
-    assert url == f"/static/img/logo.svg?v={int(os.path.getmtime(path))}"
+    assert url == f"/static/img/favicon.png?v={int(os.path.getmtime(path))}"
     assert missing == "/static/img/none.svg?v=0"
 
 

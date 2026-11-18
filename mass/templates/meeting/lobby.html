@@ -1,7 +1,7 @@
 {# Waiting: in the waiting room, or for the host to start the meeting. #}
 <section class="lobby" id="lobby" hidden>
   <div class="lobby-card">
-    <div class="brand">{% include "partials/mark.html" %}<span class="wordmark">{{ app_name }}</span></div>
+    <div class="brand">{% include "partials/logo.html" %}</div>
     <div class="lobby-pulse" aria-hidden="true">{{ icon("clock") }}</div>
     <h1 class="lobby-title" id="lobby-title">Please wait, the host will let you in soon.</h1>
     <p class="lobby-topic">{{ meeting.topic }}</p>

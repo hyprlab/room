@@ -11,7 +11,7 @@ SECURITY_HEADERS = {
 }
 
 
-@pytest.mark.parametrize("url", ["/setup", "/healthz", "/static/img/logo.svg"])
+@pytest.mark.parametrize("url", ["/setup", "/healthz", "/static/img/favicon.png"])
 def test_every_response_carries_the_security_headers(client, url):
     resp = client.get(url)
     for name, value in SECURITY_HEADERS.items():
@@ -24,7 +24,7 @@ def test_only_html_is_no_store(client, csrf, admin):
     assert "no-store" not in client.get("/healthz").headers.get("Cache-Control", "")
     meeting = client.get("/meetings/0.json", headers={"Accept": "application/json"})
     assert "no-store" not in meeting.headers.get("Cache-Control", "")
-    assert "no-store" not in client.get("/static/img/logo.svg").headers.get("Cache-Control", "")
+    assert "no-store" not in client.get("/static/img/favicon.png").headers.get("Cache-Control", "")
 
 
 def test_health_reports_the_version(client):

@@ -1,8 +1,9 @@
-<p align="center">
-  <img src="mass/static/img/logo.svg" width="72" alt="mass logo">
-</p>
-
-<h1 align="center">mass</h1>
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="mass/static/img/logo-dark.svg">
+    <img src="mass/static/img/logo-light.svg" width="232" alt="mass">
+  </picture>
+</h1>
 
 <p align="center"><strong>Self-hosted video meetings for up to 50 people.</strong></p>
 
