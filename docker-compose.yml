@@ -1,4 +1,4 @@
-# MASS: the app, the media server (LiveKit) and the HTTPS front door (Caddy).
+# mass: the app, the media server (LiveKit) and the HTTPS front door (Caddy).
 # Browsers only allow the camera and microphone on HTTPS (or localhost), so
 # people join at https://<MASS_HOST>:<MASS_HTTPS_PORT>. Settings go in a .env
 # file beside this one; see .env.example.
@@ -14,7 +14,7 @@ services:
       # microphone work on localhost) and for a reverse proxy of your own.
       - "${MASS_PORT:-8104}:8000"
     environment:
-      - APP_NAME=${APP_NAME:-MASS}
+      - APP_NAME=${APP_NAME:-mass}
       - APP_TAGLINE=${APP_TAGLINE:-Self-hosted video meetings for up to 50 people.}
       - SECRET_KEY=${SECRET_KEY:-}
       - SESSION_COOKIE_SECURE=${SESSION_COOKIE_SECURE:-0}

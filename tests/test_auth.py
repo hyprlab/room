@@ -33,7 +33,7 @@ def login(client, token, username="admin@example.com", password="password1", **e
 def test_the_sign_in_page(stranger):
     client, _ = stranger
     html = client.get("/login").data.decode()
-    assert "<title>Sign in — MASS</title>" in html
+    assert "<title>Sign in — mass</title>" in html
     assert 'name="username" required autofocus' in html and 'type="password"' in html
     assert '<input type="checkbox" name="remember" checked>' in html
     assert "cf-turnstile" not in html and "challenges.cloudflare.com" not in html
@@ -175,7 +175,7 @@ def register(client, token, **fields):
 def test_the_sign_up_page(stranger):
     client, _ = stranger
     html = client.get("/register").data.decode()
-    assert "<title>Create account — MASS</title>" in html
+    assert "<title>Create account — mass</title>" in html
     assert 'name="confirm" type="password" required minlength="8"' in html
 
 

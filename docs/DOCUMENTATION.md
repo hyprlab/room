@@ -1,10 +1,10 @@
 # Documentation
 
-Installing, configuring and running MASS.
+Installing, configuring and running mass.
 
 ## Installing
 
-MASS is three containers on one computer: the app, the media server
+mass is three containers on one computer: the app, the media server
 ([LiveKit](https://livekit.io)) and the HTTPS front door
 ([Caddy](https://caddyserver.com)). Browsers only allow the camera and
 microphone on HTTPS, so people join at `https://<address>:8443`.
@@ -131,7 +131,7 @@ them all), then run `docker compose up -d` to apply.
 | `MAX_PARTICIPANTS` | `50` | The most people in one meeting, the default for new meetings |
 | `MAX_UPLOAD_MB` | `2048` | The largest chat file or recording upload |
 | `IMAGE_TAG` | `latest` | The app image: `latest` for stable, `beta`, or a version to pin |
-| `APP_NAME` | `MASS` | What the app calls itself |
+| `APP_NAME` | `mass` | What the app calls itself |
 | `APP_TAGLINE` | `Self-hosted video meetings for up to 50 people.` | The line under the name on the sign-in page and in About |
 | `SECRET_KEY` | generated | Signs sessions. If unset, one is generated and kept in the volume |
 | `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` | generated | The key pair media tokens are signed with; written into the media server's config |

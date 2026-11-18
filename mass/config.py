@@ -93,7 +93,7 @@ def from_environment() -> type:
     data_dir.mkdir(parents=True, exist_ok=True)
 
     class Config(_media(data_dir)):
-        APP_NAME = os.environ.get("APP_NAME", "MASS")
+        APP_NAME = os.environ.get("APP_NAME", "mass")
         APP_TAGLINE = os.environ.get("APP_TAGLINE", "Self-hosted video meetings for up to 50 people.")
         # Where the About section's Source link points. Empty hides the link.
         SOURCE_URL = os.environ.get("SOURCE_URL", "https://github.com/hyprlab/mass")

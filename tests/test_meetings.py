@@ -178,7 +178,7 @@ def test_the_invitation_text(client, post, admin):
         "meeting"
     ]
     text = client.get(f"/meetings/{m['id']}/invitation").data.decode()
-    assert text.startswith("Ada is inviting you to a MASS meeting.")
+    assert text.startswith("Ada is inviting you to a mass meeting.")
     assert "Time: Jun 1, 2030 9:00 AM Europe/Paris" in text and "Repeats: daily" in text
     assert m["url"] in text and f"Passcode: {m['passcode']}" in text
 
