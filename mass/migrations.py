@@ -24,7 +24,5 @@ def migrate(app: Flask) -> None:
     # The steps stay byte for byte as they shipped, so the formatter is told
     # to leave them alone. New steps go at the end, before "fmt: on".
     # fmt: off
-
-
-
+    # (No steps yet: the first release's tables are made by create_all.)
     # fmt: on
