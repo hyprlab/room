@@ -83,6 +83,54 @@ JavaScript or CSS or 200 of a template, no function over 50 lines or
 complexity 10, no block repeated in two places. `tools/check-code.py` checks
 them on every commit and in CI ([CONTRIBUTING.md](CONTRIBUTING.md#checks)).
 
+## Meetings and media
+
+Three containers make a meeting. The app decides; LiveKit carries the media;
+Caddy puts both behind one HTTPS address.
+
+```
+browser ──https──> Caddy :8443 ──> app :8000      pages, the JSON API
+                         └──/rtc──> LiveKit :7880  signaling (WebSocket)
+browser <──UDP 7882 / TCP 7881──> LiveKit         audio, video, screens, data
+app ──Twirp (HTTP)──> LiveKit :7880               rooms, rights, messages
+LiveKit ──webhooks──> app /api/livekit/webhook    joined, left, room closed
+```
+
+- **Media never touches the app.** LiveKit is a selective forwarding unit:
+  each browser sends one copy of its camera (in three sizes) and LiveKit
+  forwards to each viewer only the tracks on their screen, at the size they
+  are drawn. That, not raw bandwidth, is what makes 50 cameras fit on one
+  computer.
+- **The database is the authority.** Who may join, who is host, what
+  participants may do and every host action live in SQLite
+  (`meeting_models.py`). After each change, `sessions.publish()` writes the
+  session's state and roles into the LiveKit room's metadata, which LiveKit
+  hands every browser, and `sessions.update_rights()` changes what LiveKit
+  lets a person publish. A muted participant who isn't allowed to unmute is
+  held to it by the media server, not by the page.
+- **Tokens are the gate.** `join.py` signs a LiveKit token (HS256, standard
+  library, `livekit.py`) only after the passcode, the lock, the participant
+  limit and the waiting room let someone in. Guests are tied to their browser
+  by a key in the session cookie, so a reload is the same person.
+- **Messages.** The server talks to browsers with LiveKit data messages on
+  topic `mass` (`sessions.send`): chat, polls, asks, moves to breakout rooms.
+  Browsers talk to each other directly on their own topics: reactions,
+  captions, whiteboard and annotation strokes. Chat goes through the server
+  so the chat setting holds and the session keeps a record.
+- **One room per session.** Each run of a meeting gets a fresh LiveKit room
+  (`<code>-<random>`); breakout rooms are rooms of their own
+  (`<room>-bo<n>`), and moving between them is a reconnect with a new token.
+- **The config is generated.** The app writes `/data/livekit.yaml` (its key
+  pair, the webhook address, the media ports) on every start; the LiveKit
+  container mounts the volume read-only and starts from it once the app is
+  healthy.
+- **The meeting page** (`meeting.html`, entry `meeting.js`) is separate from
+  the portal's shell. Its modules are `static/js/m-*.js`, each owning one
+  feature and talking through the bus in `m-core.js`; `m-room.js` turns
+  LiveKit's events into bus events. The LiveKit client and MediaPipe are
+  vendored under `static/vendor/` and imported by name through the import map
+  (`templating.VENDORED`), so there is still no build step.
+
 ## Decisions
 
 **One gunicorn worker, eight threads.** The background thread must start
