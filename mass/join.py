@@ -143,7 +143,7 @@ def join(code):
 def _take_back_host(live, owner: Attendee) -> list[Attendee]:
     """The owner is back: whoever stood in as host while they were away
     carries on as a co-host, so there is one host again."""
-    others = live.attendees.filter(Attendee.role == "host", Attendee.id != owner.id).all()
+    others = live.attendees.filter(Attendee.role == "host", Attendee.identity != owner.identity).all()
     for other in others:
         other.role = "cohost"
         sessions.update_rights(other)

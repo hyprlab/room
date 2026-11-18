@@ -12,7 +12,7 @@ import secrets
 
 from flask import session as cookie
 
-from . import livekit
+from . import admin, livekit
 from .meeting_models import Attendee, Meeting, MeetingSession, new_identity
 from .models import db, utcnow
 
@@ -32,6 +32,8 @@ def browser_key() -> str:
 
 def start(meeting: Meeting, by_host: bool) -> MeetingSession:
     state = {k: v for k, v in meeting.options.items()}
+    # A meeting holds no more than the server allows (Settings > Admin).
+    state["max_participants"] = min(int(state.get("max_participants", 50)), admin.max_participants())
     state.update({"spotlight": [], "recording": {}, "breakouts": None, "poll": None, "rev": 0})
     live = MeetingSession(
         meeting_id=meeting.id,

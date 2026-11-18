@@ -83,7 +83,8 @@ def as_json(poll: Poll, for_host: bool, identity: str = "") -> dict:
 def _save(meeting: Meeting, data: dict) -> Poll:
     poll = None
     if data.get("id"):
-        poll = meeting.polls.filter_by(id=int(data["id"])).first() or abort(404)
+        poll_id = data["id"] if isinstance(data["id"], int) else abort(404)
+        poll = meeting.polls.filter_by(id=poll_id).first() or abort(404)
         if poll.status == "open":
             refuse("End the poll before changing it.")
     title = str(data.get("title") or "").strip()[:200] or "Poll"
