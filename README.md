@@ -1,7 +1,7 @@
 <h1 align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="mass/static/img/logo-dark.svg">
-    <img src="mass/static/img/logo-light.svg" width="232" alt="mass">
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/hyprlab/mass/main/mass/static/img/logo-dark.svg">
+    <img src="https://raw.githubusercontent.com/hyprlab/mass/main/mass/static/img/logo-light.svg" width="232" alt="mass">
   </picture>
 </h1>
 
