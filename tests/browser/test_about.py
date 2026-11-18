@@ -20,7 +20,7 @@ def test_the_about_section(page):
     from mass import __version__
 
     pane = about(page)
-    expect(pane.locator(".about-name")).to_have_text("mass")
+    expect(pane.get_by_role("img", name="mass")).to_be_visible()
     expect(pane.locator(".about-version")).to_have_text(f"Version {__version__}")
     expect(pane.locator(".about-tagline")).to_have_text("Self-hosted video meetings for up to 50 people.")
     expect(pane.get_by_role("link", name="Source")).to_have_attribute(
