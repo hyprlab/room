@@ -32,6 +32,12 @@ MASKS = [
     ".facts-link",
     "#sf-passcode",
 ]
+# A mask hides its box but not the box's size, and a release changes both the
+# version's width and the changelog's length: pin them so a release looks alike.
+STEADY = """
+.about-version { width: 140px; }
+.release-list { height: 160px; overflow: hidden; }
+"""
 SECTIONS = ["account", "meetings", "av", "appearance", "shortcuts", "admin", "security", "about"]
 
 
@@ -272,7 +278,10 @@ def test_looks_unchanged(browser, shots_server, fresh_server, name, theme):
         page.evaluate("document.fonts.ready")
         page.mouse.move(0, 0)
         png = page.screenshot(
-            animations="disabled", caret="hide", mask=[page.locator(selector) for selector in MASKS]
+            animations="disabled",
+            caret="hide",
+            mask=[page.locator(selector) for selector in MASKS],
+            style=STEADY,
         )
     finally:
         context.close()
