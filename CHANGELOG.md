@@ -6,6 +6,8 @@ All notable changes to mass are documented here. The format follows
 
 ## Unreleased
 
+## [1.0.0-beta.1] — 2026-11-18
+
 ### Added
 - Video meetings for up to 50 people in the browser, through a LiveKit media server, with HTTPS from Caddy
 - Joining by link with only a name, a camera and microphone preview, and an optional waiting room
