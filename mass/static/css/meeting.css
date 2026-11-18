@@ -3,9 +3,9 @@
    panel, toolbar). Always dark: meeting.html sets the theme. */
 
 :root {
-  --stage: #0F0F0F;
-  --tile: #1B1B1B;
-  --tile-line: #2A2A2A;
+  --stage: #13181E;
+  --tile: #1C232B;
+  --tile-line: #2B333D;
   --leave: #D93A2F;
   --leave-ink: #FFFFFF;
   --live: #E5484D;
@@ -48,7 +48,7 @@ html:has(.mtg-page) { scrollbar-gutter: auto; }
 }
 .pj-avatar span, .tile-avatar span {
   display: grid; place-items: center; width: 96px; height: 96px; border-radius: 50%;
-  background: #2E2E2E; color: var(--ink); font-size: 34px; font-weight: 750; letter-spacing: -0.02em;
+  background: #2F3843; color: var(--ink); font-size: 34px; font-weight: 750; letter-spacing: -0.02em;
   background-size: cover; background-position: center;
 }
 .pj-camnote {
@@ -67,10 +67,10 @@ html:has(.mtg-page) { scrollbar-gutter: auto; }
 }
 .rbtn {
   width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center;
-  background: rgb(40 40 40 / .85); color: var(--ink); backdrop-filter: blur(8px);
+  background: rgb(41 49 59 / .85); color: var(--ink); backdrop-filter: blur(8px);
   border: 1px solid rgb(255 255 255 / .08); transition: background .15s, transform .15s;
 }
-.rbtn:hover { background: rgb(60 60 60 / .9); }
+.rbtn:hover { background: rgb(58 68 81 / .9); }
 .rbtn.is-off { background: var(--leave); color: #fff; border-color: transparent; }
 
 .pj-side { display: flex; flex-direction: column; gap: 14px; }

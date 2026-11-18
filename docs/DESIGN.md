@@ -1,7 +1,8 @@
 # Design system
 
 The interface comes from Hyprfeed's "electric editorial" design: Inter
-everywhere, true neutral greys, and one accent color spent sparingly. It is
+everywhere, neutral greys in the light theme and slates of the `#212830`
+family in the dark one, and one accent color, yellow, spent sparingly. It is
 hand-written in the stylesheets in `static/css/`, linked in a fixed order:
 `tokens` (the fonts and every token), `base` (the reset, type, icons and
 controls), `layout` (the shell), `records`, `overlays` (dialogs, the palette,
@@ -45,7 +46,7 @@ Set on `:root` and per theme on `html[data-theme="light"|"dark"]`.
 | `--sidebar-w`, `--topbar-h` | Shell dimensions |
 
 To rebrand, change the accent tokens in `tokens.css`, in both themes (the dark
-theme uses a slightly different accent for contrast): `--accent`,
+theme may use a slightly different accent for contrast): `--accent`,
 `--accent-ink`, `--accent-glow`, and `--wash`, which is the accent at low
 opacity. Then redraw the mark.
 

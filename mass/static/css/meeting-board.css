@@ -5,7 +5,7 @@
 
 .board {
   position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column;
-  background: #2A2A2A;
+  background: #2B333D;
 }
 .board-stage { position: relative; flex: 1; min-height: 0; margin: 0 8px 8px; }
 .board-area {
@@ -49,7 +49,7 @@
   position: absolute; top: 10px; right: 10px; z-index: 4;
   background: rgb(20 20 20 / .78); color: #fff; border: 1px solid rgb(255 255 255 / .18);
 }
-.annotate-btn:hover { background: rgb(40 40 40 / .9); }
+.annotate-btn:hover { background: rgb(41 49 59 / .9); }
 .annotate-tools { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); margin: 0; }
 
 @media (max-width: 760px) {

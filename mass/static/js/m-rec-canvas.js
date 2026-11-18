@@ -40,7 +40,7 @@ function drawVideo(video, x, y, w, h, contain) {
 function initials(tile, x, y, w, h) {
   var text = (tile.querySelector(".tile-avatar span") || {}).textContent || "";
   var r = Math.min(w, h) * 0.18;
-  g.fillStyle = "#2E2E2E";
+  g.fillStyle = "#2F3843";
   g.beginPath();
   g.arc(x + w / 2, y + h / 2, r, 0, Math.PI * 2);
   g.fill();
@@ -66,7 +66,7 @@ function nameTag(tile, x, y, h) {
 }
 
 function face(tile, x, y, w, h) {
-  g.fillStyle = "#1B1B1B";
+  g.fillStyle = "#1C232B";
   g.fillRect(x, y, w, h);
   var video = tile.querySelector("video");
   if (tile.classList.contains("has-video") && ready(video)) drawVideo(video, x, y, w, h, false);
@@ -126,7 +126,7 @@ function speaker() {
 }
 
 function draw() {
-  g.fillStyle = "#0F0F0F";
+  g.fillStyle = "#13181E";
   g.fillRect(0, 0, WIDTH, HEIGHT);
   var screen = screenVideo();
   if (screen && ready(screen)) withScreen(screen);

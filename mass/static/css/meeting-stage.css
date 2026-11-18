@@ -91,7 +91,7 @@
 .pager-btn {
   position: absolute; top: 50%; transform: translateY(-50%); z-index: 4;
   width: 40px; height: 64px; border-radius: 10px; display: grid; place-items: center;
-  background: rgb(30 30 30 / .85); color: var(--ink);
+  background: rgb(30 37 45 / .85); color: var(--ink);
 }
 .pager-btn--prev { left: 8px; }
 .pager-btn--next { right: 8px; }
