@@ -116,7 +116,10 @@
 .ts-challenge { display: flex; flex-direction: column; gap: 10px; width: 100%; }
 #ts-widget { min-height: 65px; }
 .ts-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+/* The command on a line of its own that never wraps, so the paragraph is as tall
+   whatever monospace font the system draws it in. */
 .ts-recovery { margin-top: 26px; padding-top: 16px; border-top: 1px solid var(--line); }
+.ts-recovery code { display: block; width: fit-content; max-width: 100%; margin-top: 6px; white-space: nowrap; overflow-x: auto; }
 .hint code { font-family: var(--mono); font-size: .92em; background: var(--field); padding: 1px 5px; border-radius: 5px; color: var(--ink); }
 .link, .about-credit a, .about-license a { color: var(--ink); font-weight: 600; text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 2px; text-underline-offset: 2px; }
 
