@@ -36,7 +36,7 @@ class User(UserMixin, db.Model):
     is_admin = db.Column(db.Boolean, default=False, nullable=False)
     # Preferences live on the account, not in localStorage, so they follow the
     # user to another browser.
-    theme = db.Column(db.String(10), default="system", nullable=False)  # system|light|dark
+    theme = db.Column(db.String(10), default="dark", nullable=False)  # system|light|dark
     # The Personal Meeting ID and the host key that claims host in a meeting.
     pmi = db.Column(db.String(12), unique=True, index=True)
     host_key = db.Column(db.String(6))
