@@ -176,9 +176,10 @@ stored value wins. A compose file can move between machines without carrying
 one machine's choices with it.
 
 **Preferences on the account.** Theme, default view and infinite scroll are
-columns on `User`, so they follow the person to another browser. The theme is
-applied by an inline script in `<head>` before first paint, or the page flashes
-the wrong one.
+columns on `User`, so they follow the person to another browser. A new account
+starts dark, and so do the signed-out pages; System and Light are a choice in
+Settings. The theme is applied by an inline script in `<head>` before first
+paint, or the page flashes the wrong one.
 
 **The first account is the admin.** No seeded account, no default password.
 While the instance has no users every request goes to `/setup`.

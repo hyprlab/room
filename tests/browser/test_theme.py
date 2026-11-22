@@ -43,18 +43,25 @@ def test_the_theme_is_set_before_the_body_exists(new_page, api, pref, scheme, ex
 
 
 @pytest.mark.parametrize("path", ["/login", "/setup"])
-def test_signed_out_pages_follow_the_system(new_page, server, path):
+def test_signed_out_pages_are_dark(new_page, server, path):
     if path == "/login":
         from .conftest import Api
 
         Api(server).setup()
-    page = new_page(color_scheme="dark")
+    page = new_page(color_scheme="light")
     page.add_init_script(THEME_AT_BODY)
     page.goto(path)
     assert page.evaluate("window.__themeAtBody") == "dark"
 
 
+def test_a_new_account_starts_dark(new_page, api):
+    page = new_page(api, color_scheme="light")
+    page.goto("/")
+    assert theme(page) == ["dark", "dark"]
+
+
 def test_system_follows_the_system_live(new_page, api):
+    api.post("/settings", {"theme": "system"})
     page = new_page(api, color_scheme="light")
     page.goto("/")
     assert theme(page) == ["system", "light"]
@@ -86,18 +93,18 @@ def test_the_theme_choices_in_settings(page, api):
 @pytest.mark.parametrize("where", [".topbar", ".sidebar-foot"])
 def test_the_switches_flip_and_remember(page, api, where):
     switch = page.locator(where).get_by_role("button", name="Toggle theme")
-    expect(page.locator(where + " .icon-moon")).to_be_visible()
-    expect(page.locator(where + " .icon-sun")).to_be_hidden()
-    switch.click()
-    expect(page.locator("html")).to_have_attribute("data-theme", "dark")
-    expect(page.locator("html")).to_have_attribute("data-theme-pref", "dark")
     expect(page.locator(where + " .icon-sun")).to_be_visible()
-    expect(page.locator('input[name="theme"][value="dark"]')).to_be_checked()
-    page.wait_for_timeout(300)
-    page.reload()
-    assert theme(page) == ["dark", "dark"]
-    page.locator(where).get_by_role("button", name="Toggle theme").click()
+    expect(page.locator(where + " .icon-moon")).to_be_hidden()
+    switch.click()
     expect(page.locator("html")).to_have_attribute("data-theme", "light")
+    expect(page.locator("html")).to_have_attribute("data-theme-pref", "light")
+    expect(page.locator(where + " .icon-moon")).to_be_visible()
+    expect(page.locator('input[name="theme"][value="light"]')).to_be_checked()
     page.wait_for_timeout(300)
     page.reload()
     assert theme(page) == ["light", "light"]
+    page.locator(where).get_by_role("button", name="Toggle theme").click()
+    expect(page.locator("html")).to_have_attribute("data-theme", "dark")
+    page.wait_for_timeout(300)
+    page.reload()
+    assert theme(page) == ["dark", "dark"]

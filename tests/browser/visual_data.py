@@ -8,7 +8,8 @@ MEETINGS = [
     ("All hands", "2031-03-06T17:00", "monthly", "Questions in the chat, please."),
 ]
 FIXED = [
-    "UPDATE users SET created_at = '2024-01-15 09:00:00.000000', host_key = '424242'",
+    # theme: accounts start dark; "system" lets each shot draw both themes.
+    "UPDATE users SET created_at = '2024-01-15 09:00:00.000000', host_key = '424242', theme = 'system'",
     "UPDATE users SET pmi = '5550001111' WHERE id = 1",
     "UPDATE meetings SET code = CAST(4000000000 + id AS TEXT), passcode = 'Abc' || id, "
     "created_at = '2024-03-01 09:00:00.000000'",

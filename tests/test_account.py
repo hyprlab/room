@@ -55,8 +55,8 @@ def test_a_cleared_name_shows_the_email(client, post, admin):
         ("dark", "dark"),
         ("light", "light"),
         ("system", "system"),
-        ("blue", "system"),
-        (None, "system"),
+        ("blue", "dark"),
+        (None, "dark"),
     ],
 )
 def test_theme(app, client, post, admin, theme, stored):
