@@ -9,6 +9,7 @@ All notable changes to Room are documented here. The format follows
 ### Changed
 - The app is now called Room, with a new logo and icon; its settings start with `ROOM_`, and its containers, volume and image are named `room`
 - New accounts and the sign-in pages start in dark mode; System and Light are still in Settings, Appearance
+- The light and dark switch is only at the foot of the sidebar (in the menu on phones), no longer in the top bar
 
 ### Added
 - A preview card with the logo when a link to the app is pasted into a chat or a post
