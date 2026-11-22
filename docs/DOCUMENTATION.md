@@ -1,23 +1,23 @@
 # Documentation
 
-Installing, configuring and running mass.
+Installing, configuring and running Room.
 
 ## Installing
 
-mass is three containers on one computer: the app, the media server
+Room is three containers on one computer: the app, the media server
 ([LiveKit](https://livekit.io)) and the HTTPS front door
 ([Caddy](https://caddyserver.com)). Browsers only allow the camera and
 microphone on HTTPS, so people join at `https://<address>:8443`.
 
 ```sh
-mkdir mass && cd mass
-curl -O https://raw.githubusercontent.com/hyprlab/mass/main/docker-compose.yml
+mkdir room && cd room
+curl -O https://raw.githubusercontent.com/hyprlab/room/main/docker-compose.yml
 # This computer's address on the network, as the others reach it:
-printf 'MASS_HOST=192.168.1.20\nMASS_HOST_IP=192.168.1.20\n' > .env
+printf 'ROOM_HOST=192.168.1.20\nROOM_HOST_IP=192.168.1.20\n' > .env
 docker compose up -d
 ```
 
-Open `https://<MASS_HOST>:8443`. The first visit opens the setup wizard,
+Open `https://<ROOM_HOST>:8443`. The first visit opens the setup wizard,
 which creates the admin account. There is no default account or password.
 On this computer itself, `http://localhost:8104` also works without a
 certificate, because browsers treat `localhost` as secure.
@@ -47,10 +47,10 @@ works. To stop the warning on a computer you manage, trust Caddy's root
 certificate:
 
 ```sh
-docker cp mass-caddy:/data/caddy/pki/authorities/local/root.crt mass-root.crt
+docker cp room-caddy:/data/caddy/pki/authorities/local/root.crt room-root.crt
 ```
 
-and add `mass-root.crt` to that computer's trusted certificates (on a phone,
+and add `room-root.crt` to that computer's trusted certificates (on a phone,
 install it as a profile).
 
 With a domain name pointing at this computer, Caddy gets a free Let's
@@ -58,21 +58,21 @@ Encrypt certificate instead, and nobody sees a warning. Ports 80 and 443 must
 reach this computer:
 
 ```sh
-MASS_HOST=meet.example.com
-MASS_TLS=you@example.com
-MASS_HTTPS_PORT=443
-MASS_HTTP_PORT=80
+ROOM_HOST=meet.example.com
+ROOM_TLS=you@example.com
+ROOM_HTTPS_PORT=443
+ROOM_HTTP_PORT=80
 ```
 
 ## Network and ports
 
 | Port | Protocol | What uses it |
 | --- | --- | --- |
-| `8443` (`MASS_HTTPS_PORT`) | TCP | The site and the media server's signaling, through Caddy |
+| `8443` (`ROOM_HTTPS_PORT`) | TCP | The site and the media server's signaling, through Caddy |
 | `7882` | UDP | Audio and video. The one that matters most |
 | `7881` | TCP | Audio and video when UDP is blocked |
 | `7880` | TCP | The media server's signaling for `http://localhost` |
-| `8104` (`MASS_PORT`) | TCP | The app over plain HTTP, for this computer and a proxy of your own |
+| `8104` (`ROOM_PORT`) | TCP | The app over plain HTTP, for this computer and a proxy of your own |
 
 On a LAN, allow `8443/tcp`, `7881/tcp` and `7882/udp` through this
 computer's firewall, for example:
@@ -85,13 +85,13 @@ sudo ufw allow 8443/tcp && sudo ufw allow 7881/tcp && sudo ufw allow 7882/udp
 
 1. Forward `8443/tcp` (or `443`), `7881/tcp` and `7882/udp` on the router to
    this computer.
-2. Set `MASS_PUBLIC=1`, so the media server finds and offers its public
-   address, and set `MASS_HOST` to the domain or public address people use.
+2. Set `ROOM_PUBLIC=1`, so the media server finds and offers its public
+   address, and set `ROOM_HOST` to the domain or public address people use.
 3. Run `docker compose up -d`.
 
 The site can also be published through Cloudflare Tunnel (point the tunnel
 at `https://localhost:8443`), but audio and video can't go through a tunnel:
-the media ports still have to be forwarded, with `MASS_PUBLIC=1`.
+the media ports still have to be forwarded, with `ROOM_PUBLIC=1`.
 
 ## Capacity
 
@@ -116,22 +116,22 @@ people can watch a full gallery at once.
 
 ## Configuration
 
-Everything is optional except `MASS_HOST`, which other computers need. Put
+Everything is optional except `ROOM_HOST`, which other computers need. Put
 values in a `.env` file next to `docker-compose.yml` (`.env.example` lists
 them all), then run `docker compose up -d` to apply.
 
 | Variable | Default | What it does |
 | --- | --- | --- |
-| `MASS_HOST` | `localhost` | The name or address people join at; the certificate is made for it |
-| `MASS_HOST_IP` | empty | The address the media server offers browsers. Empty offers every address the computer has |
-| `MASS_PUBLIC` | `0` | `1` when people join over the internet: the media server finds its public address |
-| `MASS_TLS` | `internal` | `internal` for Caddy's own certificate, or an email address for Let's Encrypt |
-| `MASS_HTTPS_PORT`, `MASS_HTTP_PORT` | `8443`, `8180` | Caddy's ports on this computer |
-| `MASS_PORT` | `8104` | The app's plain HTTP port |
+| `ROOM_HOST` | `localhost` | The name or address people join at; the certificate is made for it |
+| `ROOM_HOST_IP` | empty | The address the media server offers browsers. Empty offers every address the computer has |
+| `ROOM_PUBLIC` | `0` | `1` when people join over the internet: the media server finds its public address |
+| `ROOM_TLS` | `internal` | `internal` for Caddy's own certificate, or an email address for Let's Encrypt |
+| `ROOM_HTTPS_PORT`, `ROOM_HTTP_PORT` | `8443`, `8180` | Caddy's ports on this computer |
+| `ROOM_PORT` | `8104` | The app's plain HTTP port |
 | `MAX_PARTICIPANTS` | `50` | The most people in one meeting, the default for new meetings |
 | `MAX_UPLOAD_MB` | `2048` | The largest chat file or recording upload |
 | `IMAGE_TAG` | `latest` | The app image: `latest` for stable, `beta`, or a version to pin |
-| `APP_NAME` | `mass` | What the app calls itself |
+| `APP_NAME` | `Room` | What the app calls itself |
 | `APP_TAGLINE` | `Self-hosted video meetings for up to 50 people.` | The line under the name on the sign-in page and in About |
 | `SECRET_KEY` | generated | Signs sessions. If unset, one is generated and kept in the volume |
 | `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` | generated | The key pair media tokens are signed with; written into the media server's config |
@@ -169,7 +169,7 @@ If sign-in becomes impossible anyway (the widget's hostname list was changed,
 or Cloudflare is unreachable), turn it off from the server:
 
 ```sh
-docker exec mass flask turnstile off
+docker exec room flask turnstile off
 ```
 
 The `TURNSTILE_*` variables still work, as a fresh-install default: with both
@@ -209,19 +209,19 @@ existing install needs something done by hand; the changelog says what.
 
 ## Backups
 
-Everything is in the `mass-data` volume: the SQLite database, the generated
+Everything is in the `room-data` volume: the SQLite database, the generated
 keys, recordings (`/data/recordings`) and files shared in chat
 (`/data/uploads`).
 For a consistent copy while the app runs:
 
 ```sh
-docker exec mass flask backup /data/backup-$(date +%F).db
-docker cp mass:/data/backup-$(date +%F).db .
+docker exec room flask backup /data/backup-$(date +%F).db
+docker cp room:/data/backup-$(date +%F).db .
 ```
 
 `flask backup` uses SQLite's online backup API; copying the `.db` file by hand
 while the app writes can produce a torn copy. To restore, stop the container,
-replace `mass.db` in the volume (and remove any `-wal` and `-shm` files
+replace `room.db` in the volume (and remove any `-wal` and `-shm` files
 beside it), and start it again.
 
 ## Commands
@@ -236,7 +236,7 @@ Run inside the container:
 | `flask turnstile status`, `flask turnstile off` | Show whether Turnstile is on; turn it off when nobody can sign in |
 
 ```sh
-docker exec -it mass flask reset-password you@example.com
+docker exec -it room flask reset-password you@example.com
 ```
 
 ## Health
@@ -268,14 +268,14 @@ In a meeting:
 
 **"Open this meeting over HTTPS to use your camera and microphone."** The
 page was opened over plain HTTP from another computer. Use
-`https://<MASS_HOST>:8443`.
+`https://<ROOM_HOST>:8443`.
 
 **Everyone connects but sees no video, or the meeting keeps reconnecting.**
 The media ports don't reach this computer. Check the firewall for
-`7882/udp` and `7881/tcp`, and that `MASS_HOST_IP` is the address the others
-reach. From the internet, check the port forwarding and `MASS_PUBLIC=1`.
+`7882/udp` and `7881/tcp`, and that `ROOM_HOST_IP` is the address the others
+reach. From the internet, check the port forwarding and `ROOM_PUBLIC=1`.
 
-**"The media server can't be reached."** The `mass-livekit` container isn't
+**"The media server can't be reached."** The `room-livekit` container isn't
 running: `docker compose logs livekit`. It starts once the app is healthy and
 reads the config the app writes to `/data/livekit.yaml`; another program on
 ports 7880 to 7882 stops it from starting.
@@ -298,7 +298,7 @@ proxy's address.
 
 **The challenge on the sign-in page fails for everyone.** The Turnstile
 widget no longer lists the hostname the app is reached on. Run
-`docker exec mass flask turnstile off`, fix the hostname list in the
+`docker exec room flask turnstile off`, fix the hostname list in the
 Cloudflare dashboard, then turn it back on in Settings > Security.
 
 **The container stays unhealthy.** `docker compose logs` shows why. The usual

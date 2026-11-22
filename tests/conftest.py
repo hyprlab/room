@@ -18,18 +18,18 @@ def app(tmp_path, monkeypatch):
 
     # Config is read from the environment at import; rebuild it from the
     # variables above, for this test only.
-    import mass
-    import mass.config
+    import room
+    import room.config
 
-    monkeypatch.setattr(mass.config, "Config", mass.config.from_environment())
+    monkeypatch.setattr(room.config, "Config", room.config.from_environment())
 
-    class TestConfig(mass.config.Config):
+    class TestConfig(room.config.Config):
         TESTING = True
 
-    app = mass.create_app(TestConfig)
+    app = room.create_app(TestConfig)
     yield app
     with app.app_context():
-        from mass.models import db
+        from room.models import db
 
         db.engine.dispose()  # close its SQLite connections now, not at exit
 
@@ -96,7 +96,7 @@ def second_user(app, admin):
 def lk(monkeypatch):
     """LiveKit, faked for every test: nothing reaches the network."""
     fake = FakeLiveKit()
-    monkeypatch.setattr("mass.livekit.call", fake)
+    monkeypatch.setattr("room.livekit.call", fake)
     return fake
 
 

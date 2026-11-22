@@ -1,20 +1,20 @@
-# mass: the app, the media server (LiveKit) and the HTTPS front door (Caddy).
+# Room: the app, the media server (LiveKit) and the HTTPS front door (Caddy).
 # Browsers only allow the camera and microphone on HTTPS (or localhost), so
-# people join at https://<MASS_HOST>:<MASS_HTTPS_PORT>. Settings go in a .env
+# people join at https://<ROOM_HOST>:<ROOM_HTTPS_PORT>. Settings go in a .env
 # file beside this one; see .env.example.
-name: mass
+name: room
 
 services:
-  mass:
+  room:
     # IMAGE_TAG=beta follows the beta channel; a version (1.4.0) pins one.
-    image: hyprlab/mass:${IMAGE_TAG:-latest}
-    container_name: mass
+    image: hyprlab/room:${IMAGE_TAG:-latest}
+    container_name: room
     ports:
       # host:container. Plain HTTP, for this machine only (camera and
       # microphone work on localhost) and for a reverse proxy of your own.
-      - "${MASS_PORT:-8104}:8000"
+      - "${ROOM_PORT:-8104}:8000"
     environment:
-      - APP_NAME=${APP_NAME:-mass}
+      - APP_NAME=${APP_NAME:-Room}
       - APP_TAGLINE=${APP_TAGLINE:-Self-hosted video meetings for up to 50 people.}
       - SECRET_KEY=${SECRET_KEY:-}
       - SESSION_COOKIE_SECURE=${SESSION_COOKIE_SECURE:-0}
@@ -28,17 +28,17 @@ services:
       # LiveKit: the app writes /data/livekit.yaml, which the livekit service
       # starts from, with a key pair generated on first start.
       - LIVEKIT_API_URL=http://host.docker.internal:7880
-      - LIVEKIT_WEBHOOK_URL=http://127.0.0.1:${MASS_PORT:-8104}/api/livekit/webhook
+      - LIVEKIT_WEBHOOK_URL=http://127.0.0.1:${ROOM_PORT:-8104}/api/livekit/webhook
       - LIVEKIT_SIGNAL_PORT=7880
       # The address other computers reach this one on (a LAN IP or a domain's
       # IP). Empty lets LiveKit offer every address the machine has.
-      - MASS_HOST_IP=${MASS_HOST_IP:-}
+      - ROOM_HOST_IP=${ROOM_HOST_IP:-}
       # 1 when people join over the internet: LiveKit finds its public IP.
-      - MASS_PUBLIC=${MASS_PUBLIC:-0}
+      - ROOM_PUBLIC=${ROOM_PUBLIC:-0}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:
-      - mass-data:/data
+      - room-data:/data
     restart: unless-stopped
 
   livekit:
@@ -46,28 +46,28 @@ services:
     # through it. Host networking, so the addresses it offers browsers are
     # this machine's own. Ports: 7880 (signal), 7881/tcp and 7882/udp (media).
     image: livekit/livekit-server:v1.13.10
-    container_name: mass-livekit
-    command: ["--config", "/mass/livekit.yaml"]
+    container_name: room-livekit
+    command: ["--config", "/room/livekit.yaml"]
     network_mode: host
     volumes:
-      - mass-data:/mass:ro
+      - room-data:/room:ro
     depends_on:
-      mass:
+      room:
         condition: service_healthy
     restart: unless-stopped
 
   caddy:
     # HTTPS for the app and LiveKit's signal (/rtc), on one port. With no
-    # MASS_TLS it signs its own certificate (browsers warn once); set MASS_TLS
-    # to an email address and MASS_HOST to a domain for a Let's Encrypt one.
+    # ROOM_TLS it signs its own certificate (browsers warn once); set ROOM_TLS
+    # to an email address and ROOM_HOST to a domain for a Let's Encrypt one.
     image: caddy:2-alpine
-    container_name: mass-caddy
+    container_name: room-caddy
     ports:
-      - "${MASS_HTTPS_PORT:-8443}:443"
-      - "${MASS_HTTP_PORT:-8180}:80"
+      - "${ROOM_HTTPS_PORT:-8443}:443"
+      - "${ROOM_HTTP_PORT:-8180}:80"
     environment:
-      - MASS_HOST=${MASS_HOST:-localhost}
-      - MASS_TLS=${MASS_TLS:-internal}
+      - ROOM_HOST=${ROOM_HOST:-localhost}
+      - ROOM_TLS=${ROOM_TLS:-internal}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     configs:
@@ -76,22 +76,22 @@ services:
     volumes:
       - caddy-data:/data
     depends_on:
-      - mass
+      - room
     restart: unless-stopped
 
 configs:
   caddyfile:
     content: |
       {
-        default_sni {$$MASS_HOST}
+        default_sni {$$ROOM_HOST}
       }
-      https://{$$MASS_HOST} {
-        tls {$$MASS_TLS}
+      https://{$$ROOM_HOST} {
+        tls {$$ROOM_TLS}
         @rtc path /rtc /rtc/*
         reverse_proxy @rtc host.docker.internal:7880
-        reverse_proxy mass:8000
+        reverse_proxy room:8000
       }
 
 volumes:
-  mass-data:
+  room-data:
   caddy-data:

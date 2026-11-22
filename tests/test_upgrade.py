@@ -11,18 +11,18 @@ import sqlite3
 from contextlib import closing
 from pathlib import Path
 
-import mass
+import room
 
 HERE = Path(__file__).resolve().parent
 SCHEMA = HERE / "snapshots" / "schema.sql"
 
 
 def boot(data_dir: Path):
-    class Upgraded(mass.config.Config):
+    class Upgraded(room.config.Config):
         TESTING = True
-        SQLALCHEMY_DATABASE_URI = f"sqlite:///{data_dir / 'mass.db'}"
+        SQLALCHEMY_DATABASE_URI = f"sqlite:///{data_dir / 'room.db'}"
 
-    return mass.create_app(Upgraded)
+    return room.create_app(Upgraded)
 
 
 def rows(db_file: Path, query: str) -> list[tuple]:
@@ -47,14 +47,14 @@ def test_booting_twice_changes_nothing(tmp_path, caplog):
     data = tmp_path / "data"
     data.mkdir()
     boot(data)
-    first = schema(data / "mass.db")
+    first = schema(data / "room.db")
     caplog.set_level("INFO")
     boot(data)
-    assert schema(data / "mass.db") == first and "migrated" not in caplog.text
+    assert schema(data / "room.db") == first and "migrated" not in caplog.text
 
 
 def test_a_fresh_install_gets_the_recorded_schema(tmp_path):
     fresh = tmp_path / "fresh"
     fresh.mkdir()
     boot(fresh)
-    assert schema(fresh / "mass.db") == SCHEMA.read_text()
+    assert schema(fresh / "room.db") == SCHEMA.read_text()

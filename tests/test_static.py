@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-JS = Path(__file__).resolve().parent.parent / "mass" / "static" / "js"
+JS = Path(__file__).resolve().parent.parent / "room" / "static" / "js"
 # The specifier of every import "x", import ... from "x", export ... from "x",
 # and dynamic import("x").
 SPECIFIER = re.compile(
@@ -39,7 +39,7 @@ def imports_of(name: str) -> list[str]:
 
 def test_every_import_is_a_relative_path_to_a_module_here():
     """Or a vendored library, by the bare name the import map gives it."""
-    from mass.templating import VENDORED
+    from room.templating import VENDORED
 
     for module in JS.glob("*.js"):
         for spec in imports_of(module.name):
@@ -56,7 +56,7 @@ def test_every_module_is_mapped_to_its_versioned_url(client, csrf, path):
             "/setup", json={"username": "a@example.com", "password": "password1"}, headers={"X-CSRF": csrf}
         )
         client.post("/logout", headers={"X-CSRF": csrf})
-    from mass.templating import VENDORED
+    from room.templating import VENDORED
 
     mapping, _, _ = page(client, path)
     vendored = {name: mapping.pop(name) for name in VENDORED}
@@ -97,7 +97,7 @@ def test_static_files_are_revalidated_on_every_use(client, query):
 
 
 def test_a_missing_module_does_not_break_the_page(app, client, csrf, admin, monkeypatch):
-    from mass import templating
+    from room import templating
 
     real = templating.IMPORT_RE
 

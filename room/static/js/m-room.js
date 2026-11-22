@@ -63,12 +63,12 @@ function setMeta(text) {
   emit("meta");
 }
 
-// Server messages arrive on topic "mass" with no participant; everything else
+// Server messages arrive on topic "room" with no participant; everything else
 // is from a browser, sent under its own topic.
 function onData(payload, participant, kind, topic) {
   var data;
   try { data = JSON.parse(new TextDecoder().decode(payload)); } catch (_) { return; }
-  if (topic === "mass" && !participant) emit("server", data);
+  if (topic === "room" && !participant) emit("server", data);
   else emit("data:" + topic, { data: data, from: participant });
 }
 

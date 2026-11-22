@@ -50,8 +50,9 @@ theme may use a slightly different accent for contrast): `--accent`,
 `--accent-ink`, `--accent-glow`, and `--wash`, which is the accent at low
 opacity. Then replace the logo: `static/img/logo-light.svg` and
 `logo-dark.svg`, the inline copy in `templates/partials/logo.html` (colored by
-`--logo`), and the app icon `static/img/favicon.png`, from which
-`favicon-32.png` and `apple-touch-icon.png` are made.
+`--logo`), the app icon `static/img/favicon.png` (and `favicon-32.png`, made
+from it), `apple-touch-icon.png`, which iOS rounds itself so it has no
+transparent corners, and `og.jpg`, the 1200 by 768 card a pasted link shows.
 
 ## Type
 

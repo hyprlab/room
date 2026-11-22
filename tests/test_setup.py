@@ -2,7 +2,7 @@
 
 import pytest
 
-from mass.models import User, get_setting
+from room.models import User, get_setting
 
 GOOD = {"username": "admin@example.com", "password": "password1"}
 
@@ -13,7 +13,7 @@ def submit(client, csrf, **fields):
 
 def test_the_wizard_page(client):
     html = client.get("/setup").data.decode()
-    assert "<title>Set up mass</title>" in html
+    assert "<title>Set up Room</title>" in html
     assert 'data-step="3"' in html and 'id="wiz-max" type="number" min="2" max="100"' in html
     assert 'id="wiz-test"' in html
 

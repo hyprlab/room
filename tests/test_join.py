@@ -1,9 +1,9 @@
 """Joining a meeting by its link: no account, a name and the passcode; the
 waiting room, a locked or full meeting, and coming back after a reload."""
 
-from mass import livekit
-from mass.meeting_models import Attendee, MeetingSession
-from mass.models import db
+from room import livekit
+from room.meeting_models import Attendee, MeetingSession
+from room.models import db
 
 from .fakes import Person
 
@@ -37,7 +37,7 @@ def test_a_personal_meeting_id_opens_the_personal_room(app, client, post, admin)
     personal = post("/meetings/personal").get_json()["meeting"]
     assert app.test_client().get(f"/j/{personal['code']}").status_code == 200
     with app.app_context():
-        from mass.meeting_models import Meeting
+        from room.meeting_models import Meeting
 
         Meeting.query.filter_by(kind="personal").delete()
         db.session.commit()
@@ -158,7 +158,7 @@ def test_an_unreachable_media_server(app, guest, lk):
 
 def app_meeting_passcode(app) -> str:
     with app.app_context():
-        from mass.meeting_models import Meeting
+        from room.meeting_models import Meeting
 
         return Meeting.query.filter_by(kind="instant").one().passcode
 

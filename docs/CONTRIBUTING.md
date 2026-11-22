@@ -37,7 +37,7 @@ a stage can be run alone (`tools/check.sh static`).
 The pre-commit hook runs the `static` checks but the commit messages, in
 under a second. Claude Code runs `tools/check-code.py` on every file it edits.
 
-**The budgets** are in `pyproject.toml` under `[tool.mass.checks]`, and
+**The budgets** are in `pyproject.toml` under `[tool.room.checks]`, and
 cover every tracked file of the types the checker reads, wherever it is: no
 file over 300 lines of Python, JavaScript, CSS or shell, or 200 of a
 template; no function over 50 lines or complexity 10, including the

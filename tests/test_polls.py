@@ -2,9 +2,9 @@
 
 import pytest
 
-from mass.meeting_models import Poll, PollVote
-from mass.models import db
-from mass.polls import loads_list, results
+from room.meeting_models import Poll, PollVote
+from room.models import db
+from room.polls import loads_list, results
 
 Q = [{"text": "Lunch?", "type": "single", "options": ["Pizza", "Salad", " "]}]
 MULTI = {"text": "Days?", "type": "multi", "options": ["Mon", "Tue", "Wed"]}

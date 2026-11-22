@@ -109,7 +109,7 @@ function frame(s) {
 function tick(s) {
   var now = performance.now();
   if (now - (s.last || 0) < 500 / (s.opts.fps || 25)) return;
-  try { frame(s); } catch (err) { console.error("[mass] background", err); }
+  try { frame(s); } catch (err) { console.error("[room] background", err); }
   s.last = performance.now();
 }
 
@@ -121,7 +121,7 @@ function useModel(s) {
 // options: {mode: "none"|"blur"|"image", blur: px, image: <img>, lowLight: bool, fps}
 export function makeProcessor(options) {
   var s = { opts: Object.assign({}, options), source: null, out: null, person: null, mask: canvas(256, 256), worker: null, model: null };
-  var self = { name: "mass-background", processedTrack: undefined };
+  var self = { name: "room-background", processedTrack: undefined };
   self.init = function (init) {
     s.source = init.element;
     s.out = canvas(640, 360);

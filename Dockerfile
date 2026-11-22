@@ -3,20 +3,20 @@ FROM python:3.12-slim
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     DATA_DIR=/data \
-    FLASK_APP=mass
+    FLASK_APP=room
 
 WORKDIR /app
 
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY mass ./mass
+COPY room ./room
 COPY run.py LICENSE CHANGELOG.md ./
 
-RUN useradd --create-home --uid 1000 mass \
+RUN useradd --create-home --uid 1000 room \
     && mkdir -p /data \
-    && chown -R mass:mass /data /app
-USER mass
+    && chown -R room:room /data /app
+USER room
 
 VOLUME /data
 EXPOSE 8000
@@ -28,4 +28,4 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
 # call or two), on purpose: the background worker thread must start
 # once, and SQLite is happiest with a single writing process.
 CMD ["gunicorn", "--workers", "1", "--threads", "16", "--timeout", "90", \
-     "--access-logfile", "-", "--bind", "0.0.0.0:8000", "mass:create_app()"]
+     "--access-logfile", "-", "--bind", "0.0.0.0:8000", "room:create_app()"]

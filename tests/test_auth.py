@@ -4,8 +4,8 @@ import time
 
 import pytest
 
-import mass
-from mass.models import User
+import room
+from room.models import User
 
 from .conftest import token_for
 
@@ -33,7 +33,7 @@ def login(client, token, username="admin@example.com", password="password1", **e
 def test_the_sign_in_page(stranger):
     client, _ = stranger
     html = client.get("/login").data.decode()
-    assert "<title>Sign in — mass</title>" in html
+    assert "<title>Sign in — Room</title>" in html
     assert 'name="username" required autofocus' in html and 'type="password"' in html
     assert '<input type="checkbox" name="remember" checked>' in html
     assert "cf-turnstile" not in html and "challenges.cloudflare.com" not in html
@@ -137,11 +137,11 @@ def test_without_trust_proxy_forwarded_addresses_are_ignored(stranger):
 
 
 def test_with_trust_proxy_each_forwarded_address_counts_alone(app, admin):
-    class Proxied(mass.config.Config):
+    class Proxied(room.config.Config):
         TESTING = True
         TRUST_PROXY = 1
 
-    proxied = mass.create_app(Proxied)
+    proxied = room.create_app(Proxied)
     client = proxied.test_client()
     token = token_for(client)
     for _ in range(8):
@@ -175,7 +175,7 @@ def register(client, token, **fields):
 def test_the_sign_up_page(stranger):
     client, _ = stranger
     html = client.get("/register").data.decode()
-    assert "<title>Create account — mass</title>" in html
+    assert "<title>Create account — Room</title>" in html
     assert 'name="confirm" type="password" required minlength="8"' in html
 
 

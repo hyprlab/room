@@ -3,7 +3,7 @@ handed over when the last one drops, and a room closing ends the session."""
 
 import json
 
-from mass.meeting_models import MeetingSession
+from room.meeting_models import MeetingSession
 
 from .test_join import attendee
 from .test_livekit import signed

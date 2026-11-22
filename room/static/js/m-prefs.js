@@ -4,7 +4,7 @@
 import { api } from "./api.js";
 import { M, emit } from "./m-core.js";
 
-var KEY = "mass-prefs";
+var KEY = "room-prefs";
 
 function stored() {
   try { return JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (_) { return {}; }
@@ -32,7 +32,7 @@ export function setPref(key, value) {
 // What this browser remembers whoever is signed in: the chosen devices and
 // the name a guest joins with.
 export function local(key, value) {
-  var name = "mass-" + key;
+  var name = "room-" + key;
   try {
     if (value === undefined) return localStorage.getItem(name) || "";
     localStorage.setItem(name, value);

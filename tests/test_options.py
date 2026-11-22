@@ -3,10 +3,10 @@ and the few model helpers the meeting code leans on."""
 
 import pytest
 
-from mass import meeting_models, options
-from mass.main import local, minutes
-from mass.meeting_models import pretty_code
-from mass.validation import Refused
+from room import meeting_models, options
+from room.main import local, minutes
+from room.meeting_models import pretty_code
+from room.validation import Refused
 
 
 def test_every_option_has_a_default():

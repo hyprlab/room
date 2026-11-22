@@ -12,13 +12,13 @@ from pathlib import Path
 
 import pytest
 
-from mass import worker
+from room import worker
 
 ROOT = Path(__file__).resolve().parent.parent
 
 
 def test_a_pass_commits_and_logs(app, caplog, monkeypatch):
-    from mass.models import Setting, db
+    from room.models import Setting, db
 
     def work():
         db.session.add(Setting(key="worked", value="1"))
@@ -33,7 +33,7 @@ def test_a_pass_commits_and_logs(app, caplog, monkeypatch):
 
 
 def test_a_failed_pass_rolls_back_and_raises(app, monkeypatch):
-    from mass.models import Setting, db
+    from room.models import Setting, db
 
     def work():
         db.session.add(Setting(key="half-done", value="1"))
@@ -66,7 +66,7 @@ def run(script: str, tmp_path, **env) -> dict:
 
 THREADS = """
 import json, threading
-from mass import config, create_app
+from room import config, create_app
 class C(config.Config):
     TESTING = {testing}
     DEBUG = {debug}
@@ -79,11 +79,11 @@ print(json.dumps([t.name for t in threading.enumerate() if t.name.endswith("-wor
 @pytest.mark.parametrize(
     "minutes, testing, debug, run_main, expected",
     [
-        ("5", False, False, None, ["mass-worker"]),  # once, though two apps were made
+        ("5", False, False, None, ["room-worker"]),  # once, though two apps were made
         ("0", False, False, None, []),
         ("5", True, False, None, []),
         ("5", False, True, None, []),  # the reloader's parent process
-        ("5", False, True, "true", ["mass-worker"]),  # the reloader's child
+        ("5", False, True, "true", ["room-worker"]),  # the reloader's child
     ],
 )
 def test_when_the_thread_starts(tmp_path, minutes, testing, debug, run_main, expected):
@@ -116,8 +116,8 @@ class InlineThread:
         except Stop:
             pass
 
-from mass import config, create_app, worker
-from mass.models import set_setting
+from room import config, create_app, worker
+from room.models import set_setting
 logged = []
 class Collect(logging.Handler):
     def emit(self, record):

@@ -8,7 +8,7 @@ import time
 import pytest
 import requests
 
-from mass import livekit
+from room import livekit
 
 REAL_CALL = livekit.call  # taken before the fake replaces it for each test
 
@@ -28,7 +28,7 @@ def test_an_access_token_carries_the_grants(app):
     with app.app_context():
         token = livekit.access_token("room1", "id1", "Ada", [], {"role": "attendee"})
         claims = livekit.verify(token, app.config["LIVEKIT_API_SECRET"])
-    assert claims["iss"] == "mass" and claims["name"] == "Ada"
+    assert claims["iss"] == "room" and claims["name"] == "Ada"
     video = claims["video"]
     assert (video["room"], video["roomJoin"], video["canPublish"], video["canPublishSources"]) == (
         "room1",
@@ -88,7 +88,7 @@ def test_participant_updates(app, lk):
         livekit.update_participant("r", "i")
         livekit.update_participant("r", "i", name="N", attributes={"a": "1"}, sources=["camera"])
         livekit.mute_track("r", "i", "TR")
-        livekit.send("r", "mass", {"type": "x"})
+        livekit.send("r", "room", {"type": "x"})
     first, second = lk.bodies("UpdateParticipant")
     assert first == {"room": "r", "identity": "i"}
     assert second["permission"]["can_publish_sources"] == ["CAMERA"] and second["name"] == "N"
@@ -100,7 +100,7 @@ def test_participant_updates(app, lk):
 
 def signed(app, body: bytes, **claims) -> str:
     digest = base64.b64encode(hashlib.sha256(body).digest()).decode()
-    payload = {"iss": "mass", "exp": time.time() + 60, "sha256": digest, **claims}
+    payload = {"iss": "room", "exp": time.time() + 60, "sha256": digest, **claims}
     return "Bearer " + livekit.sign(payload, app.config["LIVEKIT_API_SECRET"])
 
 
@@ -117,10 +117,10 @@ def test_webhook_events_are_checked(app):
 def test_the_server_config(app):
     path = app.config["DATA_DIR"] / "livekit.yaml"
     conf = json.loads(path.read_text())
-    assert conf["keys"] == {"mass": app.config["LIVEKIT_API_SECRET"]}
+    assert conf["keys"] == {"room": app.config["LIVEKIT_API_SECRET"]}
     assert conf["rtc"] == {"tcp_port": 7881, "udp_port": 7882, "use_external_ip": False}
     assert conf["webhook"]["urls"] == [app.config["LIVEKIT_WEBHOOK_URL"]]
-    cfg = {**app.config, "MASS_HOST_IP": "10.0.0.5", "MASS_PUBLIC": True}
+    cfg = {**app.config, "ROOM_HOST_IP": "10.0.0.5", "ROOM_PUBLIC": True}
     rtc = json.loads(livekit.server_config(cfg))["rtc"]
     assert rtc["node_ip"] == "10.0.0.5" and rtc["use_external_ip"] is True
     stamp = path.stat().st_mtime_ns

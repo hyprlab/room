@@ -6,7 +6,7 @@ JavaScript modules with no build step. This page is how the pieces fit and why.
 ## Layout
 
 ```
-mass/
+room/
   __init__.py      __version__ and create_app(), which wires the modules below
   config.py        every environment variable, each with a working default
   models.py        the models, user lookup and creation, the runtime settings helpers
@@ -36,7 +36,7 @@ tests/             pytest; tests/browser drives the app in Chromium
 ```
 
 `run.py` is the development server. Production runs gunicorn against
-`mass:create_app()`.
+`room:create_app()`.
 
 ## Why the files are split this way
 
@@ -113,7 +113,7 @@ LiveKit ──webhooks──> app /api/livekit/webhook    joined, left, room clo
   limit and the waiting room let someone in. Guests are tied to their browser
   by a key in the session cookie, so a reload is the same person.
 - **Messages.** The server talks to browsers with LiveKit data messages on
-  topic `mass` (`sessions.send`): chat, polls, asks, moves to breakout rooms.
+  topic `room` (`sessions.send`): chat, polls, asks, moves to breakout rooms.
   Browsers talk to each other directly on their own topics: reactions,
   captions, whiteboard and annotation strokes. Chat goes through the server
   so the chat setting holds and the session keeps a record.

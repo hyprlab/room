@@ -64,7 +64,7 @@ def test_deleting_a_user_deletes_their_meetings(client, csrf, admin, second_user
     other, token = second_user
     other.post("/meetings", json={"instant": True}, headers={"X-CSRF": token})
     assert client.post("/admin/users/2/delete", headers={"X-CSRF": csrf}).status_code == 200
-    from mass.meeting_models import Meeting
+    from room.meeting_models import Meeting
 
     with client.application.app_context():
         assert Meeting.query.count() == 0
@@ -127,7 +127,7 @@ def test_security_headers(client):
 
 
 def test_changelog_renders_in_the_about_tab(client, csrf, admin):
-    from mass import __version__
+    from room import __version__
 
     body = client.get("/").data.decode()
     assert "Changelog" in body and __version__ in body

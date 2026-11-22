@@ -9,7 +9,7 @@ def test_create_user_and_reset_password(app):
     assert result.exit_code == 0, result.output
     result = runner.invoke(args=["reset-password", "OPS@example.com"], input="password2\npassword2\n")
     assert result.exit_code == 0, result.output
-    from mass.models import User
+    from room.models import User
 
     with app.app_context():
         assert User.query.one().check_password("password2")
@@ -32,7 +32,7 @@ def test_backup_writes_a_readable_copy(app, tmp_path):
 
 
 def users(app):
-    from mass.models import User
+    from room.models import User
 
     with app.app_context():
         return {u.username: (u.name, u.is_admin) for u in User.query.all()}

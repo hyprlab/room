@@ -1,12 +1,16 @@
 # Changelog
 
-All notable changes to mass are documented here. The format follows
+All notable changes to Room are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+### Changed
+- The app is now called Room, with a new logo and icon; its settings start with `ROOM_`, and its containers, volume and image are named `room`
+
 ### Added
+- A preview card with the logo when a link to the app is pasted into a chat or a post
 - Video meetings for up to 50 people in the browser, through a LiveKit media server, with HTTPS from Caddy
 - Joining by link with only a name, a camera and microphone preview, and an optional waiting room
 - Gallery and speaker views, pinning, spotlight, full screen and picture in picture, also on phones

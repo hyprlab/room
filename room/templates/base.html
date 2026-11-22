@@ -7,9 +7,19 @@
   <meta name="theme-color" content="#F6F6F6" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#212830" media="(prefers-color-scheme: dark)">
   <title>{% block title %}{{ app_name }}{% endblock %}</title>
+  <meta name="description" content="{{ app_tagline }}">
+  {# The card a link shows when pasted into a chat or a post: an invitation mostly. #}
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="{{ app_name }}">
+  <meta property="og:title" content="{{ self.title() | trim }}">
+  <meta property="og:description" content="{{ app_tagline }}">
+  <meta property="og:image" content="{{ url_for('static', filename='img/og.jpg', _external=True) }}">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="768">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="{{ static_url('img/favicon-32.png') }}" sizes="32x32" type="image/png">
   <link rel="icon" href="{{ static_url('img/favicon.png') }}" sizes="512x512" type="image/png">
-  <link rel="apple-touch-icon" sizes="180x180" href="{{ static_url('img/apple-touch-icon.png') }}">
+  <link rel="apple-touch-icon" href="{{ static_url('img/apple-touch-icon.png') }}">
   {# In this order: each file's rules may override the ones before it. #}
   {% for sheet in (self.sheets() | trim).split(" ") %}
   <link rel="stylesheet" href="{{ static_url('css/' ~ sheet ~ '.css') }}">

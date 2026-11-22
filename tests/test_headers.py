@@ -28,13 +28,13 @@ def test_only_html_is_no_store(client, csrf, admin):
 
 
 def test_health_reports_the_version(client):
-    from mass import __version__
+    from room import __version__
 
     assert client.get("/healthz").get_json() == {"ok": True, "version": __version__}
 
 
 def test_health_fails_when_the_database_does(client, monkeypatch):
-    from mass.models import db
+    from room.models import db
 
     def broken(*a, **k):
         raise RuntimeError("database gone")

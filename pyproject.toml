@@ -26,13 +26,13 @@ max-line-length = 120
 
 [tool.ruff.lint.per-file-ignores]
 # SVG path data reads better as one line per icon.
-"mass/icons.py" = ["E501"]
-"mass/icons_meeting.py" = ["E501"]
+"room/icons.py" = ["E501"]
+"room/icons_meeting.py" = ["E501"]
 
 [tool.ruff.lint.mccabe]
 max-complexity = 10
 
-[tool.mass.checks]
+[tool.room.checks]
 # What tools/check-code.py enforces, on every commit (tools/git-hooks/pre-commit),
 # in CI, and after each edit Claude Code makes. Raising a budget or adding an
 # exception is an edit here, in the open; never a skip in the code.
@@ -45,21 +45,21 @@ max_complexity = 10
 duplicate_lines = 6
 # Third-party code shipped as released, not ours to reshape: the LiveKit
 # browser client (Apache-2.0), see docs/CREDITS.md.
-vendored = ["mass/static/vendor/"]
+vendored = ["room/static/vendor/"]
 
-[tool.mass.checks.max_lines]
+[tool.room.checks.max_lines]
 py = 300
 js = 300
 css = 300
 html = 200
 sh = 300
 
-[tool.mass.checks.exceptions]
+[tool.room.checks.exceptions]
 # "path" (over its line budget), "path:function" (over a function budget) or
 # "path:duplicates" (left out of the duplicate search) = "why".
 
 [tool.coverage.run]
-source = ["mass"]
+source = ["room"]
 # Both sides of every branch, not only every line.
 branch = true
 # Measure the Python processes the tests start too: the worker's thread is

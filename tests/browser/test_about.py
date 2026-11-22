@@ -17,14 +17,14 @@ def about(page):
 
 
 def test_the_about_section(page):
-    from mass import __version__
+    from room import __version__
 
     pane = about(page)
-    expect(pane.get_by_role("img", name="mass")).to_be_visible()
+    expect(pane.get_by_role("img", name="Room")).to_be_visible()
     expect(pane.locator(".about-version")).to_have_text(f"Version {__version__}")
     expect(pane.locator(".about-tagline")).to_have_text("Self-hosted video meetings for up to 50 people.")
     expect(pane.get_by_role("link", name="Source")).to_have_attribute(
-        "href", "https://github.com/hyprlab/mass"
+        "href", "https://github.com/hyprlab/room"
     )
     expect(pane.get_by_role("link", name="GNU AGPL-3.0")).to_be_visible()
     expect(pane.locator(".tech-tile")).to_have_count(9)
@@ -34,7 +34,7 @@ def test_the_about_section(page):
 
 
 def test_the_changelog_renders(page):
-    from mass import about_docs
+    from room import about_docs
 
     entries = about_docs.changelog()
     pane = about(page)

@@ -50,7 +50,7 @@ def shots_server(tmp_path_factory):
         for topic, start, recurrence, agenda in MEETINGS:
             admin.meeting(topic, start=start, timezone="UTC", recurrence=recurrence, agenda=agenda)
         admin.post("/meetings/personal")
-        with closing(sqlite3.connect(server.data_dir / "mass.db")) as db:
+        with closing(sqlite3.connect(server.data_dir / "room.db")) as db:
             for statement in FIXED:
                 db.execute(statement)
             db.commit()

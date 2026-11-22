@@ -8,7 +8,7 @@ from werkzeug.exceptions import HTTPException
 from .models import db
 from .validation import Refused
 
-log = logging.getLogger("mass")
+log = logging.getLogger("room")
 
 ERROR_TEXT = {
     400: "The request did not make sense to the server.",

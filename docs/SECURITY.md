@@ -3,7 +3,7 @@
 ## Reporting a problem
 
 Report security problems privately, through GitHub's
-[private vulnerability reporting](https://github.com/hyprlab/mass/security/advisories/new)
+[private vulnerability reporting](https://github.com/hyprlab/room/security/advisories/new)
 (Security, then "Report a vulnerability"), or by email to
 hyprlab@proton.me. Please don't open a public issue.
 

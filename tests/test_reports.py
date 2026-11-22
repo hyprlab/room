@@ -3,9 +3,9 @@ admin dashboard; and the background pass that ends abandoned meetings."""
 
 from datetime import timedelta
 
-from mass import worker
-from mass.meeting_models import Attendee, MeetingSession
-from mass.models import db, utcnow
+from room import worker
+from room.meeting_models import Attendee, MeetingSession
+from room.models import db, utcnow
 
 from .test_chat import say, send_file
 

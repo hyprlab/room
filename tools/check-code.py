@@ -14,7 +14,7 @@
      per line, so the same run of declarations in two rules counts too.
 
 The budgets and the exceptions are in pyproject.toml under
-[tool.mass.checks]. An exception names "path" (over the line budget),
+[tool.room.checks]. An exception names "path" (over the line budget),
 "path:function" (over a function budget) or "path:duplicates" (left out of
 the duplicate search), each with its reason. Raising a budget or adding an
 exception is an edit to that table, in the open, never a skip in the code.
@@ -45,7 +45,7 @@ def settings() -> dict:
         found = tomllib.loads((ROOT / "pyproject.toml").read_text())
     except OSError:
         found = {}
-    cfg = {**DEFAULTS, **found.get("tool", {}).get("mass", {}).get("checks", {})}
+    cfg = {**DEFAULTS, **found.get("tool", {}).get("room", {}).get("checks", {})}
     # A type the table leaves out keeps its default budget.
     cfg["max_lines"] = {**DEFAULTS["max_lines"], **cfg["max_lines"]}
     return cfg
@@ -160,7 +160,7 @@ def main(argv: list[str]) -> int:
     if problems:
         print(
             f"check-code: {len(problems)} problem(s). Budgets and exceptions: "
-            "pyproject.toml, [tool.mass.checks]",
+            "pyproject.toml, [tool.room.checks]",
             file=sys.stderr,
         )
         return 1
