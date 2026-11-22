@@ -44,7 +44,7 @@ def wizard_ready(page):
     step = page.locator('.wiz-step[data-step="3"]')
     expect(step).to_have_class("wiz-step is-active")
     expect(step.get_by_role("button", name="Start a test meeting")).to_be_visible()
-    page.get_by_role("button", name="Open mass").click()
+    page.get_by_role("button", name="Open Room").click()
 
 
 def test_the_setup_wizard(new_page, server):

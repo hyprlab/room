@@ -9,9 +9,9 @@ from datetime import timedelta
 import pytest
 from flask import render_template_string
 
-import mass
-from mass.meeting_models import Meeting
-from mass.models import Setting, User, db, dumps, get_setting, int_setting, loads, set_setting, utcnow
+import room
+from room.meeting_models import Meeting
+from room.models import Setting, User, db, dumps, get_setting, int_setting, loads, set_setting, utcnow
 
 # ———— template globals and filters ————
 
@@ -58,8 +58,8 @@ def test_the_globals_every_template_reads(app):
             "{{ app_changelog()[0].version }}"
         )
     assert out == (
-        f"mass|Self-hosted video meetings for up to 50 people.|{mass.__version__}|mass|"
-        f"https://github.com/hyprlab/mass|True||32|{mass.__version__}"
+        f"Room|Self-hosted video meetings for up to 50 people.|{room.__version__}|room|"
+        f"https://github.com/hyprlab/room|True||32|{room.__version__}"
     )
 
 
@@ -74,7 +74,7 @@ def test_the_csrf_token_is_stable_for_the_session(client, csrf, admin):
 
 @pytest.fixture()
 def config(monkeypatch, tmp_path):
-    """Reload mass.config under a given environment."""
+    """Reload room.config under a given environment."""
 
     def load(**env):
         for key in (
@@ -87,8 +87,8 @@ def config(monkeypatch, tmp_path):
             "LIVEKIT_API_SECRET",
             "LIVEKIT_API_KEY",
             "LIVEKIT_API_URL",
-            "MASS_HOST_IP",
-            "MASS_PUBLIC",
+            "ROOM_HOST_IP",
+            "ROOM_PUBLIC",
             "APP_NAME",
             "DATABASE_URL",
             "SOURCE_URL",
@@ -97,10 +97,10 @@ def config(monkeypatch, tmp_path):
         monkeypatch.setenv("DATA_DIR", str(tmp_path / "data"))
         for key, value in env.items():
             monkeypatch.setenv(key, value)
-        return importlib.reload(mass.config)
+        return importlib.reload(room.config)
 
     yield load
-    importlib.reload(mass.config)
+    importlib.reload(room.config)
 
 
 @pytest.mark.parametrize(
@@ -126,17 +126,17 @@ def test_flags(config, raw, on):
 def test_defaults(config, tmp_path):
     module = config()
     cfg = module.Config
-    assert (cfg.APP_NAME, cfg.APP_TAGLINE) == ("mass", "Self-hosted video meetings for up to 50 people.")
-    assert cfg.SOURCE_URL == "https://github.com/hyprlab/mass"
+    assert (cfg.APP_NAME, cfg.APP_TAGLINE) == ("Room", "Self-hosted video meetings for up to 50 people.")
+    assert cfg.SOURCE_URL == "https://github.com/hyprlab/room"
     assert (cfg.TRUST_PROXY, cfg.WORKER_MINUTES, cfg.MAX_PARTICIPANTS) == (0, 15, 50)
     assert (cfg.LIVEKIT_API_URL, cfg.LIVEKIT_API_KEY, cfg.LIVEKIT_SIGNAL_PORT) == (
         "http://127.0.0.1:7880",
-        "mass",
+        "room",
         7880,
     )
-    assert (cfg.MASS_HOST_IP, cfg.MASS_PUBLIC) == ("", False)
+    assert (cfg.ROOM_HOST_IP, cfg.ROOM_PUBLIC) == ("", False)
     assert cfg.ALLOW_REGISTRATION is True and cfg.SESSION_COOKIE_SECURE is False
-    assert cfg.SQLALCHEMY_DATABASE_URI == f"sqlite:///{tmp_path / 'data' / 'mass.db'}"
+    assert cfg.SQLALCHEMY_DATABASE_URI == f"sqlite:///{tmp_path / 'data' / 'room.db'}"
     assert (cfg.SESSION_COOKIE_HTTPONLY, cfg.SESSION_COOKIE_SAMESITE) == (True, "Lax")
     assert (cfg.REMEMBER_COOKIE_HTTPONLY, cfg.REMEMBER_COOKIE_SAMESITE) == (True, "Lax")
     assert cfg.SQLALCHEMY_ENGINE_OPTIONS == {"pool_pre_ping": True}

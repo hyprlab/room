@@ -2,10 +2,10 @@
 
 Inside the container:
 
-    docker exec -it mass flask create-user you@example.com --admin
-    docker exec -it mass flask reset-password you@example.com
-    docker exec mass flask backup /data/backup-$(date +%F).db
-    docker exec mass flask turnstile off
+    docker exec -it room flask create-user you@example.com --admin
+    docker exec -it room flask reset-password you@example.com
+    docker exec room flask backup /data/backup-$(date +%F).db
+    docker exec room flask turnstile off
 
 (The image sets FLASK_APP, so no --app is needed inside the container.)
 

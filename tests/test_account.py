@@ -5,7 +5,7 @@ import io
 
 import pytest
 
-from mass.models import User
+from room.models import User
 
 
 def me(app) -> User:

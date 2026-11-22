@@ -221,9 +221,9 @@ def webhook_event(body: bytes, authorization: str) -> dict | None:
 def server_config(cfg) -> str:
     """livekit.yaml, written into the data directory, which the LiveKit
     container mounts. JSON is YAML, so it is written as JSON."""
-    rtc = {"tcp_port": 7881, "udp_port": 7882, "use_external_ip": bool(cfg["MASS_PUBLIC"])}
-    if cfg["MASS_HOST_IP"]:
-        rtc["node_ip"] = cfg["MASS_HOST_IP"]
+    rtc = {"tcp_port": 7881, "udp_port": 7882, "use_external_ip": bool(cfg["ROOM_PUBLIC"])}
+    if cfg["ROOM_HOST_IP"]:
+        rtc["node_ip"] = cfg["ROOM_HOST_IP"]
     conf = {
         "port": 7880,
         "log_level": "info",

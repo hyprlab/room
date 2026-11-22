@@ -3,8 +3,8 @@ Turnstile has its own file."""
 
 import pytest
 
-from mass.meeting_models import Meeting
-from mass.models import User, get_setting
+from room.meeting_models import Meeting
+from room.models import User, get_setting
 
 from .conftest import token_for
 
@@ -111,7 +111,7 @@ def test_registration(app, client, post, admin, body, is_open):
 def test_registration_falls_back_to_the_environment(app, client, csrf, admin):
     """The wizard stores a choice, which wins; with nothing stored,
     ALLOW_REGISTRATION decides."""
-    from mass.models import Setting, db
+    from room.models import Setting, db
 
     client.post("/logout", headers={"X-CSRF": csrf})
     with app.app_context():

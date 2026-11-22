@@ -1,4 +1,4 @@
-/* mass portal client: native ES modules, no dependencies, no build step.
+/* Room portal client: native ES modules, no dependencies, no build step.
  *
  * Each module guards on the elements it needs, so a page without them skips
  * it. api, dom, toast, dialogs, restore and clipboard are shared. The order is

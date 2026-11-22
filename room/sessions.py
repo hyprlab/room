@@ -18,16 +18,16 @@ from .models import db, utcnow
 
 # Room names: the meeting code, a dash and a short random part, so every
 # session is a fresh LiveKit room with nothing left over from the last.
-TOPIC = "mass"
+TOPIC = "room"
 
 
 def browser_key() -> str:
     """This browser's key, kept in the session cookie: it ties a guest to
     the same attendee across a reload."""
-    if "mass_key" not in cookie:
-        cookie["mass_key"] = secrets.token_hex(16)
+    if "room_key" not in cookie:
+        cookie["room_key"] = secrets.token_hex(16)
         cookie.permanent = True
-    return cookie["mass_key"]
+    return cookie["room_key"]
 
 
 def start(meeting: Meeting, by_host: bool) -> MeetingSession:

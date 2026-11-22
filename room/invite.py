@@ -49,7 +49,7 @@ def ics(meeting: Meeting, host_name: str) -> str:
         f"PRODID:-//{current_app.config['APP_NAME']}//Meetings//EN",
         "METHOD:PUBLISH",
         "BEGIN:VEVENT",
-        f"UID:mass-{meeting.code}@{current_app.config['APP_NAME'].lower()}",
+        f"UID:room-{meeting.code}@{current_app.config['APP_NAME'].lower()}",
         f"DTSTAMP:{_stamp(utcnow())}",
         f"DTSTART:{_stamp(start)}",
         f"DTEND:{_stamp(end)}",

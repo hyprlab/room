@@ -9,7 +9,7 @@ import { makeProcessor, loadSegmenter } from "./m-bg-processor.js";
 import { toast } from "./toast.js";
 
 var IMAGES = ["studio", "office", "dusk", "forest", "ocean", "night"];
-var CUSTOM = "mass-bg-custom";
+var CUSTOM = "room-bg-custom";
 var box = document.getElementById("bg-choices");
 var images = {};
 var queued = false;
@@ -63,7 +63,7 @@ function apply() {
     if (current) track.stopProcessor().catch(function () {});
     return;
   }
-  var ours = current && current.name === "mass-background";
+  var ours = current && current.name === "room-background";
   var done = ours ? current.update(wanted) : track.setProcessor(makeProcessor(wanted));
   done.catch(function () { failed(track); });
 }

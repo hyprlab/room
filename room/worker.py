@@ -43,7 +43,7 @@ def start(app: Flask) -> None:
         if _running:
             return
         _running = True
-    threading.Thread(target=partial(_loop, app), daemon=True, name="mass-worker").start()
+    threading.Thread(target=partial(_loop, app), daemon=True, name="room-worker").start()
 
 
 def _loop(app: Flask) -> None:

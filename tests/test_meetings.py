@@ -5,9 +5,9 @@ from datetime import datetime, timedelta
 
 import pytest
 
-from mass.meeting_models import Meeting
-from mass.meetings import next_start
-from mass.models import utcnow
+from room.meeting_models import Meeting
+from room.meetings import next_start
+from room.models import utcnow
 
 SOON = (datetime.now() + timedelta(days=2)).strftime("%Y-%m-%dT%H:%M")
 
@@ -155,7 +155,7 @@ def test_the_next_time_a_meeting_starts():
 def test_past_meetings_leave_the_upcoming_list(app, client, post, admin):
     m = schedule(post).get_json()["meeting"]
     with app.app_context():
-        from mass.models import db
+        from room.models import db
 
         row = db.session.get(Meeting, m["id"])
         row.start_at = utcnow() - timedelta(days=1)
@@ -178,7 +178,7 @@ def test_the_invitation_text(client, post, admin):
         "meeting"
     ]
     text = client.get(f"/meetings/{m['id']}/invitation").data.decode()
-    assert text.startswith("Ada is inviting you to a mass meeting.")
+    assert text.startswith("Ada is inviting you to a Room meeting.")
     assert "Time: Jun 1, 2030 9:00 AM Europe/Paris" in text and "Repeats: daily" in text
     assert m["url"] in text and f"Passcode: {m['passcode']}" in text
 

@@ -58,7 +58,7 @@ def main(port: str) -> None:
         f"127.0.0.1:{port}",
         "--log-level",
         "warning",
-        "mass:create_app()",
+        "room:create_app()",
     ]
     run()
 

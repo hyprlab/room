@@ -24,7 +24,7 @@ export function on(name, fn) { (handlers[name] = handlers[name] || []).push(fn);
 
 export function emit(name, data) {
   (handlers[name] || []).forEach(function (fn) {
-    try { fn(data); } catch (err) { console.error("[mass] " + name, err); }
+    try { fn(data); } catch (err) { console.error("[room] " + name, err); }
   });
 }
 

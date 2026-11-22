@@ -64,7 +64,7 @@ def _media(data_dir: Path) -> type:
         # Unset keys are generated once and kept in the data directory, and
         # written into the LiveKit config the app keeps there too.
         LIVEKIT_API_URL = os.environ.get("LIVEKIT_API_URL", "http://127.0.0.1:7880").rstrip("/")
-        LIVEKIT_API_KEY = os.environ.get("LIVEKIT_API_KEY") or "mass"
+        LIVEKIT_API_KEY = os.environ.get("LIVEKIT_API_KEY") or "room"
         LIVEKIT_API_SECRET = _livekit_secret(data_dir)
         # The port browsers reach LiveKit's signal on when the page is plain
         # HTTP (localhost). Over HTTPS they use the page's own origin, /rtc.
@@ -74,8 +74,8 @@ def _media(data_dir: Path) -> type:
             "LIVEKIT_WEBHOOK_URL", "http://127.0.0.1:8000/api/livekit/webhook"
         )
         # The address media is advertised on, and whether to find a public one.
-        MASS_HOST_IP = os.environ.get("MASS_HOST_IP", "")
-        MASS_PUBLIC = _flag("MASS_PUBLIC", "0")
+        ROOM_HOST_IP = os.environ.get("ROOM_HOST_IP", "")
+        ROOM_PUBLIC = _flag("ROOM_PUBLIC", "0")
         # Where uploads (chat files, recordings, avatars) are kept.
         DATA_DIR = data_dir
         MAX_CONTENT_LENGTH = _int("MAX_UPLOAD_MB", 2048) * 1024 * 1024
@@ -93,13 +93,13 @@ def from_environment() -> type:
     data_dir.mkdir(parents=True, exist_ok=True)
 
     class Config(_media(data_dir)):
-        APP_NAME = os.environ.get("APP_NAME", "mass")
+        APP_NAME = os.environ.get("APP_NAME", "Room")
         APP_TAGLINE = os.environ.get("APP_TAGLINE", "Self-hosted video meetings for up to 50 people.")
         # Where the About section's Source link points. Empty hides the link.
-        SOURCE_URL = os.environ.get("SOURCE_URL", "https://github.com/hyprlab/mass")
+        SOURCE_URL = os.environ.get("SOURCE_URL", "https://github.com/hyprlab/room")
 
         SECRET_KEY = _secret_key(data_dir)
-        SQLALCHEMY_DATABASE_URI = os.environ.get("DATABASE_URL", f"sqlite:///{data_dir / 'mass.db'}")
+        SQLALCHEMY_DATABASE_URI = os.environ.get("DATABASE_URL", f"sqlite:///{data_dir / 'room.db'}")
         SQLALCHEMY_TRACK_MODIFICATIONS = False
         SQLALCHEMY_ENGINE_OPTIONS = {"pool_pre_ping": True}
 

@@ -3,7 +3,7 @@ names, roles, removing, the waiting room, and per-person permissions."""
 
 import pytest
 
-from mass.models import User
+from room.models import User
 
 from .test_join import attendee, set_state
 

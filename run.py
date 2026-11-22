@@ -1,9 +1,9 @@
 """Development entrypoint: python run.py
 
-Production runs gunicorn against ``mass:create_app()``; see the Dockerfile.
+Production runs gunicorn against ``room:create_app()``; see the Dockerfile.
 """
 
-from mass import create_app
+from room import create_app
 
 app = create_app()
 

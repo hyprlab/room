@@ -1,7 +1,7 @@
 """Transactions and sessions: a savepoint rolls back instead of committing,
 and a new password ends the account's other sessions."""
 
-from mass.models import Setting, db
+from room.models import Setting, db
 
 from .conftest import token_for
 

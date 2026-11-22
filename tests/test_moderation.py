@@ -3,7 +3,7 @@ muting, asking, and ending it."""
 
 import json
 
-from mass.meeting_models import MeetingSession
+from room.meeting_models import MeetingSession
 
 from .test_control import rights
 from .test_join import attendee

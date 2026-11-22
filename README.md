@@ -1,7 +1,7 @@
 <h1 align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/hyprlab/mass/main/mass/static/img/logo-dark.svg">
-    <img src="https://raw.githubusercontent.com/hyprlab/mass/main/mass/static/img/logo-light.svg" width="232" alt="mass">
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/hyprlab/room/main/room/static/img/logo-dark.svg">
+    <img src="https://raw.githubusercontent.com/hyprlab/room/main/room/static/img/logo-light.svg" width="232" alt="Room">
   </picture>
 </h1>
 
@@ -11,7 +11,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-blue" alt="AGPL-3.0 license"></a>
 </p>
 
-mass is a video meeting server you run on your own computer, for the day the
+Room is a video meeting server you run on your own computer, for the day the
 usual service is down or out of reach. Up to 50 people meet with cameras,
 microphones and shared screens, from any modern browser on a computer or
 phone. Guests need no account and no app: they open the link, type a name and
@@ -47,9 +47,9 @@ join.
 ## Install with Docker Compose
 
 ```sh
-mkdir mass && cd mass
-curl -O https://raw.githubusercontent.com/hyprlab/mass/main/docker-compose.yml
-printf 'MASS_HOST=192.168.1.20\nMASS_HOST_IP=192.168.1.20\n' > .env   # this computer's address
+mkdir room && cd room
+curl -O https://raw.githubusercontent.com/hyprlab/room/main/docker-compose.yml
+printf 'ROOM_HOST=192.168.1.20\nROOM_HOST_IP=192.168.1.20\n' > .env   # this computer's address
 docker compose up -d
 ```
 
@@ -71,7 +71,7 @@ much bandwidth 50 people need are in
 
 ## AI notice
 
-mass is built by a human maintainer who uses generative AI as a development
+Room is built by a human maintainer who uses generative AI as a development
 tool. The maintainer decides what gets built, reviews the results, tests every
 release and signs off on everything that ships. Commits are made under the
 maintainer's name; the tool is declared here once, for the whole repository,
@@ -80,7 +80,7 @@ makes no requests to AI services.
 
 ## License
 
-mass is free software, licensed under the **GNU Affero General Public License
+Room is free software, licensed under the **GNU Affero General Public License
 v3.0 or later** ([AGPL-3.0-or-later](LICENSE)).
 
 © 2026 Hyprlab

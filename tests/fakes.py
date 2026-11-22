@@ -1,6 +1,6 @@
 """A stand-in for LiveKit, and helpers for putting people in a meeting.
 
-Every call the app makes to LiveKit goes through ``mass.livekit.call``; the
+Every call the app makes to LiveKit goes through ``room.livekit.call``; the
 fake records it, answers ListParticipants from what a test arranged, and can
 be told to fail a method, as an unreachable server would.
 """
@@ -8,7 +8,7 @@ be told to fail a method, as an unreachable server would.
 import base64
 import json
 
-from mass.livekit import LiveKitError
+from room.livekit import LiveKitError
 
 from .conftest_tokens import token_for
 

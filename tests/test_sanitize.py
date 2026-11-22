@@ -2,8 +2,8 @@
 
 import pytest
 
-from mass import sanitize
-from mass.sanitize import first_image, sanitize_html, strip_tags
+from room import sanitize
+from room.sanitize import first_image, sanitize_html, strip_tags
 
 BLANK = ' target="_blank" rel="noopener noreferrer"'
 
