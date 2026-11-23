@@ -6,6 +6,8 @@ All notable changes to Room are documented here. The format follows
 
 ## Unreleased
 
+## [1.0.0] — 2026-11-23
+
 ### Changed
 - The app is now called Room, with a new logo and icon; its settings start with `ROOM_`, and its containers, volume and image are named `room`
 - New accounts and the sign-in pages start in dark mode; System and Light are still in Settings, Appearance
