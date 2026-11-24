@@ -6,6 +6,8 @@ All notable changes to Room are documented here. The format follows
 
 ## Unreleased
 
+## [1.2.0-beta.1] — 2026-11-24
+
 ### Added
 - A meeting can have no set time: it is always available, with one link, and opens whenever someone joins; create one from Schedule on Home, and find it under Meetings, Always available
 
