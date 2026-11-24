@@ -195,3 +195,19 @@ def test_restore_off_is_honored_on_the_way_back_too(page):
     page.reload()
     page.wait_for_timeout(300)
     expect(page.locator("#join-modal")).to_be_hidden()
+
+
+def test_a_meeting_with_no_set_time_is_created_without_one(page):
+    page.goto("/")
+    page.locator("[data-create-meeting]").click()
+    expect(page.locator("#schedule-title")).to_have_text("Create a meeting")
+    expect(page.locator("#sf-anytime")).to_be_checked()
+    expect(page.locator("#sf-start")).to_be_hidden()
+    page.locator("#sf-anytime").uncheck()
+    expect(page.locator("#schedule-title")).to_have_text("Schedule a meeting")
+    expect(page.locator("#sf-start")).to_be_visible()
+    page.locator("#sf-anytime").check()
+    page.fill("#sf-topic", "Office hours")
+    wait_for_reload(page, lambda: page.locator("#schedule-modal").get_by_role("button", name="Save").click())
+    expect(page.locator(".home-agenda .mrow-title")).to_have_text(["Office hours"])
+    expect(page.locator(".home-agenda .mrow-time")).to_have_text(["Any time"])

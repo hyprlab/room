@@ -16,7 +16,11 @@
       <span class="field-label">Description</span>
       <textarea id="sf-agenda" rows="2" maxlength="5000"></textarea>
     </label>
-    <div class="form-grid">
+    <label class="check" id="sf-anytime-row">
+      <input type="checkbox" id="sf-anytime">
+      <span>No set time: always available, with one link, whenever someone joins</span>
+    </label>
+    <div class="form-grid" data-timed>
       <label class="field">
         <span class="field-label">When</span>
         <input id="sf-start" type="datetime-local" required>
@@ -48,9 +52,9 @@
     </div>
     <p class="hint">The passcode travels inside the invitation link, so people who click it join without typing it. Clear it to need none.</p>
     {% for key in ("waiting_room", "auth_only", "on_sign_in") %}
-    <label class="check"><input type="checkbox" data-option="{{ key }}"><span>{{ option_labels[key] }}</span></label>
+    <label class="check"{% if key == "on_sign_in" %} data-timed{% endif %}><input type="checkbox" data-option="{{ key }}"><span>{{ option_labels[key] }}</span></label>
     {% endfor %}
-    <p class="hint">On the sign-in page, anyone can see the topic and time and open the join page; the passcode and the waiting room still apply.</p>
+    <p class="hint" data-timed>On the sign-in page, anyone can see the topic and time and open the join page; the passcode and the waiting room still apply.</p>
 
     <p class="setting-label setting-label--spaced">Meeting</p>
     {% for key in ("join_before_host", "mute_on_entry", "host_video", "participant_video") %}

@@ -1,14 +1,20 @@
-{#- A meeting in a list: when, what, and what can be done with it. -#}
-{% macro meeting_row(meeting, start) %}
+{#- A meeting in a list: when (or that it has no set time), what, and what
+    can be done with it. -#}
+{% macro meeting_row(meeting, start=none) %}
 <li class="mrow" data-meeting="{{ meeting.id }}">
   <div class="mrow-when">
+    {% if start %}
     <span class="mrow-day">{{ start|local("%a, %b %-d") }}</span>
     <span class="mrow-time">{{ start|local("%-I:%M %p") }}</span>
+    {% else %}
+    <span class="mrow-day">No set time</span>
+    <span class="mrow-time">Any time</span>
+    {% endif %}
   </div>
   <div class="mrow-main">
     <a class="mrow-title" href="{{ url_for('main.meeting_page', meeting_id=meeting.id) }}">{{ meeting.topic }}</a>
     <span class="mrow-sub">
-      ID {{ meeting.pretty_code }} · {{ (meeting.duration * 60)|minutes }}
+      ID {{ meeting.pretty_code }}{% if start %} · {{ (meeting.duration * 60)|minutes }}{% endif %}
       {%- if meeting.recurrence != "none" %} · {{ icon("repeat", "inline-icon") }} {{ meeting.recurrence|capitalize }}{% endif %}
       {%- if meeting.live_session %} <span class="chip">Live</span>{% endif %}
     </span>

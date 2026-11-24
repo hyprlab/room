@@ -7,6 +7,11 @@ All notable changes to Room are documented here. The format follows
 ## Unreleased
 
 ### Added
+- A meeting can have no set time: it is always available, with one link, and opens whenever someone joins; create one from Schedule on Home, and find it under Meetings, Always available
+
+## [1.1.0] — 2026-11-24
+
+### Added
 - A host can show a scheduled meeting on the sign-in page, where anyone can see its topic and time and join it
 - Signing in plays a short animation: the page opens onto a tunnel of video tiles, and the logo appears in its light
 

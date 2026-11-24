@@ -1,5 +1,7 @@
 /* The schedule dialog: a new meeting, or editing one (any [data-edit-meeting]
- * button). Times are entered in the meeting's timezone. */
+ * button). Times are entered in the meeting's timezone. "No set time" makes
+ * the meeting always available instead ([data-create-meeting] opens the
+ * dialog with it ticked); the fields that need a time ([data-timed]) hide. */
 import { api, get, setBusy } from "./api.js";
 import { onOpen, openDialog } from "./dialogs.js";
 import { formError } from "./dom.js";
@@ -58,15 +60,20 @@ function fill(m) {
   $("sf-recurrence").value = m.recurrence || "none";
   $("sf-passcode").value = m.passcode;
   $("sf-alt").value = m.altHosts || "";
+  $("sf-anytime").checked = m.kind === "anytime";
   setOptions(m.options || {});
-  label(m);
+  // Instant meetings and the personal room have no time, and stay that way.
+  $("sf-anytime-row").hidden = m.kind === "instant" || m.kind === "personal";
+  timed();
+  formError($("sf-error"), null);
 }
 
-// Instant meetings and the personal room have no start time to require.
-function label(m) {
-  $("sf-start").required = m.kind === undefined || m.kind === "scheduled";
-  $("schedule-title").textContent = m.id ? "Edit meeting" : "Schedule a meeting";
-  formError($("sf-error"), null);
+function timed() {
+  var on = !$("sf-anytime-row").hidden && !$("sf-anytime").checked;
+  $("sf-start").required = on;
+  form.querySelectorAll("[data-timed]").forEach(function (el) { el.hidden = !on; });
+  $("schedule-title").textContent = $("sf-id").value ? "Edit meeting"
+    : $("sf-anytime").checked ? "Create a meeting" : "Schedule a meeting";
 }
 
 function blank() {
@@ -82,7 +89,7 @@ function collect() {
   return {
     topic: $("sf-topic").value, agenda: $("sf-agenda").value, start: $("sf-start").value,
     timezone: $("sf-timezone").value, duration: parseInt($("sf-duration").value, 10),
-    recurrence: $("sf-recurrence").value, passcode: $("sf-passcode").value.trim(),
+    recurrence: $("sf-recurrence").value, anytime: $("sf-anytime").checked, passcode: $("sf-passcode").value.trim(),
     altHosts: $("sf-alt").value, options: options
   };
 }
@@ -93,7 +100,14 @@ if (form) {
     pending = null;
   });
 
+  $("sf-anytime").addEventListener("change", timed);
+
   document.addEventListener("click", function (e) {
+    if (e.target.closest("[data-create-meeting]")) {
+      pending = Object.assign(blank(), { kind: "anytime" });
+      openDialog("schedule-modal");
+      return;
+    }
     var btn = e.target.closest("[data-edit-meeting]");
     if (!btn) return;
     get("/meetings/" + btn.getAttribute("data-edit-meeting") + ".json").then(function (data) {
@@ -106,9 +120,10 @@ if (form) {
     e.preventDefault();
     var id = $("sf-id").value, btn = form.querySelector("[type=submit]");
     setBusy(btn, true);
-    api(id ? "/meetings/" + id : "/meetings", collect()).then(function () {
+    var data = collect();
+    api(id ? "/meetings/" + id : "/meetings", data).then(function () {
       document.getElementById("schedule-modal").close();
-      reloadWith(id ? "Meeting saved" : "Meeting scheduled");
+      reloadWith(id ? "Meeting saved" : data.anytime ? "Meeting created" : "Meeting scheduled");
     }).catch(function (err) {
       formError($("sf-error"), err.message);
     }).finally(function () { setBusy(btn, false); });
@@ -117,7 +132,7 @@ if (form) {
   remember("schedule-modal", {
     save: function () { return Object.assign({ id: $("sf-id").value }, collect()); },
     restore: function (d, s) {
-      pending = Object.assign({}, s, { start: null });
+      pending = Object.assign({}, s, { start: null, kind: s.anytime ? "anytime" : undefined });
       openDialog("schedule-modal");
       if (s.start) $("sf-start").value = s.start;
     }

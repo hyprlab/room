@@ -213,3 +213,23 @@ def test_an_invitation_without_a_passcode_or_repeats(client, post, admin):
     m = schedule(post, passcode="").get_json()["meeting"]
     text = client.get(f"/meetings/{m['id']}/invitation").data.decode()
     assert "Passcode" not in text and "Repeats" not in text and "Time:" in text
+
+
+def test_a_meeting_with_no_set_time(client, post, admin):
+    body = {"topic": "Office hours", "anytime": True, "start": SOON, "recurrence": "weekly"}
+    m = post("/meetings", body).get_json()["meeting"]
+    assert (m["kind"], m["start"], m["recurrence"]) == ("anytime", None, "none")
+    for page in ("/", "/meetings?tab=anytime", f"/meetings/{m['id']}"):
+        assert "Office hours" in client.get(page).data.decode()
+    assert "Office hours" not in client.get("/meetings").data.decode()
+    assert post(f"/meetings/{m['id']}", {"start": SOON}).get_json()["meeting"]["start"] is None
+    refused = post(f"/meetings/{m['id']}", {"anytime": False})
+    assert refused.get_json() == {"error": "Choose when the meeting starts."}
+    timed = post(f"/meetings/{m['id']}", {"anytime": False, "start": SOON}).get_json()["meeting"]
+    assert timed["kind"] == "scheduled" and timed["start"]
+
+
+def test_the_personal_room_takes_no_time(post, admin):
+    room = post("/meetings/personal").get_json()["meeting"]
+    m = post(f"/meetings/{room['id']}", {"start": SOON, "anytime": True}).get_json()["meeting"]
+    assert (m["kind"], m["start"]) == ("personal", None)

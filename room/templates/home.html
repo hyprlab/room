@@ -15,10 +15,13 @@
       <span class="tile-action-icon">{{ icon("plus") }}</span>
       <span class="tile-action-label">Join</span>
     </button>
-    <button class="tile-action" data-open="schedule-modal">
-      <span class="tile-action-icon">{{ icon("calendar") }}</span>
-      <span class="tile-action-label">Schedule</span>
-    </button>
+    <div class="tile-action tile-action--split">
+      <button class="tile-action-main" data-open="schedule-modal">
+        <span class="tile-action-icon">{{ icon("calendar") }}</span>
+        <span class="tile-action-label">Schedule</span>
+      </button>
+      <button class="tile-action-alt" data-create-meeting title="A meeting that's always available, with one link and no set time">Create with no set time</button>
+    </div>
     <button class="tile-action" data-copy-text="{{ url_for('join.page', code=personal.code, pwd=personal.passcode or None, _external=True) }}" data-copied="Personal room link copied">
       <span class="tile-action-icon">{{ icon("link") }}</span>
       <span class="tile-action-label">Copy my room link</span>
@@ -37,6 +40,10 @@
     </ul>
     {% else %}
     {% call empty("No meetings scheduled", "Schedule one, or start a meeting now and share its link.") %}{% endcall %}
+    {% endif %}
+    {% if anytime %}
+    <p class="setting-label setting-label--spaced">Always available</p>
+    <ul class="mlist">{% for meeting in anytime %}{{ meeting_row(meeting) }}{% endfor %}</ul>
     {% endif %}
   </aside>
 </section>

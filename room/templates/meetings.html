@@ -3,7 +3,7 @@
 {% set page_title = "Meetings" %}
 {% block page %}
 <nav class="tabs" aria-label="Meetings">
-  {% for key, label in (("upcoming", "Upcoming"), ("previous", "Previous"), ("personal", "Personal room")) %}
+  {% for key, label in (("upcoming", "Upcoming"), ("anytime", "Always available"), ("previous", "Previous"), ("personal", "Personal room")) %}
   <a class="tab {{ 'is-active' if tab == key }}" href="{{ url_for('main.meetings', tab=key) }}"{% if tab == key %} aria-current="page"{% endif %}>{{ label }}</a>
   {% endfor %}
 </nav>
@@ -14,6 +14,15 @@
   {% else %}
   {% call empty("No upcoming meetings", "Meetings you schedule, or are an alternative host of, show here.") %}
     <button class="btn btn--primary" data-open="schedule-modal">Schedule a meeting</button>
+  {% endcall %}
+  {% endif %}
+
+{% elif tab == "anytime" %}
+  {% if anytime %}
+  <ul class="mlist">{% for meeting in anytime %}{{ meeting_row(meeting) }}{% endfor %}</ul>
+  {% else %}
+  {% call empty("No meetings without a set time", "A meeting with no set time keeps one link and opens whenever someone joins.") %}
+    <button class="btn btn--primary" data-create-meeting>Create a meeting</button>
   {% endcall %}
   {% endif %}
 

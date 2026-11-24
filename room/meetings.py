@@ -1,5 +1,5 @@
 """Meetings as a host keeps them: scheduling, editing, deleting with Undo,
-an instant meeting, the personal room, and the invitation in its forms
+an instant meeting, one with no set time, the personal room, and the invitation in its forms
 (the link, the text to paste, a calendar file)."""
 
 from datetime import datetime, timedelta
@@ -151,6 +151,23 @@ def _start(data: dict, tz: ZoneInfo) -> datetime | None:
     return local.astimezone(ZoneInfo("UTC")).replace(tzinfo=None)
 
 
+def _kind(meeting: Meeting, data: dict) -> dict:
+    """Scheduled, or always available with no set time, as the form's "No set
+    time" chose. Only a scheduled meeting keeps a start and repeats; what is
+    left of the form to read is returned."""
+    if "anytime" in data and meeting.kind in ("scheduled", "anytime"):
+        meeting.kind = "anytime" if data["anytime"] else "scheduled"
+    if meeting.kind == "scheduled":
+        return data
+    meeting.start_at, meeting.recurrence = None, "none"
+    return {key: value for key, value in data.items() if key not in ("start", "recurrence")}
+
+
+def _has_start(meeting: Meeting) -> None:
+    if meeting.kind == "scheduled" and meeting.start_at is None:
+        refuse("Choose when the meeting starts.")
+
+
 def _fields(meeting: Meeting, data: dict) -> None:
     if "topic" in data:
         topic = " ".join(str(data["topic"] or "").split())[:200]
@@ -200,9 +217,8 @@ def create():
         timezone=current_user.timezone,
     )
     meeting.options = current_user.meeting_defaults
-    _fields(meeting, {"topic": "", **data})
-    if meeting.kind == "scheduled" and meeting.start_at is None:
-        refuse("Choose when the meeting starts.")
+    _fields(meeting, _kind(meeting, {"topic": "", **data}))
+    _has_start(meeting)
     db.session.add(meeting)
     db.session.commit()
     return jsonify(ok=True, meeting=as_json(meeting))
@@ -218,7 +234,8 @@ def detail(meeting_id):
 @login_required
 def update(meeting_id):
     meeting = own(meeting_id)
-    _fields(meeting, json_body())
+    _fields(meeting, _kind(meeting, json_body()))
+    _has_start(meeting)
     db.session.commit()
     return jsonify(ok=True, meeting=as_json(meeting))
 
