@@ -16,6 +16,7 @@ uniform vec3 accent;
 
 const float TAU = 6.2831853;
 const float COLS = 16.0;
+const vec3 BASE = vec3(0.106, 0.129, 0.157);  // #1B2128, the tunnel's dark
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 
@@ -68,6 +69,7 @@ void main() {
   col += accent * glow + pow(glow, 5.0) * 0.5;
   col = mix(col, accent, fill(r - flood * 1.4, 0.25) * step(0.001, flood));
   col *= 1.0 - 0.3 * r * r;
+  col = 1.0 - (1.0 - BASE) * (1.0 - min(col, 1.0));  // lit over the slate
   gl_FragColor = vec4(col, 1.0);
 }`;
 
