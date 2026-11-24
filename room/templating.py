@@ -10,7 +10,7 @@ from pathlib import Path
 
 from flask import Flask, current_app, url_for
 
-from . import about_docs, auth, icons, turnstile
+from . import about_docs, auth, icons, meetings, turnstile
 from .models import utcnow
 from .security import csrf_token
 
@@ -113,5 +113,6 @@ def init_app(app: Flask, version: str) -> None:
     app.add_template_global(icons.icon)
     app.add_template_global(js_preloads)
     app.add_template_global(js_import_map)
+    app.add_template_global(meetings.on_sign_in, "sign_in_meetings")
     app.jinja_env.globals["app_changelog"] = about_docs.changelog
     app.add_template_filter(ago)

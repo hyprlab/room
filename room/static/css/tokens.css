@@ -7,7 +7,7 @@
 
    The stylesheets load in this order, and the order
    matters: tokens, base, layout, records, overlays,
-   settings, pages (templates/base.html).
+   settings, pages, signin, portal (templates/base.html).
 
    Rebranding: change the accent tokens (--accent,
    --accent-ink, --accent-glow, and --wash, which is

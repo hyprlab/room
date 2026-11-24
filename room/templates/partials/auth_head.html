@@ -1,7 +1,10 @@
-{# The brand block and flashed messages every auth page opens with. #}
+{# The brand block and flashed messages the sign-in and sign-up pages open
+   with. signin.js swaps the messages when a sign-in is refused in place. #}
 {% with tagline = true %}{% include "partials/brand.html" %}{% endwith %}
+<div class="signin-flashes" id="signin-flashes">
 {% with messages = get_flashed_messages(with_categories=true) %}
   {% for category, message in messages %}
     <div class="flash flash--{{ category }}">{{ message }}</div>
   {% endfor %}
 {% endwith %}
+</div>

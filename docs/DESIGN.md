@@ -84,6 +84,7 @@ Long-form text uses `.prose` at 16.5px and 1.72.
 | `.toast`, `.toast--error`, `.toast-action` | Confirmations under the topbar, with an optional action such as Undo in the accent: a dark pill in the light theme, a raised charcoal one in the dark, and a red one for an error in each |
 | `.about-hero`, `.tech-stack`, `.release-list` | The About section |
 | `.auth-card`, `.auth-mark`, `.flash`, `.wizard`, `.wiz-*`, `.error-code` | Sign-in, setup and error pages |
+| `.signin`, `.signin-side`, `.signin-warp` | Sign-in and sign-up: the form beside the accent panel of listed meetings on a wide screen, and the way in that signing in plays, a WebGL tunnel of video tiles (`signin-warp.js`) |
 | `.ptr` | Pull to refresh on touch devices |
 
 ## Interface rules

@@ -32,6 +32,13 @@
         ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
         : pref;
       document.documentElement.setAttribute('data-theme', theme);
+      // Just signed in (signin.js): fade in from the way in.
+      try {
+        if (sessionStorage.getItem('room-arrive')) {
+          sessionStorage.removeItem('room-arrive');
+          document.documentElement.classList.add('is-arriving');
+        }
+      } catch (e) {}
     })();
   </script>
   <script type="importmap">{{ js_import_map()|tojson }}</script>
@@ -42,7 +49,7 @@
 </head>
 <body class="{% block bodyclass %}{% endblock %}">
   {#- What each page loads: its stylesheets, in order, and its entry module. -#}
-  {%- if false %}{% block sheets %}tokens base layout records overlays settings pages portal{% endblock %}{% block entry %}app.js{% endblock %}{% endif %}
+  {%- if false %}{% block sheets %}tokens base layout records overlays settings pages signin portal{% endblock %}{% block entry %}app.js{% endblock %}{% endif %}
   {% block body %}{% endblock %}
   <script type="module" src="{{ static_url('js/' ~ entry) }}"></script>
 </body>

@@ -79,6 +79,30 @@ def next_start(meeting: Meeting, now: datetime | None = None) -> datetime | None
     return start
 
 
+def ahead(meetings, days: int | None = None) -> list[tuple[Meeting, datetime]]:
+    """The scheduled ones still to come (or running now) with their next
+    start, soonest first; with days, only those starting within that many."""
+    now = utcnow()
+    horizon = now + timedelta(days=days) if days else None
+    found = []
+    for meeting in meetings:
+        start = next_start(meeting, now)
+        if meeting.kind != "scheduled" or start is None:
+            continue
+        if start + timedelta(minutes=meeting.duration) < now or horizon and start > horizon:
+            continue
+        found.append((meeting, start))
+    return sorted(found, key=lambda pair: pair[1])
+
+
+def on_sign_in(limit: int = 6) -> list[tuple[Meeting, datetime]]:
+    """The meetings their hosts chose to show on the sign-in page, next 14 days."""
+    query = Meeting.query.filter(
+        Meeting.deleted.is_(False), Meeting.kind == "scheduled", Meeting.options_json.contains("on_sign_in")
+    )
+    return ahead([m for m in query if m.options.get("on_sign_in")], days=14)[:limit]
+
+
 def _add_months(when: datetime, months: int) -> datetime:
     month = when.month - 1 + months
     year, month = when.year + month // 12, month % 12 + 1

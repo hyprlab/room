@@ -1,0 +1,31 @@
+{# The accent panel beside the sign-in form: meetings whose host ticked "Show
+   on the sign-in page", the next 14 days. Times are written in UTC and
+   signin.js rewrites them in the visitor's own timezone. Wide screens only. #}
+{% set listed = sign_in_meetings() %}
+<aside class="signin-side" aria-labelledby="signin-side-title">
+  <div class="signin-side-inner">
+    <h2 class="signin-side-title" id="signin-side-title">Upcoming meetings</h2>
+    {% if listed %}
+    <ul class="mlist">
+      {% for meeting, start in listed %}
+      <li class="mrow">
+        <time class="mrow-when" datetime="{{ start.isoformat() }}Z" data-local-time>
+          <span class="mrow-day">{{ start|local("%a, %b %-d") }}</span>
+          <span class="mrow-time">{{ start|local("%-I:%M %p") }} UTC</span>
+        </time>
+        <div class="mrow-main">
+          <span class="mrow-title">{{ meeting.topic }}</span>
+          <span class="mrow-sub">
+            {{- (meeting.duration * 60)|minutes }}
+            {%- if meeting.live_session %} · <span class="signin-live">Live now</span>{% endif -%}
+          </span>
+        </div>
+        <a class="signin-join" href="{{ url_for('join.page', code=meeting.code) }}">Join</a>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="signin-empty">Nothing to show here yet. A host can list a meeting on this page when they schedule it.</p>
+    {% endif %}
+  </div>
+</aside>

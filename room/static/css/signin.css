@@ -1,0 +1,95 @@
+/* The sign-in and sign-up pages: the form, and on a wide screen the accent
+   panel of meetings beside it; then the way in that signing in plays
+   (signin.js). Below 900px the form stands alone in its card. */
+
+/* The accent runs to the window's edge: no gutter kept for a scrollbar. */
+html:has(.signin) { scrollbar-gutter: auto; }
+.signin-body { background: var(--bg); }
+.signin {
+  position: relative; min-height: 100dvh; overflow: hidden;
+  display: grid; grid-template-columns: minmax(0, 1fr);
+  perspective: 1600px; perspective-origin: 50% 50%;
+}
+.signin-pane { display: grid; place-items: center; padding: 24px; background: var(--bg); }
+.signin-flashes:empty { display: none; }
+
+/* ————— The accent panel ————— */
+.signin-side {
+  display: none; position: relative; overflow: hidden;
+  align-items: center; justify-content: center;
+  padding: 56px clamp(32px, 6vw, 88px);
+  background: var(--accent); color: var(--accent-ink);
+}
+/* A faint grid of dots, the gallery the tunnel is made of, fading out. */
+.signin-side::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background-image: radial-gradient(rgb(23 19 0 / .16) 1.2px, transparent 1.7px);
+  background-size: 22px 22px;
+  mask-image: linear-gradient(200deg, #000 0%, transparent 62%);
+}
+.signin-side-inner { position: relative; width: min(460px, 100%); }
+.signin-side-title {
+  font-size: clamp(30px, 2.8vw, 42px); font-weight: 820; letter-spacing: -.035em; line-height: 1.05;
+  margin-bottom: 24px;
+}
+/* The portal's meeting rows (records.css), on the accent. */
+.signin-side .mrow {
+  grid-template-columns: 96px minmax(0, 1fr) auto; gap: 14px; padding: 12px 12px 12px 16px;
+  background: rgb(23 19 0 / .07); border-color: transparent;
+}
+.signin-side .mrow:hover { background: rgb(23 19 0 / .11); box-shadow: none; }
+.signin-side .mrow-day, .signin-side .mrow-sub { color: inherit; opacity: .75; }
+.signin-live { font-weight: 760; }
+.signin-live::before {
+  content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 5px; border-radius: 50%;
+  background: currentColor; vertical-align: 1px; animation: signin-pulse 1.6s ease-in-out infinite;
+}
+@keyframes signin-pulse { 50% { opacity: .25; } }
+.signin-join {
+  padding: 8px 17px; border-radius: 99px;
+  background: var(--accent-ink); color: var(--accent);
+  font-size: 13.5px; font-weight: 700; text-decoration: none;
+  transition: transform .15s, box-shadow .15s;
+}
+.signin-join:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgb(23 19 0 / .22); }
+.signin-join:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 3px; }
+.signin-empty { font-size: 15.5px; line-height: 1.5; max-width: 34ch; opacity: .8; }
+
+@media (min-width: 900px) {
+  .signin { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .signin-side { display: flex; }
+  .signin-card { background: none; border: 0; box-shadow: none; padding: 0; width: min(360px, 100%); }
+}
+
+/* ————— The way in ————— */
+/* The halves swing open like doors on the tunnel behind them. */
+.signin-pane, .signin-side {
+  position: relative; z-index: 2; backface-visibility: hidden;
+  transition: transform 1250ms cubic-bezier(.7, 0, .3, 1);
+}
+.signin-pane { transform-origin: left center; }
+.signin-side { transform-origin: right center; }
+.signin.is-leaving .signin-pane { transform: rotateY(-104deg) translateX(-12%); }
+.signin.is-leaving .signin-side { transform: rotateY(104deg) translateX(12%); }
+
+.signin-warp {
+  position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background: #0B0F14; opacity: 0; transition: opacity 250ms ease-in;
+}
+.signin.is-leaving .signin-warp { opacity: 1; }
+/* Without WebGL: the light at the end of the tunnel, still. */
+.signin-warp.is-flat { background: radial-gradient(circle at 50% 50%, var(--accent) 0, #2A2408 22%, #0B0F14 58%); }
+.signin-warp-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.signin-warp-logo {
+  position: absolute; inset: 0; display: grid; place-items: center;
+  --logo: var(--accent-ink);
+  opacity: 0; transform: scale(.78); filter: blur(10px);
+  transition: opacity 500ms ease-out 500ms, transform 1200ms cubic-bezier(.2, .8, .2, 1) 500ms, filter 700ms ease-out 500ms;
+}
+.signin-warp-logo .logo { width: clamp(150px, 17vw, 300px); height: auto; }
+.signin.is-leaving .signin-warp-logo { opacity: 1; transform: none; filter: none; }
+.signin-warp-fade {
+  position: absolute; inset: 0; background: var(--bg);
+  opacity: 0; transition: opacity 380ms ease-in;
+}
+.signin.is-done .signin-warp-fade { opacity: 1; }

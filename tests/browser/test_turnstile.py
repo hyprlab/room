@@ -145,6 +145,23 @@ def test_sign_in_with_the_challenge_on(page, new_page, server):
     expect(stranger).to_have_url(server.url + "/")
 
 
+def test_a_refused_sign_in_asks_for_a_new_challenge(page, new_page, server):
+    security(page)
+    turn_on(page)
+    expect(page.locator("#toast")).to_have_text("Turnstile is on")
+    stranger = new_page(stub_cloudflare=True)
+    stranger.goto("/login")
+    stranger.fill('input[name="username"]', ADMIN["username"])
+    stranger.fill('input[name="password"]', "wrong-password")
+    stranger.get_by_role("button", name="Sign in").click()
+    expect(stranger.locator(".flash--error")).to_have_text("Wrong email or password.")
+    assert ["reset", None] in stranger.evaluate("window.__turnstileCalls")
+    expect(stranger.locator('input[name="password"]')).to_be_focused()
+    stranger.fill('input[name="password"]', ADMIN["password"])
+    stranger.get_by_role("button", name="Sign in").click()
+    expect(stranger).to_have_url(server.url + "/")
+
+
 def test_a_refused_challenge_blocks_sign_in(page, new_page, server):
     security(page)
     turn_on(page)

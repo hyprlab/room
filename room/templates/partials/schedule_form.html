@@ -47,9 +47,10 @@
       </label>
     </div>
     <p class="hint">The passcode travels inside the invitation link, so people who click it join without typing it. Clear it to need none.</p>
-    {% for key in ("waiting_room", "auth_only") %}
+    {% for key in ("waiting_room", "auth_only", "on_sign_in") %}
     <label class="check"><input type="checkbox" data-option="{{ key }}"><span>{{ option_labels[key] }}</span></label>
     {% endfor %}
+    <p class="hint">On the sign-in page, anyone can see the topic and time and open the join page; the passcode and the waiting room still apply.</p>
 
     <p class="setting-label setting-label--spaced">Meeting</p>
     {% for key in ("join_before_host", "mute_on_entry", "host_video", "participant_video") %}
