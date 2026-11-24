@@ -49,6 +49,7 @@ def shots_server(tmp_path_factory):
         admin.post("/admin/users", {"username": "bob@example.com", "password": "password1", "name": "Bob"})
         for topic, start, recurrence, agenda in MEETINGS:
             admin.meeting(topic, start=start, timezone="UTC", recurrence=recurrence, agenda=agenda)
+        admin.post("/meetings", {"topic": "Office hours", "anytime": True})
         admin.post("/meetings/personal")
         with closing(sqlite3.connect(server.data_dir / "room.db")) as db:
             for statement in FIXED:
@@ -127,6 +128,11 @@ def _home_empty(page):
 @shot("meetings")
 def _meetings(page):
     page.goto("/meetings")
+
+
+@shot("meetings-anytime")
+def _anytime(page):
+    page.goto("/meetings?tab=anytime")
 
 
 @shot("meetings-previous")

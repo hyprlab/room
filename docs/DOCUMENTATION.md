@@ -41,8 +41,9 @@ page can see them, so leave it off for private meetings; the passcode and
 the waiting room still apply to whoever joins from there.
 
 Signed-in hosts get the portal: instant meetings, scheduling (repeating
-meetings, a calendar file, the invitation text), a personal meeting room
-with its own permanent ID, recordings, and reports of who attended. Admins
+meetings, a calendar file, the invitation text), meetings with no set time
+that are always available on the same link, a personal meeting room with
+its own permanent ID, recordings, and reports of who attended. Admins
 also get the dashboard of live meetings and user management.
 
 ## HTTPS and certificates

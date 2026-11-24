@@ -20,12 +20,13 @@ def test_only_the_meetings_shown_there_are_listed(app, post, admin):
     schedule(post, "Private sync", at(hours=2))
     schedule(post, "Far off", at(days=20), on_sign_in=True)
     gone = schedule(post, "Cancelled", at(hours=4), on_sign_in=True)
+    post("/meetings", {"topic": "Drop-in", "anytime": True, "options": {"on_sign_in": True}})
     post(f"/meetings/{gone['id']}/delete")
 
     page = app.test_client().get("/login").data.decode()
     assert "Town hall" in page and f'href="/j/{shown["code"]}"' in page
     assert shown["passcode"] not in page
-    for hidden in ("Private sync", "Far off", "Cancelled"):
+    for hidden in ("Private sync", "Far off", "Cancelled", "Drop-in"):
         assert hidden not in page
     assert "Town hall" in app.test_client().get("/register").data.decode()
 

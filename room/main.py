@@ -1,5 +1,5 @@
-"""The host portal's pages: Home, Meetings (upcoming, previous and the
-personal room), a meeting's own page, and Recordings.
+"""The host portal's pages: Home, Meetings (upcoming, always available,
+previous and the personal room), a meeting's own page, and Recordings.
 
 Pages render the shell (app.html) with one page block; what changes things
 is JSON in meetings.py, invite.py, polls.py and recordings.py, called from
@@ -20,7 +20,7 @@ from .recordings import recordings_for
 
 bp = Blueprint("main", __name__)
 
-TABS = ("upcoming", "previous", "personal")
+TABS = ("upcoming", "anytime", "previous", "personal")
 
 
 @bp.app_template_filter("local")
@@ -64,10 +64,21 @@ def upcoming(days: int | None = None) -> list[tuple[Meeting, datetime]]:
     return ahead(mine(), days)
 
 
+def anytime() -> list[Meeting]:
+    """This account's meetings with no set time, always available, by topic."""
+    return sorted((m for m in mine() if m.kind == "anytime"), key=lambda m: m.topic.lower())
+
+
 @bp.route("/")
 @login_required
 def index():
-    return render_page("home.html", "home", upcoming=upcoming(days=7), personal=personal_room(current_user))
+    return render_page(
+        "home.html",
+        "home",
+        upcoming=upcoming(days=7),
+        anytime=anytime(),
+        personal=personal_room(current_user),
+    )
 
 
 def previous_sessions(limit: int = 200) -> list[MeetingSession]:
@@ -85,6 +96,8 @@ def meetings():
     context = {"tab": tab}
     if tab == "upcoming":
         context["upcoming"] = upcoming()
+    elif tab == "anytime":
+        context["anytime"] = anytime()
     elif tab == "previous":
         context["sessions"] = previous_sessions()
     else:

@@ -1,5 +1,5 @@
-"""What a meeting is made of: the meeting (scheduled, instant or a personal
-room), each time it runs (a session), the people in a session (attendees),
+"""What a meeting is made of: the meeting (scheduled, instant, always
+available with no set time, or a personal room), each time it runs (a session), the people in a session (attendees),
 and what they leave behind: chat, files, polls, recordings and captions."""
 
 import secrets
@@ -54,8 +54,8 @@ class Meeting(db.Model, JsonColumns):
     host_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     topic = db.Column(db.String(200), nullable=False)
     agenda = db.Column(db.Text, default="", nullable=False)
-    kind = db.Column(db.String(10), default="scheduled", nullable=False)  # scheduled|instant|personal
-    start_at = db.Column(db.DateTime)  # UTC; None for instant and personal
+    kind = db.Column(db.String(10), default="scheduled", nullable=False)  # scheduled|instant|anytime|personal
+    start_at = db.Column(db.DateTime)  # UTC; None but for scheduled
     duration = db.Column(db.Integer, default=60, nullable=False)  # minutes
     timezone = db.Column(db.String(64), default="UTC", nullable=False)
     recurrence = db.Column(db.String(10), default="none", nullable=False)  # none|daily|weekly|monthly
