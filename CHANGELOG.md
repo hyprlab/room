@@ -6,7 +6,14 @@ All notable changes to Room are documented here. The format follows
 
 ## Unreleased
 
-## [1.0.0-beta.3] — 2026-11-22
+### Added
+- A host can show a scheduled meeting on the sign-in page, where anyone can see its topic and time and join it
+- Signing in plays a short animation: the page opens onto a tunnel of video tiles, and the logo appears in its light
+
+### Changed
+- On a wide screen, the sign-in and sign-up pages put the form on the left and the upcoming meetings on an accent panel on the right
+
+## [1.0.0] — 2026-11-23
 
 ### Changed
 - The app is now called Room, with a new logo and icon; its settings start with `ROOM_`, and its containers, volume and image are named `room`

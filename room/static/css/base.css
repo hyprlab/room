@@ -98,6 +98,9 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 }
 
 /* ————— Motion & scrollbars ————— */
+/* The first page after signing in fades up from the way in (signin.css). */
+html.is-arriving body { animation: arrive 600ms ease-out both; }
+@keyframes arrive { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }

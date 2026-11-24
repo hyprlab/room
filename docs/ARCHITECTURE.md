@@ -71,7 +71,7 @@ insides.
 | A dialog | A partial in `templates/partials/`, included by `app.html` or the page that uses it; its behavior in its JavaScript module |
 | An icon | `icons.py`, drawn with `{{ icon("name") }}` |
 | A JavaScript feature | One module in `static/js/` that guards on its own elements, imported by `app.js` |
-| A style | The stylesheet for its part: `tokens`, `base`, `layout`, `records` (lists and tables), `overlays`, `settings`, `pages`, `portal` (linked in that order); the meeting window's own `meeting*` sheets |
+| A style | The stylesheet for its part: `tokens`, `base`, `layout`, `records` (lists and tables), `overlays`, `settings`, `pages`, `signin`, `portal` (linked in that order); the meeting window's own `meeting*` sheets |
 | A template global or filter | `templating.py` |
 | A request guard or header | `security.py`; error pages in `errors.py` |
 | Periodic work | `_work()` in `worker.py`, which ends meetings everyone has left |

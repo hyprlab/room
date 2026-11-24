@@ -1,0 +1,8 @@
+{# The way in, played once a sign-in is accepted: the two halves swing open
+   on a tunnel of video tiles drawn with WebGL (signin-warp.js), the logo
+   lands in its light, and the page fades to the next one. #}
+<div class="signin-warp" aria-hidden="true">
+  <canvas class="signin-warp-canvas"></canvas>
+  <div class="signin-warp-logo">{% include "partials/logo.html" %}</div>
+  <div class="signin-warp-fade"></div>
+</div>

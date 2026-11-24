@@ -41,6 +41,7 @@ OPTION_LABELS = {
     "focus_mode": "Focus mode: only hosts see everyone's video",
     "show_count": "Show the number of participants",
     "sound_on_join": "Play a sound when someone joins or leaves",
+    "on_sign_in": "Show on the sign-in page",
 }
 
 #: How the Audio & video section names each preference.

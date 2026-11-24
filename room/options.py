@@ -42,6 +42,7 @@ OPTIONS = {
     "sound_on_join": (False, bool),
     "max_participants": (50, int),
     "waiting_message": ("", str),
+    "on_sign_in": (False, bool),
 }
 
 #: The options that only exist while a session runs; never saved on a meeting.

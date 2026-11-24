@@ -34,6 +34,12 @@ link opens a page with a camera and microphone preview and a name field;
 one click joins. The name is remembered in that browser, and "Join straight
 away next time" skips the preview.
 
+A host can also tick "Show on the sign-in page" when scheduling. On a wide
+screen the sign-in page lists those meetings for the next 14 days, beside
+the form, with their topic, time and a Join button. Anyone who opens the
+page can see them, so leave it off for private meetings; the passcode and
+the waiting room still apply to whoever joins from there.
+
 Signed-in hosts get the portal: instant meetings, scheduling (repeating
 meetings, a calendar file, the invitation text), a personal meeting room
 with its own permanent ID, recordings, and reports of who attended. Admins

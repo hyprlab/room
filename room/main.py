@@ -6,7 +6,7 @@ is JSON in meetings.py, invite.py, polls.py and recordings.py, called from
 static/js. Times are shown in the account's timezone (the ``local`` filter).
 """
 
-from datetime import datetime, timedelta
+from datetime import datetime
 
 from flask import Blueprint, render_template, request
 from flask_login import current_user, login_required
@@ -14,7 +14,7 @@ from sqlalchemy import or_
 
 from . import account, admin
 from .meeting_models import Meeting, MeetingSession, pretty_code
-from .meetings import join_url, next_start, own, personal_room, zone
+from .meetings import ahead, join_url, next_start, own, personal_room, zone
 from .models import utcnow
 from .recordings import recordings_for
 
@@ -60,18 +60,8 @@ def mine():
 
 
 def upcoming(days: int | None = None) -> list[tuple[Meeting, datetime]]:
-    """Scheduled meetings still to come (or running now), soonest first."""
-    now = utcnow()
-    horizon = now + timedelta(days=days) if days else None
-    found = []
-    for meeting in mine():
-        start = next_start(meeting, now)
-        if meeting.kind != "scheduled" or start is None:
-            continue
-        if start + timedelta(minutes=meeting.duration) < now or horizon and start > horizon:
-            continue
-        found.append((meeting, start))
-    return sorted(found, key=lambda pair: pair[1])
+    """This account's scheduled meetings still to come (or running now)."""
+    return ahead(mine(), days)
 
 
 @bp.route("/")

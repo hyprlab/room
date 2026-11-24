@@ -20,6 +20,7 @@ import "./portal.js";
 import "./schedule.js";
 import "./polls-editor.js";
 import "./about.js";
+import "./signin.js";
 import { restoreDialogs } from "./restore.js";
 
 restoreDialogs();
