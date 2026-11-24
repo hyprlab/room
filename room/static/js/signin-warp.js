@@ -17,6 +17,7 @@ uniform vec3 accent;
 const float TAU = 6.2831853;
 const float COLS = 16.0;
 const vec3 BASE = vec3(0.106, 0.129, 0.157);  // #1B2128, the tunnel's dark
+const vec3 TILE = vec3(0.161, 0.192, 0.231);  // #29313B, a tile's picture
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 
@@ -27,19 +28,18 @@ float box(vec2 p, vec2 size, float r) {
 
 float fill(float d, float soft) { return 1.0 - smoothstep(-soft, soft, d); }
 
-// One tile of the gallery: its frame, its picture, and when its camera is
-// on, a person.
-vec3 tile(vec2 f, float h, float flicker) {
+// One tile of the gallery: a dark picture in an accent frame, and when its
+// camera is on, a person in the accent. Every yellow is the accent itself.
+vec3 tile(vec2 f, float h) {
   float frame = box(f, vec2(0.42, 0.36), 0.1);
   float inside = fill(frame, 0.015);
-  float edge = fill(abs(frame), 0.03);
+  float edge = fill(abs(frame) - 0.012, 0.012);
   float on = step(0.4, h);
   float head = fill(length(f - vec2(0.0, 0.06)) - 0.1, 0.012);
   float body = fill(length((f - vec2(0.0, -0.32)) * vec2(1.0, 1.6)) - 0.24, 0.012);
-  float person = max(head, body) * inside * on;
-  vec3 picture = mix(vec3(0.06, 0.07, 0.09), accent * 0.3, 0.5 + f.y) * inside * (0.3 + 0.7 * on);
-  vec3 col = mix(picture, accent * 0.85, person * 0.7);
-  return col + accent * edge * (0.45 + 0.55 * flicker);
+  vec3 col = mix(BASE, mix(BASE, TILE, 0.45 + 0.55 * on), inside);
+  col = mix(col, accent, max(head, body) * inside * on);
+  return mix(col, accent, edge);
 }
 
 vec3 tunnel(vec2 uv, float travel) {
@@ -47,9 +47,8 @@ vec3 tunnel(vec2 uv, float travel) {
   float depth = 0.3 / max(r, 0.001);
   vec2 g = vec2(atan(uv.y, uv.x) / TAU * COLS, (depth + travel) * 2.4);
   vec2 id = vec2(mod(floor(g.x), COLS), floor(g.y));
-  float h = hash(id);
-  float flicker = 0.5 + 0.5 * sin(time * 9.0 + h * 50.0);
-  return tile(fract(g) - 0.5, h, flicker) * exp(-depth * 0.3);
+  // Far off, where the tiles grow too small to draw, they fade into the slate.
+  return mix(BASE, tile(fract(g) - 0.5, hash(id)), 1.0 - smoothstep(3.5, 9.0, depth));
 }
 
 void main() {
@@ -58,19 +57,15 @@ void main() {
   float spin = 0.16 * t * t;
   uv = mat2(cos(spin), -sin(spin), sin(spin), cos(spin)) * uv;
   float travel = 0.6 * t + 0.5 * t * t * t;
-  float split = 0.006 + 0.012 * t + 0.04 * flood;
+  float split = 0.004 + 0.008 * t + 0.03 * flood;
   vec3 col = vec3(
     tunnel(uv * (1.0 + split), travel).r,
     tunnel(uv, travel).g,
     tunnel(uv * (1.0 - split), travel).b);
+  // The light at the end of the tunnel, growing, then flooding everything.
   float r = length(uv);
-  float reach = 0.012 + 0.02 * t;
-  float glow = reach / (r * r + reach);
-  col += accent * glow + pow(glow, 5.0) * 0.5;
-  col = mix(col, accent, fill(r - flood * 1.4, 0.25) * step(0.001, flood));
-  col *= 1.0 - 0.3 * r * r;
-  col = 1.0 - (1.0 - BASE) * (1.0 - min(col, 1.0));  // lit over the slate
-  gl_FragColor = vec4(col, 1.0);
+  float light = max(fill(r - (0.05 + 0.11 * t), 0.02), fill(r - flood * 1.4, 0.04) * step(0.001, flood));
+  gl_FragColor = vec4(mix(col, accent, light), 1.0);
 }`;
 
 function shader(gl, type, source) {
