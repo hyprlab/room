@@ -32,6 +32,9 @@ impl SettingsPage {
                 let kept = this.update(cx, |this, cx| {
                     match found {
                         Ok(overview) => this.overview = Some(overview),
+                        Err(err) if err.status() == 404 => {
+                            this.error = Some("This server runs a Room from before Overview came to the app. Update the server to see it; the other Server sections work.".into())
+                        }
                         Err(err) => this.error = Some(err.to_string()),
                     }
                     cx.notify();
