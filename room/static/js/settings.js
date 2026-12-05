@@ -74,6 +74,14 @@ if (settingsModal) {
     }
   });
 
+  // /#settings-<section> opens the window there: the desktop app links to
+  // Security, where Turnstile's challenge needs a browser.
+  var linked = /^#settings-([a-z]+)$/.exec(location.hash);
+  if (linked && settingsModal.querySelector('.settings-navitem[data-section="' + linked[1] + '"]')) {
+    history.replaceState(null, "", location.pathname + location.search);
+    openDialog("settings-modal", linked[1]);
+  }
+
   remember("settings-modal", {
     save: function (d) {
       var active = d.querySelector(".settings-navitem.is-active");
