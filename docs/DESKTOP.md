@@ -19,7 +19,8 @@ Linux comes first, as an AppImage; other systems follow from the same code.
   The session is kept between runs (`~/.config/room/accounts.json`, readable
   only by you), so the app opens signed in.
 - **The portal**, laid out as the web app's: the sidebar (Home, Meetings,
-  Recordings, Join a meeting, the account), the top bar (Schedule, New
+  Recordings, Join a meeting, and at its foot your picture and name with
+  Settings and Sign out), the top bar (Schedule, New
   meeting), and the pages. Home has New meeting, Join, Schedule and Copy my
   room link, the time, the next seven days and the meetings always available.
   Meetings has Upcoming, Always available, Previous and Personal room.
@@ -27,7 +28,7 @@ Linux comes first, as an AppImage; other systems follow from the same code.
 - **Schedule** a meeting: topic, date, time and length in this computer's
   time zone, or no set time; the passcode; the waiting room.
 - **Settings** takes the whole window, as Flaq's does: its sections where
-  the sidebar was, a back arrow (or Escape) to return. Preferences: Account
+  the sidebar was, a back arrow (or Escape, or the gear) to return. Preferences: Account
   (picture, name, timezone, personal room and host key, password), Meetings
   (how new meetings start out), Audio & video (this computer's camera,
   microphone and speaker, then the account's preferences), Appearance,

@@ -2,42 +2,26 @@
 //! the name and timezone, the personal meeting room and its host key,
 //! changing the password, and who is signed in.
 
-use std::sync::Arc;
-
 use gpui_kit::prelude::*;
-use gpui_kit::{
-    Context, Div, ElementId, FontWeight, Image, ImageFormat, PathPromptOptions, SharedString, Window, div, img, px,
-};
+use gpui_kit::{Context, Div, ElementId, FontWeight, PathPromptOptions, SharedString, Window, div, img, px};
 use room_core::rt::io;
 use serde_json::json;
 
 use super::SettingsPage;
 use super::inputs::text;
+use crate::account_box::{fetch_picture, format_of};
 use crate::palette::Palette;
 use crate::ui::{avatar, field, ghost, hint, icon, label, primary, select_box, setting_label, text_box};
-
-fn format_of(name: &str) -> Option<(ImageFormat, &'static str)> {
-    match name.rsplit('.').next()?.to_ascii_lowercase().as_str() {
-        "png" => Some((ImageFormat::Png, "image/png")),
-        "jpg" | "jpeg" => Some((ImageFormat::Jpeg, "image/jpeg")),
-        "webp" => Some((ImageFormat::Webp, "image/webp")),
-        _ => None,
-    }
-}
 
 impl SettingsPage {
     /// The account's picture, fetched to show it.
     pub fn load_avatar(&mut self, url: String, cx: &mut Context<Self>) {
         let Some(account) = &self.account else { return };
-        let (Some((format, _)), false) = (format_of(&url), url.is_empty()) else {
-            self.avatar = None;
-            return;
-        };
         let server = account.server.clone();
         cx.spawn(async move |this, cx| {
-            let bytes = io(async move { server.download(&url).await }).await;
+            let picture = fetch_picture(server, url).await;
             let _ = this.update(cx, |this, cx| {
-                this.avatar = bytes.ok().map(|b| Arc::new(Image::from_bytes(format, b)));
+                this.avatar = picture;
                 cx.notify();
             });
         })

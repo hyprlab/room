@@ -1,11 +1,13 @@
 //! Settings' frame, as Flaq's settings sheet: the rail where the portal's
-//! sidebar is, headed by the back arrow, and the chosen section beside it
-//! under a title bar. Back, or Escape, returns to where Settings was opened.
+//! sidebar is, headed by the back arrow, with About and the account box at
+//! its foot where the sidebar has them; the chosen section beside it under
+//! a title bar. Back, Escape or the gear returns to where Settings was opened.
 
 use gpui_kit::prelude::*;
 use gpui_kit::{Context, Div, ElementId, FontWeight, SharedString, Window, div, px};
 
 use super::{Section, SettingsEvent, SettingsPage};
+use crate::account_box::{AccountBox, EDGE};
 use crate::chrome::{WindowBar, inner_radius};
 use crate::modal::on_escape;
 use crate::palette::{Palette, palette};
@@ -47,12 +49,24 @@ impl SettingsPage {
             list = list.child(self.rail_item(p, section, cx));
         }
         let scroll =
-            div().id("settings-rail").flex_1().min_h_0().overflow_y_scroll().px(px(14.)).py(px(12.)).child(list);
-        let foot = div().mx(px(14.)).py(px(12.)).border_t_1().border_color(p.line).child(self.rail_item(
-            p,
-            Section::About,
-            cx,
-        ));
+            div().id("settings-rail").flex_1().min_h_0().overflow_y_scroll().px(px(EDGE)).py(px(12.)).child(list);
+        let about = div().px(px(EDGE)).pb(px(4.)).child(self.rail_item(p, Section::About, cx));
+        // Your name where the portal's sidebar has it, its gear lit.
+        let foot = self.account.as_ref().map(|account| {
+            let mut me = account.me.clone();
+            if let Some(data) = &self.data {
+                (me.name, me.email) = (data.account.name.clone(), data.account.email.clone());
+            }
+            let boxed = AccountBox {
+                me,
+                picture: self.avatar.clone(),
+                online: self.data.is_some(),
+                settings_open: true,
+                on_settings: Box::new(cx.listener(|_, _, _, cx| cx.emit(SettingsEvent::Close))),
+                on_sign_out: Box::new(cx.listener(|_, _, _, cx| cx.emit(SettingsEvent::SignOut))),
+            };
+            div().px(px(EDGE)).pb(px(EDGE)).child(boxed.render(p).mt(px(10.)))
+        });
         div()
             .w(px(SIDEBAR_W))
             .h_full()
@@ -67,7 +81,8 @@ impl SettingsPage {
             .border_color(p.line)
             .child(bar)
             .child(scroll)
-            .child(foot)
+            .child(about)
+            .children(foot)
     }
 }
 

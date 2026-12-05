@@ -133,12 +133,18 @@ impl RoomApp {
 
     fn open_settings(&mut self, account: Option<Account>, cx: &mut Context<Self>) {
         let page = cx.new(|cx| SettingsPage::new(account, cx));
-        self._subs.push(cx.subscribe(&page, |this, _, ev: &SettingsEvent, cx| {
+        self._subs.push(cx.subscribe(&page, |this, page, ev: &SettingsEvent, cx| {
             this.settings = None;
-            if let SettingsEvent::SignOut = ev
-                && let Screen::Portal(portal) = &this.screen
-            {
-                portal.update(cx, |portal, cx| portal.sign_out(cx));
+            if let Screen::Portal(portal) = &this.screen {
+                let left = page.read(cx).data.as_ref().map(|d| d.account.clone());
+                match ev {
+                    SettingsEvent::SignOut => portal.update(cx, |portal, cx| portal.sign_out(cx)),
+                    SettingsEvent::Close => portal.update(cx, |portal, cx| {
+                        if let Some(account) = &left {
+                            portal.took_settings(account, cx);
+                        }
+                    }),
+                }
             }
             cx.notify();
         }));

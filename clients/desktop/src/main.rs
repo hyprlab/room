@@ -5,6 +5,7 @@
 // A window app on Windows, with no console window beside it.
 #![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
 
+mod account_box;
 mod app;
 #[cfg(target_os = "linux")]
 mod appimage;
