@@ -82,12 +82,15 @@ tools/prepare-release.sh beta          # version from next-version.sh
 That checks out `beta` (creating it the first time), merges `main` with
 `-X theirs`, rewrites the changelog so one `## [X.Y.0-beta.K]` section holds
 everything main has unreleased, sets `__version__`, runs the checks, commits
-`chore(release): X.Y.0-beta.K`, tags it, and stops. Then publish:
+`chore(release): X.Y.0-beta.K`, tags it, and stops. The desktop app ships on
+the same version ([Desktop app](#desktop-app)). Then publish:
 
 ```sh
+BUILD_HOST=jason@10.0.1.23 tools/build-desktop.sh X.Y.0-beta.K
 git push origin main beta vX.Y.0-beta.K
 tools/release-notes.sh X.Y.0-beta.K > /tmp/notes.md
-gh release create vX.Y.0-beta.K --prerelease --title "vX.Y.0-beta.K" --notes-file /tmp/notes.md
+gh release create vX.Y.0-beta.K --prerelease --title "vX.Y.0-beta.K" --notes-file /tmp/notes.md \
+    clients/desktop/dist/Room-X.Y.0-beta.K-x86_64.AppImage
 tools/publish-image.sh X.Y.0-beta.K
 git checkout main
 ```
@@ -110,9 +113,11 @@ That turns `## Unreleased` into `## [X.Y.Z] — date`, sets `__version__`, runs
 the checks, commits `chore(release): X.Y.Z`, tags it, and stops. Then publish:
 
 ```sh
+BUILD_HOST=jason@10.0.1.23 tools/build-desktop.sh X.Y.Z
 git push origin main vX.Y.Z
 tools/release-notes.sh X.Y.Z > /tmp/notes.md
-gh release create vX.Y.Z --title "vX.Y.Z" --notes-file /tmp/notes.md
+gh release create vX.Y.Z --title "vX.Y.Z" --notes-file /tmp/notes.md \
+    clients/desktop/dist/Room-X.Y.Z-x86_64.AppImage
 tools/publish-image.sh X.Y.Z
 docker compose pull && docker compose up -d     # the maintainer's own instance
 ```
@@ -122,6 +127,16 @@ body is short lists and a compare link, as in "Release notes" below.
 
 Then reply to and close every issue the release fixes, and delete the
 superseded releases (below).
+
+## Desktop app
+
+The server and the desktop app are one release with one version:
+`tools/prepare-release.sh` sets the Rust workspace's version with
+`tools/cargo-version.sh`, and the tests hold it equal to `__version__`.
+`tools/build-desktop.sh` builds the AppImage from the tag on a Linux
+machine with Rust (`BUILD_HOST`), after `tools/check.sh desktop` passes
+there; it publishes nothing. Changelog lines for the app start "Desktop
+app:". See [DESKTOP.md](DESKTOP.md).
 
 ## Urgent patches
 

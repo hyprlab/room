@@ -39,6 +39,14 @@
 /api/m/<code>/token GET join.fresh_token
 /api/m/<code>/transcript GET recordings.transcript
 /api/m/<code>/transcript POST recordings.transcript_line
+/api/v1/hello GET api.hello
+/api/v1/home GET api.home
+/api/v1/m/<code> GET api.meeting
+/api/v1/meetings GET api.meetings
+/api/v1/recordings GET api.recordings
+/api/v1/sign-in POST api.sign_in
+/api/v1/sign-out POST api.sign_out
+/api/v1/sign-up POST api.sign_up
 /avatars/<name> GET account.avatar_file
 /dashboard GET main.dashboard
 /dashboard/sessions/<int:session_id>/end POST main.end_session

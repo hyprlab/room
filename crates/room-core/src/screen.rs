@@ -1,0 +1,91 @@
+//! Sharing the screen: WebRTC's desktop capturer, which on Wayland asks the
+//! desktop (xdg-desktop-portal) which screen or window to share, and on X11
+//! takes the first screen. Frames go to a screencast video source at up to
+//! 15 a second, as the web app shares.
+
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{Duration, Instant};
+
+use livekit::webrtc::desktop_capturer::{
+    CaptureError, DesktopCaptureSourceType, DesktopCapturer, DesktopCapturerOptions, DesktopFrame,
+};
+use livekit::webrtc::native::yuv_helper;
+use livekit::webrtc::video_frame::{I420Buffer, VideoFrame, VideoRotation};
+use livekit::webrtc::video_source::VideoResolution;
+use livekit::webrtc::video_source::native::NativeVideoSource;
+
+/// A running share; dropping it stops the capture.
+pub struct Share {
+    source: NativeVideoSource,
+    stop: Arc<AtomicBool>,
+    /// Set when the capture ended on its own: the picker was cancelled or
+    /// the shared window closed.
+    pub ended: Arc<AtomicBool>,
+}
+
+impl Share {
+    pub fn source(&self) -> NativeVideoSource {
+        self.source.clone()
+    }
+}
+
+impl Drop for Share {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::Relaxed);
+    }
+}
+
+pub fn start() -> Share {
+    let _runtime = crate::rt::runtime().enter();
+    let source = NativeVideoSource::new(VideoResolution { width: 1920, height: 1080 }, true);
+    let (stop, ended) = (Arc::new(AtomicBool::new(false)), Arc::new(AtomicBool::new(false)));
+    let (s, st, en) = (source.clone(), stop.clone(), ended.clone());
+    let _ = std::thread::Builder::new().name("room-screen".into()).spawn(move || run(s, st, en));
+    Share { source, stop, ended }
+}
+
+fn run(source: NativeVideoSource, stop: Arc<AtomicBool>, ended: Arc<AtomicBool>) {
+    let wayland = std::env::var("WAYLAND_DISPLAY").is_ok_and(|v| !v.is_empty());
+    #[cfg(target_os = "linux")]
+    let kind = if wayland { DesktopCaptureSourceType::Generic } else { DesktopCaptureSourceType::Screen };
+    #[cfg(not(target_os = "linux"))]
+    let kind = DesktopCaptureSourceType::Screen;
+    let mut options = DesktopCapturerOptions::new(kind);
+    options.set_include_cursor(true);
+    let Some(mut capturer) = DesktopCapturer::new(options) else {
+        ended.store(true, Ordering::Relaxed);
+        return;
+    };
+    let chosen = if wayland { None } else { capturer.get_source_list().into_iter().next() };
+    let started = Instant::now();
+    let (on_frame, gone) = (source.clone(), ended.clone());
+    capturer.start_capture(chosen, move |result: Result<DesktopFrame, CaptureError>| match result {
+        Ok(frame) => send(&on_frame, &frame, started),
+        Err(CaptureError::Permanent) => gone.store(true, Ordering::Relaxed),
+        Err(CaptureError::Temporary) => {}
+    });
+    while !stop.load(Ordering::Relaxed) && !ended.load(Ordering::Relaxed) {
+        capturer.capture_frame();
+        std::thread::sleep(Duration::from_millis(66));
+    }
+}
+
+fn send(source: &NativeVideoSource, frame: &DesktopFrame, started: Instant) {
+    let (w, h) = (frame.width().max(0) as u32 & !1, frame.height().max(0) as u32 & !1);
+    if w < 2 || h < 2 {
+        return;
+    }
+    let mut i420 = I420Buffer::new(w, h);
+    let (sy, su, sv) = i420.strides();
+    let (y, u, v) = i420.data_mut();
+    // The capturer's pixels are B, G, R, A in memory: libyuv's "ARGB".
+    yuv_helper::argb_to_i420(frame.data(), frame.stride(), y, sy, u, su, v, sv, w as i32, h as i32);
+    let frame = VideoFrame {
+        rotation: VideoRotation::VideoRotation0,
+        timestamp_us: started.elapsed().as_micros() as i64,
+        frame_metadata: None,
+        buffer: i420,
+    };
+    source.capture_frame(&frame);
+}

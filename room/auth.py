@@ -100,23 +100,31 @@ def login():
     if request.method != "POST":
         return render_template("auth/login.html")
     username = request.form.get("username", "").strip()
+    user, problem, status = attempt(username, request.form.get("password", ""), turnstile.verify_form)
+    if user is None:
+        return _refused("auth/login.html", problem, status)
+    login_user(user, remember=request.form.get("remember") == "on")
+    return redirect(safe_next(request.args.get("next")))
+
+
+def attempt(username: str, password: str, verified=lambda: True) -> tuple[User | None, str, int]:
+    """One sign-in, counted by the throttle: the account, or why not and the
+    status to answer with. The sign-in page and the app's API both use it."""
     throttle = current_app.extensions["sign_in_throttle"]
     key = (request.remote_addr or "?", username.lower())
     if throttle.too_many(key):
-        return _refused("auth/login.html", THROTTLED, 429)
-    if not turnstile.verify_form():
-        return _refused("auth/login.html", "Verification failed. Please try again.", 400)
-    password = request.form.get("password", "")
+        return None, THROTTLED, 429
+    if not verified():
+        return None, "Verification failed. Please try again.", 400
     user = User.find(username)
     if user and user.check_password(password):
         throttle.clear(key)
-        login_user(user, remember=request.form.get("remember") == "on")
-        return redirect(safe_next(request.args.get("next")))
+        return user, "", 200
     throttle.record(key)
-    return _refused("auth/login.html", "Wrong email or password.", 401)
+    return None, "Wrong email or password.", 401
 
 
-def _sign_up_problem(username: str, password: str, confirm: str) -> str | None:
+def sign_up_problem(username: str, password: str, confirm: str) -> str | None:
     problem = email_problem(username) or password_problem(password)
     if problem:
         return problem
@@ -140,15 +148,16 @@ def register():
         return _refused("auth/register.html", "Verification failed. Please try again.", 400)
     username = clean_email(request.form.get("username"))
     password = request.form.get("password", "")
-    problem = _sign_up_problem(username, password, request.form.get("confirm", ""))
+    problem = sign_up_problem(username, password, request.form.get("confirm", ""))
     if problem:
         return _refused("auth/register.html", problem, 400)
-    # The first account on a fresh instance becomes the admin.
-    user = User.create(
-        username, password, name=clean_name(request.form.get("name")), is_admin=User.query.count() == 0
-    )
-    login_user(user)
+    login_user(new_account(username, password, request.form.get("name")))
     return redirect(url_for("main.index"))
+
+
+def new_account(username: str, password: str, name) -> User:
+    """A new account; the first on a fresh instance becomes the admin."""
+    return User.create(username, password, name=clean_name(name), is_admin=User.query.count() == 0)
 
 
 @bp.route("/logout", methods=["POST"])

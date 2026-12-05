@@ -16,3 +16,7 @@ claude-memory-hylki/
 .coverage.*
 htmlcov/
 tests/browser/visual-diffs/
+
+# The desktop app's build output: Cargo's, and the packages.
+target/
+clients/desktop/dist/

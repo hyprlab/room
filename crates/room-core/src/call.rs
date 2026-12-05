@@ -1,0 +1,461 @@
+//! Being in a meeting's room on LiveKit, as m-room.js and m-media.js are in
+//! the web app: connecting with the server's token, the microphone and
+//! speakers through WebRTC's own audio device module (echo cancellation
+//! included), the camera and a shared screen as video sources, everyone
+//! else's video as feeds the window draws, and LiveKit's events turned into
+//! a few the window cares about.
+
+use std::collections::HashMap;
+use std::sync::Arc;
+use std::sync::atomic::Ordering;
+
+use futures_util::StreamExt;
+use livekit::options::{TrackPublishOptions, VideoEncoding};
+use livekit::prelude::*;
+use livekit::track::VideoQuality;
+use livekit::webrtc::video_frame::native::VideoFrameBufferExt;
+use livekit::webrtc::video_frame::{I420Buffer, VideoBuffer};
+use livekit::webrtc::video_source::RtcVideoSource;
+use livekit::webrtc::video_stream::native::NativeVideoStream;
+use livekit::{PlatformAudio, PlayoutDeviceId, RecordingDeviceId};
+use parking_lot::Mutex;
+use serde_json::Value;
+use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
+use tokio::task::AbortHandle;
+
+use crate::camera::Camera;
+use crate::frames::{Feed, SCREEN_WIDTH, TILE_WIDTH};
+use crate::protocol::{Attrs, Meta, ServerMsg};
+use crate::screen::Share;
+
+/// Someone in the room as the window draws them.
+#[derive(Clone)]
+pub struct Person {
+    pub identity: String,
+    pub name: String,
+    pub attrs: Attrs,
+    pub local: bool,
+    pub mic_on: bool,
+    pub camera: Option<Arc<Feed>>,
+    pub screen: Option<Arc<Feed>>,
+    pub speaking: bool,
+    /// 0 (lost) to 3 (excellent).
+    pub quality: u8,
+    pub joined_at: i64,
+}
+
+pub enum CallEvent {
+    /// Who is here, or what they show, changed: read `Call::people`.
+    People,
+    Speakers(Vec<String>),
+    Meta(Meta),
+    Server(ServerMsg),
+    /// A message another app sent on its own topic (reactions, captions).
+    Peer {
+        topic: String,
+        from: String,
+        data: Value,
+    },
+    Reconnecting(bool),
+    /// What the media server can do for this person changed.
+    Rights,
+    /// A shared screen stopped on its own (the picker was cancelled).
+    ShareEnded,
+    /// Out of the room: "removed", "ended", "elsewhere", "left" or "lost".
+    Gone(String),
+}
+
+struct Watched {
+    feed: Arc<Feed>,
+    task: AbortHandle,
+}
+
+pub struct Call {
+    pub room: Room,
+    audio: Option<PlatformAudio>,
+    feeds: Mutex<HashMap<String, Watched>>,
+    mic: Mutex<Option<LocalTrackPublication>>,
+    camera: Mutex<Option<(Camera, LocalTrackPublication)>>,
+    share: Mutex<Option<(Share, LocalTrackPublication)>>,
+    speakers: Mutex<Vec<String>>,
+    /// My own camera, for the self view.
+    pub self_view: Arc<Feed>,
+    tx: UnboundedSender<CallEvent>,
+}
+
+fn said(err: impl std::fmt::Display) -> String {
+    err.to_string()
+}
+
+/// The computer's audio, through WebRTC's device module, which also plays
+/// everyone else's audio once in a room. None where it can't start.
+pub fn platform_audio() -> Option<PlatformAudio> {
+    PlatformAudio::new().ok()
+}
+
+pub async fn connect(
+    url: &str,
+    token: &str,
+    self_view: Arc<Feed>,
+) -> Result<(Arc<Call>, UnboundedReceiver<CallEvent>), String> {
+    let audio = platform_audio();
+    let mut options = RoomOptions::default();
+    options.auto_subscribe = true;
+    options.adaptive_stream = false;
+    options.dynacast = true;
+    let (room, events) = Room::connect(url, token, options)
+        .await
+        .map_err(|e| format!("Couldn't reach the meeting's media server ({e})."))?;
+    let (tx, rx) = unbounded_channel();
+    let call = Arc::new(Call {
+        room,
+        audio,
+        feeds: Mutex::default(),
+        mic: Mutex::default(),
+        camera: Mutex::default(),
+        share: Mutex::default(),
+        speakers: Mutex::default(),
+        self_view,
+        tx,
+    });
+    let _ = call.tx.send(CallEvent::Meta(Meta::parse(&call.room.metadata())));
+    tokio::spawn(pump(call.clone(), events));
+    Ok((call, rx))
+}
+
+async fn pump(call: Arc<Call>, mut events: UnboundedReceiver<RoomEvent>) {
+    while let Some(event) = events.recv().await {
+        if let Some(out) = call.handle(event)
+            && call.tx.send(out).is_err()
+        {
+            return;
+        }
+    }
+}
+
+impl Call {
+    fn handle(self: &Arc<Self>, event: RoomEvent) -> Option<CallEvent> {
+        match event {
+            RoomEvent::TrackSubscribed { track: RemoteTrack::Video(track), publication, .. } => {
+                let widest = if publication.source() == TrackSource::Screenshare { SCREEN_WIDTH } else { TILE_WIDTH };
+                self.watch(publication.sid().to_string(), track, widest);
+                Some(CallEvent::People)
+            }
+            RoomEvent::TrackUnsubscribed { publication, .. } | RoomEvent::TrackUnpublished { publication, .. } => {
+                if let Some(watched) = self.feeds.lock().remove(&publication.sid().to_string()) {
+                    watched.task.abort();
+                }
+                Some(CallEvent::People)
+            }
+            RoomEvent::ActiveSpeakersChanged { speakers } => {
+                let ids: Vec<String> = speakers.iter().map(|p| p.identity().to_string()).collect();
+                *self.speakers.lock() = ids.clone();
+                Some(CallEvent::Speakers(ids))
+            }
+            RoomEvent::RoomMetadataChanged { metadata, .. } => Some(CallEvent::Meta(Meta::parse(&metadata))),
+            RoomEvent::DataReceived { payload, topic, participant, .. } => {
+                let topic = topic.unwrap_or_default();
+                match participant {
+                    None if topic == "room" => ServerMsg::parse(&payload).map(CallEvent::Server),
+                    from => {
+                        let data = serde_json::from_slice(&payload).ok()?;
+                        let from = from.map(|p| p.identity().to_string()).unwrap_or_default();
+                        Some(CallEvent::Peer { topic, from, data })
+                    }
+                }
+            }
+            RoomEvent::ParticipantPermissionChanged { participant: Participant::Local(_), .. } => {
+                Some(CallEvent::Rights)
+            }
+            RoomEvent::Reconnecting => Some(CallEvent::Reconnecting(true)),
+            RoomEvent::Reconnected => Some(CallEvent::Reconnecting(false)),
+            RoomEvent::Disconnected { reason } => Some(CallEvent::Gone(gone_word(reason).into())),
+            RoomEvent::ParticipantConnected(_)
+            | RoomEvent::ParticipantDisconnected(_)
+            | RoomEvent::TrackPublished { .. }
+            | RoomEvent::TrackMuted { .. }
+            | RoomEvent::TrackUnmuted { .. }
+            | RoomEvent::LocalTrackPublished { .. }
+            | RoomEvent::LocalTrackUnpublished { .. }
+            | RoomEvent::ParticipantNameChanged { .. }
+            | RoomEvent::ParticipantAttributesChanged { .. }
+            | RoomEvent::ConnectionQualityChanged { .. }
+            | RoomEvent::Connected { .. } => Some(CallEvent::People),
+            _ => None,
+        }
+    }
+
+    /// Decodes a remote video into a feed, until it's unsubscribed.
+    fn watch(&self, sid: String, track: RemoteVideoTrack, widest: u32) {
+        let feed = Feed::new();
+        let out = feed.clone();
+        let task = tokio::spawn(async move {
+            let mut stream = NativeVideoStream::new(track.rtc_track());
+            while let Some(frame) = stream.next().await {
+                if let Some(mut i420) = as_i420(frame.buffer.as_ref()) {
+                    out.put_i420(&mut i420, widest, false);
+                }
+            }
+        });
+        if let Some(old) = self.feeds.lock().insert(sid, Watched { feed, task: task.abort_handle() }) {
+            old.task.abort();
+        }
+    }
+
+    fn feed(&self, sid: &str) -> Option<Arc<Feed>> {
+        self.feeds.lock().get(sid).map(|w| w.feed.clone())
+    }
+
+    pub fn local_identity(&self) -> String {
+        self.room.local_participant().identity().to_string()
+    }
+
+    /// Everyone in the room, me first, then in the order they came.
+    pub fn people(&self) -> Vec<Person> {
+        let speaking = self.speakers.lock().clone();
+        let local = self.room.local_participant();
+        let me = local.identity().to_string();
+        let mic_on = self.mic.lock().as_ref().is_some_and(|p| !p.is_muted());
+        let camera_on = self.camera.lock().as_ref().is_some_and(|(_, p)| !p.is_muted());
+        let mut list = vec![Person {
+            name: local.name(),
+            attrs: Attrs::from_map(&local.attributes()),
+            local: true,
+            mic_on,
+            camera: camera_on.then(|| self.self_view.clone()),
+            screen: None,
+            speaking: speaking.contains(&me),
+            quality: quality(local.connection_quality()),
+            joined_at: 0,
+            identity: me,
+        }];
+        let mut others: Vec<Person> =
+            self.room.remote_participants().values().map(|p| self.remote(p, &speaking)).collect();
+        others.sort_by_key(|p| p.joined_at);
+        list.extend(others);
+        list
+    }
+
+    fn remote(&self, p: &RemoteParticipant, speaking: &[String]) -> Person {
+        let identity = p.identity().to_string();
+        let (mut mic_on, mut camera, mut screen) = (false, None, None);
+        for (sid, publication) in p.track_publications() {
+            let live = !publication.is_muted();
+            match publication.source() {
+                TrackSource::Microphone => mic_on = live,
+                TrackSource::Camera if live => camera = self.feed(sid.as_str()),
+                TrackSource::Screenshare => screen = self.feed(sid.as_str()),
+                _ => {}
+            }
+        }
+        Person {
+            name: p.name(),
+            attrs: Attrs::from_map(&p.attributes()),
+            local: false,
+            mic_on,
+            camera,
+            screen,
+            speaking: speaking.contains(&identity),
+            quality: quality(p.connection_quality()),
+            joined_at: p.joined_at(),
+            identity,
+        }
+    }
+
+    /// Which cameras to receive and how sharp: the tiles on screen, large
+    /// ones in full, small ones at the low layer, the rest not at all.
+    pub fn want_cameras(&self, shown: &HashMap<String, bool>) {
+        // LiveKit sends these settings from a task on the runtime.
+        let _runtime = crate::rt::runtime().enter();
+        for p in self.room.remote_participants().values() {
+            let want = shown.get(p.identity().as_str());
+            for publication in p.track_publications().values() {
+                if publication.source() != TrackSource::Camera {
+                    continue;
+                }
+                publication.set_enabled(want.is_some());
+                let large = want.copied().unwrap_or(false);
+                publication.set_video_quality(if large { VideoQuality::High } else { VideoQuality::Low });
+            }
+        }
+    }
+
+    // ———— my microphone, camera and screen ————
+
+    pub fn mic_on(&self) -> bool {
+        self.mic.lock().as_ref().is_some_and(|p| !p.is_muted())
+    }
+
+    pub async fn set_mic(&self, on: bool) -> Result<(), String> {
+        let existing = self.mic.lock().clone();
+        match existing {
+            Some(publication) if on => publication.unmute(),
+            Some(publication) => publication.mute(),
+            None if on => {
+                let audio = self.audio.as_ref().ok_or("This computer's audio couldn't be opened.")?;
+                let track = LocalAudioTrack::create_audio_track("microphone", audio.rtc_source());
+                let options = TrackPublishOptions { source: TrackSource::Microphone, ..Default::default() };
+                let local = self.room.local_participant();
+                let publication = local.publish_track(LocalTrack::Audio(track), options).await.map_err(said)?;
+                *self.mic.lock() = Some(publication);
+            }
+            None => {}
+        }
+        let _ = self.tx.send(CallEvent::People);
+        Ok(())
+    }
+
+    pub fn camera_on(&self) -> bool {
+        self.camera.lock().is_some()
+    }
+
+    /// Publishes a running camera (from the preview before joining, or new).
+    pub async fn publish_camera(&self, camera: Camera) -> Result<(), String> {
+        let track = LocalVideoTrack::create_video_track("camera", RtcVideoSource::Native(camera.source()));
+        let options = TrackPublishOptions {
+            source: TrackSource::Camera,
+            simulcast: true,
+            video_encoding: Some(VideoEncoding { max_bitrate: 1_700_000, max_framerate: 30.0 }),
+            ..Default::default()
+        };
+        let local = self.room.local_participant();
+        let publication = local.publish_track(LocalTrack::Video(track), options).await.map_err(said)?;
+        *self.camera.lock() = Some((camera, publication));
+        let _ = self.tx.send(CallEvent::People);
+        Ok(())
+    }
+
+    pub async fn stop_camera(&self) {
+        let taken = self.camera.lock().take();
+        if let Some((camera, publication)) = taken {
+            drop(camera);
+            let _ = self.room.local_participant().unpublish_track(&publication.sid()).await;
+        }
+        let _ = self.tx.send(CallEvent::People);
+    }
+
+    pub fn camera_id(&self) -> Option<String> {
+        self.camera.lock().as_ref().map(|(c, _)| c.id.clone())
+    }
+
+    pub fn set_mirror(&self, mirror: bool) {
+        if let Some((camera, _)) = self.camera.lock().as_ref() {
+            camera.mirror.store(mirror, Ordering::Relaxed);
+        }
+    }
+
+    pub fn sharing(&self) -> bool {
+        self.share.lock().is_some()
+    }
+
+    pub async fn start_share(self: &Arc<Self>) -> Result<(), String> {
+        let share = crate::screen::start();
+        let ended = share.ended.clone();
+        let track = LocalVideoTrack::create_video_track("screen", RtcVideoSource::Native(share.source()));
+        let options = TrackPublishOptions {
+            source: TrackSource::Screenshare,
+            simulcast: false,
+            video_encoding: Some(VideoEncoding { max_bitrate: 2_500_000, max_framerate: 15.0 }),
+            ..Default::default()
+        };
+        let local = self.room.local_participant();
+        let publication = local.publish_track(LocalTrack::Video(track), options).await.map_err(said)?;
+        *self.share.lock() = Some((share, publication));
+        let call = self.clone();
+        tokio::spawn(async move {
+            while call.sharing() {
+                if ended.load(Ordering::Relaxed) {
+                    call.stop_share().await;
+                    let _ = call.tx.send(CallEvent::ShareEnded);
+                    return;
+                }
+                tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+            }
+        });
+        let _ = self.tx.send(CallEvent::People);
+        Ok(())
+    }
+
+    pub async fn stop_share(&self) {
+        let taken = self.share.lock().take();
+        if let Some((share, publication)) = taken {
+            drop(share);
+            let _ = self.room.local_participant().unpublish_track(&publication.sid()).await;
+        }
+        let _ = self.tx.send(CallEvent::People);
+    }
+
+    // ———— messages, devices, leaving ————
+
+    /// A message to the other apps in the room on `topic` (reactions...).
+    pub async fn send_peer(&self, topic: &str, data: &Value, reliable: bool) {
+        let packet = DataPacket {
+            payload: serde_json::to_vec(data).unwrap_or_default(),
+            topic: Some(topic.to_owned()),
+            reliable,
+            ..Default::default()
+        };
+        let _ = self.room.local_participant().publish_data(packet).await;
+    }
+
+    pub fn microphones(&self) -> Vec<(String, String)> {
+        let Some(audio) = &self.audio else { return Vec::new() };
+        audio.recording_devices().map(|d| (d.id.as_str().to_owned(), d.name.clone())).collect()
+    }
+
+    pub fn speakers(&self) -> Vec<(String, String)> {
+        let Some(audio) = &self.audio else { return Vec::new() };
+        audio.playout_devices().map(|d| (d.id.as_str().to_owned(), d.name.clone())).collect()
+    }
+
+    pub fn use_microphone(&self, id: &str) -> Result<(), String> {
+        let _runtime = crate::rt::runtime().enter();
+        let audio = self.audio.as_ref().ok_or("No audio")?;
+        audio.switch_recording_device(&RecordingDeviceId::from_unchecked_guid(id)).map_err(said)
+    }
+
+    pub fn use_speaker(&self, id: &str) -> Result<(), String> {
+        let _runtime = crate::rt::runtime().enter();
+        let audio = self.audio.as_ref().ok_or("No audio")?;
+        audio.switch_playout_device(&PlayoutDeviceId::from_unchecked_guid(id)).map_err(said)
+    }
+
+    pub async fn leave(&self) {
+        self.stop_share().await;
+        self.camera.lock().take();
+        let _ = self.room.close().await;
+        for (_, watched) in self.feeds.lock().drain() {
+            watched.task.abort();
+        }
+    }
+}
+
+/// A decoded frame as I420, whatever buffer the decoder gave.
+fn as_i420(buffer: &dyn VideoBuffer) -> Option<I420Buffer> {
+    if let Some(native) = buffer.as_native() {
+        return Some(native.to_i420());
+    }
+    if let Some(i420) = buffer.as_i420() {
+        return Some(i420.to_i420());
+    }
+    buffer.as_nv12().map(|nv12| nv12.to_i420())
+}
+
+fn quality(q: ConnectionQuality) -> u8 {
+    match q {
+        ConnectionQuality::Excellent => 3,
+        ConnectionQuality::Good => 2,
+        ConnectionQuality::Poor => 1,
+        _ => 0,
+    }
+}
+
+fn gone_word(reason: livekit::DisconnectReason) -> &'static str {
+    match reason {
+        livekit::DisconnectReason::ParticipantRemoved => "removed",
+        livekit::DisconnectReason::RoomDeleted | livekit::DisconnectReason::RoomClosed => "ended",
+        livekit::DisconnectReason::DuplicateIdentity => "elsewhere",
+        livekit::DisconnectReason::ClientInitiated => "left",
+        _ => "lost",
+    }
+}

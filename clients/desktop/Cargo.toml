@@ -1,0 +1,24 @@
+[package]
+name = "room-desktop"
+description = "The Room desktop app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "room"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = "1"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+directories = "6"
+gpui-kit = "0.11"
+iana-time-zone = "0.1"
+image = { version = "0.25", default-features = false, features = ["png"] }
+room-core = { path = "../../crates/room-core" }
+rust-embed = "8"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "sync"] }

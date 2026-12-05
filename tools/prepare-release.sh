@@ -74,6 +74,8 @@ PY
 else
     tools/bump-version.sh "$VERSION"
 fi
+# The desktop app ships on the same version (docs/DESKTOP.md).
+tools/cargo-version.sh "$VERSION"
 
 # The tests run on the release as it will be tagged: its changelog section
 # is rendered in the About window, which main's Unreleased one never is.
@@ -85,7 +87,7 @@ if ! "$py" -m pytest -q; then
     exit 1
 fi
 
-git add CHANGELOG.md "$INIT"
+git add CHANGELOG.md "$INIT" Cargo.toml Cargo.lock
 git commit -q -m "chore(release): $VERSION"
 git tag -a "v$VERSION" -m "$VERSION"
 echo

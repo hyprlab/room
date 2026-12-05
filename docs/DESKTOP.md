@@ -1,0 +1,117 @@
+# The desktop app
+
+Room's desktop app signs in to any Room server and runs its meetings in a
+native window, drawn with [GPUI](https://gpui.rs) (Zed's GPU-accelerated
+interface framework) rather than a browser. It speaks to the server through
+the same calls as the web app ([API.md](API.md)) and to LiveKit through
+LiveKit's own Rust SDK, so a meeting can hold web and desktop people at once.
+Linux comes first, as an AppImage; other systems follow from the same code.
+
+## What it does
+
+- **First screen**, as Zoom's: Join a meeting, or Sign in. Joining needs no
+  account: a meeting link carries its server and passcode; an ID alone takes
+  the server's address too.
+- **Sign in** to a server, or create an account where it takes new ones.
+  The session is kept between runs (`~/.config/room/accounts.json`, readable
+  only by you), so the app opens signed in.
+- **The portal**, laid out as the web app's: the sidebar (Home, Meetings,
+  Recordings, Join a meeting, the account), the top bar (Schedule, New
+  meeting), and the pages. Home has New meeting, Join, Schedule and Copy my
+  room link, the time, the next seven days and the meetings always available.
+  Meetings has Upcoming, Always available, Previous and Personal room.
+  Recordings downloads a recording to the Downloads folder.
+- **Schedule** a meeting: topic, date, time and length in this computer's
+  time zone, or no set time; the passcode; the waiting room.
+- **Settings**: the theme (dark by default, light, or the computer's), the
+  camera, microphone and speaker, how to join (muted, video off, mirrored),
+  the account.
+- **A meeting** opens in its own window:
+  - the preview: the camera, the microphone and camera to join with, the
+    name, the passcode when the link didn't carry it;
+  - the waiting room, and waiting for the host;
+  - the top bar: the meeting's information (ID, host, passcode, invite
+    link), Recording and Locked, the timer, Speaker or Gallery, full screen;
+  - the stage: Gallery (25 a page, tiles as large as fit), Speaker (whoever
+    speaks or is spotlighted, the rest above), and a shared screen large
+    with the cameras beside it. Tiles show the name, a muted microphone, a
+    raised hand, feedback and reactions, and outline whoever is speaking;
+  - the toolbar: Mute and Video with their device menus, Security (hosts),
+    Participants, Chat, Share screen, Reactions (emoji, raise hand,
+    feedback), More (copy the invite link, hide self view, hide non-video
+    participants), and Leave, or End for the host;
+  - Participants: everyone, with the waiting room for hosts (Admit, Admit
+    all, Remove), and a host's menu per person (mute, ask to unmute or
+    start video, spotlight, make host or co-host, lower hand, put in the
+    waiting room, remove), Mute all, Lower hands, Invite;
+  - Chat with everyone;
+  - what the server says: muted, asked to unmute, made host, moved to the
+    waiting room or a breakout room, the meeting ended.
+
+Not yet in the app, and marked so where the web app has them: recording,
+polls, breakout rooms run by a host, the whiteboard and annotation,
+captions, virtual backgrounds, private chat and files in chat, reports and
+the admin dashboard.
+
+## How it is built
+
+```
+Cargo.toml                  the workspace: the version is the server's
+crates/room-core/           without UI
+  src/api.rs                the server's calls, with its cookies and CSRF token
+  src/cookies.rs            the cookie jar, kept between runs
+  src/accounts.rs           what is kept on this computer
+  src/models.rs             what the server answers
+  src/protocol.rs           the room's metadata, attributes, the server's messages
+  src/call.rs               the LiveKit room: audio, camera, screen, feeds, events
+  src/camera.rs             the camera, through Video4Linux
+  src/screen.rs             sharing the screen, through WebRTC's capturer
+  src/frames.rs             a video's newest picture, for the window
+  examples/                 smoke (joins from the command line), sign-in
+clients/desktop/            the app (binary `room`)
+  src/app.rs                the main window: first screen, sign-in, portal, dialogs
+  src/portal.rs             the sidebar and top bar; home_page.rs, lists.rs
+  src/meeting/              the meeting window, one file per concern
+  assets/                   Inter, the icons (dev/icons.py), the logo, the emoji font
+  dev/                      sync, fmt, headless, icons, emoji-font
+  packaging/linux/          the AppImage
+```
+
+- **Audio** is WebRTC's own device module (`PlatformAudio`), PulseAudio or
+  PipeWire on Linux, with its echo cancellation, noise suppression and gain
+  control: the same processing as Chrome's.
+- **Video** is VP8 with simulcast, as the web app sends. A tile asks
+  LiveKit for the low layer, a large tile for the full one, and a tile off
+  the page for nothing (`Call::want_cameras`).
+- **Pictures** are converted to BGRA on LiveKit's threads, scaled to the
+  largest size a tile is drawn, and only the newest is kept; the window
+  takes new ones 30 times a second and drops the old (`meeting/mod.rs`).
+- **Sharing** on Wayland asks the desktop which screen or window to share
+  (xdg-desktop-portal, PipeWire); on X11 it shares the first screen.
+
+## Building and testing
+
+The app builds on a Linux machine with Rust, podman or docker, and these
+packages (Fedora names): `alsa-lib-devel clang-devel glib2-devel
+pipewire-devel`. Here that is saginaw (`jason@10.0.1.23`, in `~/Dev/room`),
+since the development server has no Rust:
+
+```sh
+clients/desktop/dev/sync.sh             # copy the working tree there
+clients/desktop/dev/fmt.sh              # cargo fmt there, formatted files back
+ssh jason@10.0.1.23 'cd Dev/room && tools/check.sh desktop'
+ssh jason@10.0.1.23 'cd Dev/room && clients/desktop/packaging/linux/build-appimage.sh'
+```
+
+`tools/check.sh desktop` runs `cargo fmt --check`, clippy with warnings as
+errors and the tests. The AppImage is built in an Ubuntu 22.04 container,
+so it runs on any distribution with glibc 2.35 or newer, and lands in
+`clients/desktop/dist/`.
+
+For screenshots without a screen, `dev/headless.sh start target/debug/room`
+runs it on Xvfb with software Vulkan (`shot FILE`, `stop`); drive it with
+xdotool. `ROOM_FAKE_CAMERA=1` adds a test camera that draws moving bands,
+and `cargo run --example sign-in -- URL EMAIL PASSWORD` (with the same
+`XDG_CONFIG_HOME`) opens it signed in. `cargo run --example smoke -- URL
+guest CODE PASSCODE` puts a second person, with the test camera, in a
+meeting.

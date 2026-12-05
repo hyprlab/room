@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>org.hyprlab.Room</id>
+  <name>Room</name>
+  <summary>Video meetings on your own server</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>AGPL-3.0-or-later</project_license>
+  <developer id="org.hyprlab">
+    <name>Hyprlab</name>
+  </developer>
+  <description>
+    <p>
+      Room is self-hosted video meetings for up to 50 people. The desktop
+      app signs in to any Room server to schedule and start meetings, and
+      joins meetings with or without an account.
+    </p>
+  </description>
+  <launchable type="desktop-id">org.hyprlab.Room.desktop</launchable>
+  <url type="homepage">https://github.com/hyprlab/room</url>
+  <content_rating type="oars-1.1"/>
+  <releases>
+  </releases>
+</component>

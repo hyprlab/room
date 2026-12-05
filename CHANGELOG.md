@@ -9,7 +9,12 @@ All notable changes to Room are documented here. The format follows
 ## [1.2.0-beta.1] — 2026-11-24
 
 ### Added
+- Desktop app: Room for Linux, as an AppImage. Join a meeting with or without an account, or sign in to a server to start, schedule and list meetings and download recordings; meetings open in their own window with Zoom's layout (gallery and speaker views, screen sharing, participants, chat, reactions, raised hands and the host's controls)
+- Apps can sign in to a server and list its meetings and recordings through a JSON API (docs/API.md), the first step toward the desktop app
 - A meeting can have no set time: it is always available, with one link, and opens whenever someone joins; create one from Schedule on Home, and find it under Meetings, Always available
+
+### Fixed
+- Joining a meeting no longer fails now and then with a server error when someone connects at the same moment as another change to the meeting
 
 ## [1.1.0] — 2026-11-24
 

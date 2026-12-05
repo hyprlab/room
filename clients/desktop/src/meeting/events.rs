@@ -1,0 +1,201 @@
+//! What happens in the room: LiveKit's events from room-core's call, and
+//! the server's messages, handled as the web app's m-notices.js does.
+
+use std::collections::HashMap;
+
+use gpui_kit::Context;
+use room_core::call::CallEvent;
+use room_core::protocol::ServerMsg;
+use room_core::rt::io;
+use serde_json::Value;
+use tokio::sync::mpsc::UnboundedReceiver;
+
+use super::{MeetingView, Panel, Phase, View};
+
+impl MeetingView {
+    pub fn listen(&mut self, mut events: UnboundedReceiver<CallEvent>, cx: &mut Context<Self>) {
+        cx.spawn(async move |this, cx| {
+            while let Some(event) = events.recv().await {
+                if this.update(cx, |this, cx| this.on_event(event, cx)).is_err() {
+                    return;
+                }
+            }
+        })
+        .detach();
+    }
+
+    fn on_event(&mut self, event: CallEvent, cx: &mut Context<Self>) {
+        match event {
+            CallEvent::People => self.refresh_people(),
+            CallEvent::Speakers(ids) => {
+                if let Some(first) = ids.iter().find(|id| **id != self.me) {
+                    self.last_speaker = Some(first.clone());
+                }
+                for p in &mut self.people {
+                    p.speaking = ids.contains(&p.identity);
+                }
+                self.want_cameras();
+            }
+            CallEvent::Meta(meta) => {
+                let was_host = self.is_host();
+                self.meta = meta;
+                if self.is_host() && !was_host {
+                    self.load_waiting(cx);
+                }
+            }
+            CallEvent::Server(msg) => self.on_server(msg, cx),
+            CallEvent::Peer { topic, from, data } if topic == "reaction" => {
+                if let Some(emoji) = data.get("emoji").and_then(Value::as_str) {
+                    self.reactions.insert(from, (emoji.to_owned(), std::time::Instant::now()));
+                }
+            }
+            CallEvent::Peer { .. } => {}
+            CallEvent::Reconnecting(true) => self.say("Reconnecting…", cx),
+            CallEvent::Reconnecting(false) => self.say("Connected again.", cx),
+            CallEvent::Rights => {}
+            CallEvent::ShareEnded => self.say("Screen sharing stopped.", cx),
+            CallEvent::Gone(why) => self.gone(&why, cx),
+        }
+        cx.notify();
+    }
+
+    pub fn refresh_people(&mut self) {
+        let Some(call) = &self.call else { return };
+        self.people = call.people();
+        self.want_cameras();
+    }
+
+    /// Asks the media server for the cameras on screen only: large ones in
+    /// full, the rest at the small layer, as the web app's adaptive stream.
+    pub fn want_cameras(&self) {
+        let Some(call) = &self.call else { return };
+        let (shown, large) = self.on_stage();
+        let wanted: HashMap<String, bool> = shown.into_iter().map(|id| (id.clone(), large.contains(&id))).collect();
+        call.want_cameras(&wanted);
+    }
+
+    fn on_server(&mut self, msg: ServerMsg, cx: &mut Context<Self>) {
+        match msg {
+            ServerMsg::Chat { message } | ServerMsg::ChatUpdate { message } => {
+                let new = !self.chat.iter().any(|m| m.id == message.id);
+                if new && self.panel != Some(Panel::Chat) && message.from != self.me {
+                    self.unread += 1;
+                }
+                self.add_chat(message);
+            }
+            ServerMsg::Ended => self.gone("ended", cx),
+            ServerMsg::Removed => self.gone("removed", cx),
+            ServerMsg::ToWaiting => {
+                self.leave_quietly(cx);
+                self.phase = Phase::Waiting("The host moved you to the waiting room.".into());
+            }
+            ServerMsg::Waiting => self.load_waiting(cx),
+            ServerMsg::Host { identity, name } => {
+                let text = if identity == self.me {
+                    "You are now the host.".into()
+                } else {
+                    format!("{name} is now the host.")
+                };
+                self.say(text, cx);
+            }
+            ServerMsg::Muted { what, from } => {
+                let text = if what == "camera" { "stopped your video" } else { "muted you" };
+                self.say(format!("{} {text}.", or_host(&from)), cx);
+                self.refresh_people();
+            }
+            ServerMsg::MutedAll { from } => self.say(format!("{} muted everyone.", or_host(&from)), cx),
+            ServerMsg::Ask { what, .. } => self.asked = Some(what),
+            ServerMsg::Suspended => self.say("The host has paused everyone's video, audio and sharing.", cx),
+            ServerMsg::Broadcast { from, text } => self.say(format!("{}: {text}", or_host(&from)), cx),
+            ServerMsg::Poll { .. } => self.say("The host started a poll. Polls are in the web app for now.", cx),
+            ServerMsg::BreakoutMove { .. } => self.move_rooms(cx),
+            ServerMsg::BreakoutClosing { seconds } => {
+                self.say(format!("Breakout rooms close in {seconds} seconds."), cx)
+            }
+            ServerMsg::Help { from } => {
+                self.say(format!("{} asks for help in their breakout room.", or_host(&from)), cx)
+            }
+            ServerMsg::Rights | ServerMsg::PollResults { .. } | ServerMsg::Other => {}
+        }
+    }
+
+    /// Out of the room for good, saying why.
+    fn gone(&mut self, why: &str, cx: &mut Context<Self>) {
+        if matches!(self.phase, Phase::Ended(..) | Phase::Waiting(_)) {
+            return;
+        }
+        let (title, text) = match why {
+            "ended" => ("The meeting has ended", "The host ended this meeting for everyone."),
+            "removed" => ("You were removed", "The host removed you from this meeting."),
+            "elsewhere" => ("You joined somewhere else", "This meeting is open in another window or app."),
+            "left" => ("You left the meeting", ""),
+            _ => ("The connection was lost", "Check your connection, then join again."),
+        };
+        self.leave_quietly(cx);
+        self.phase = Phase::Ended(title.into(), text.into());
+    }
+
+    /// Into or out of a breakout room: a new token, a new room.
+    fn move_rooms(&mut self, cx: &mut Context<Self>) {
+        let (server, code) = (self.target.server.clone(), self.target.code.clone());
+        if let Some(call) = self.call.take() {
+            room_core::rt::spawn(async move { call.leave().await });
+        }
+        self.people.clear();
+        cx.spawn(async move |this, cx| {
+            let entry = io(async move { server.fresh_token(&code).await }).await;
+            let _ = this.update(cx, |this, cx| match entry {
+                Ok(entry) => {
+                    this.want_cam = false;
+                    this.entered(entry, cx);
+                    this.say("You moved to another room.", cx);
+                }
+                Err(err) => this.gone(&err.to_string(), cx),
+            });
+        })
+        .detach();
+    }
+
+    pub fn load_waiting(&mut self, cx: &mut Context<Self>) {
+        let (server, code) = (self.target.server.clone(), self.target.code.clone());
+        cx.spawn(async move |this, cx| {
+            let found = io(async move { server.waiting(&code).await }).await;
+            let _ = this.update(cx, |this, cx| {
+                if let Ok(list) = found {
+                    let more = list.len() > this.waiting.len();
+                    this.waiting = list;
+                    if more {
+                        this.say("Someone is waiting to be let in.", cx);
+                    }
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
+    }
+
+    /// Who is drawn now, and who of them large.
+    pub fn on_stage(&self) -> (Vec<String>, Vec<String>) {
+        let tiles = self.tiles();
+        if self.sharer().is_some() {
+            return (tiles.iter().take(6).map(|p| p.identity.clone()).collect(), Vec::new());
+        }
+        match self.view {
+            View::Speaker => {
+                let main = self.speaker().map(|p| p.identity.clone());
+                let all = tiles.iter().take(8).map(|p| p.identity.clone()).collect();
+                (all, main.into_iter().collect())
+            }
+            View::Gallery => {
+                let page = self.page_of(&tiles);
+                let large =
+                    if page.len() <= 4 { page.iter().map(|p| p.identity.clone()).collect() } else { Vec::new() };
+                (page.iter().map(|p| p.identity.clone()).collect(), large)
+            }
+        }
+    }
+}
+
+fn or_host(name: &str) -> &str {
+    if name.is_empty() { "The host" } else { name }
+}

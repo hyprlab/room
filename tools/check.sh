@@ -9,6 +9,8 @@
 #   tests    pytest without the browser, with the coverage floor
 #   browser  the Playwright suite, visual comparison included
 #   image    docker build
+#   desktop  the desktop app's Rust: fmt, clippy, tests (on a machine with
+#            Rust, such as the build machine; not part of the default run)
 #
 # CI runs each stage in its own job (.github/workflows/ci.yml) by calling this
 # script, so a check is defined here once. CHECK_BASE is the commit the
@@ -70,13 +72,19 @@ image() {
     docker build -q -t "$pkg-check" . >/dev/null && echo "built $pkg-check"
 }
 
+desktop() {
+    step "cargo fmt --check";     cargo fmt --all --check
+    step "cargo clippy";          cargo clippy --workspace --all-targets --locked -- -D warnings
+    step "cargo test";            cargo test --workspace --locked
+}
+
 stages=("$@")
 [ ${#stages[@]} -gt 0 ] || stages=(static tests browser image)
 [ "${stages[0]}" != "--fast" ] || stages=(static tests)
 for stage in "${stages[@]}"; do
     case "$stage" in
-        static|tests|browser|image) "$stage" ;;
-        *) echo "unknown stage: $stage (static, tests, browser, image, or --fast)" >&2; exit 2 ;;
+        static|tests|browser|image|desktop) "$stage" ;;
+        *) echo "unknown stage: $stage (static, tests, browser, image, desktop, or --fast)" >&2; exit 2 ;;
     esac
 done
 step "all checks passed: ${stages[*]}"
