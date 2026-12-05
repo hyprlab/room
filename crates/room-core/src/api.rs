@@ -25,6 +25,11 @@ pub enum ApiError {
     Unreachable,
     #[error("That address doesn't answer as a Room server.")]
     NotRoom,
+    /// A Room server from before the app's API (docs/API.md).
+    #[error(
+        "This server runs an older version of Room than the desktop app needs. Its admin can update it, or you can use it in a browser for now."
+    )]
+    TooOld,
 }
 
 impl ApiError {
@@ -183,7 +188,10 @@ impl Server {
     // ———— the account ————
 
     pub async fn hello(&self) -> ApiResult<Hello> {
-        let hello: Hello = self.get("/api/v1/hello").await?;
+        let hello: Hello = match self.get("/api/v1/hello").await {
+            Err(ApiError::Refused(_, 404)) => return Err(ApiError::TooOld),
+            other => other?,
+        };
         if hello.app != "room" {
             return Err(ApiError::NotRoom);
         }
