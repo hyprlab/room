@@ -1,5 +1,5 @@
 //! Admin and Security, as the web app's sections (admin.html,
-//! security.html): registration, the instance's numbers, the users, and
+//! security.html): registration, the server's numbers, the users, and
 //! Cloudflare Turnstile. Turning Turnstile on means passing its challenge,
 //! which only a browser shows, so that is done on the website.
 
@@ -178,7 +178,7 @@ impl SettingsDialog {
         div()
             .flex()
             .flex_col()
-            .child(setting_label(p, "Instance").mt(px(0.)))
+            .child(setting_label(p, "Server").mt(px(0.)))
             .child(div().child(check(p, "reg-open", "Allow new account registration", open).on_click(cx.listener(move |this, _, _, cx| {
                 this.post("/admin/registration".into(), json!({"open": !open}), cx, |this, _, cx| this.load(cx));
             }))))

@@ -121,7 +121,7 @@ impl SettingsDialog {
         }
         let body = json!({"worker_minutes": worker, "max_participants": max});
         self.post("/admin/instance".into(), body, cx, |this, _, cx| {
-            this.say("Instance settings saved.", cx);
+            this.say("Server settings saved.", cx);
             this.load(cx);
         });
     }

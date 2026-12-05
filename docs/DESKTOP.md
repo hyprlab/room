@@ -30,8 +30,8 @@ Linux comes first, as an AppImage; other systems follow from the same code.
   (picture, name, timezone, personal room and host key, password), Meetings
   (how new meetings start out), Audio & video (this computer's camera,
   microphone and speaker, then the account's preferences), Appearance,
-  Keyboard shortcuts, and for admins Admin (registration, the instance,
-  users) and Security (Turnstile, turned on on the website, since its
+  Keyboard shortcuts, and for admins only, under Server, Admin
+  (registration, the server's numbers, users) and Security (Turnstile, turned on on the website, since its
   challenge needs a browser); About, with the changelog built in. All but
   the devices are the account's, saved on the server, and meetings in the
   app follow them (`meeting/choices.rs`): joining muted or without video,

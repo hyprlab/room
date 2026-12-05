@@ -1,5 +1,6 @@
 //! Settings, the web app's two-pane window (partials/settings.html): the
-//! sections down the left under Preferences and, for admins, Instance, About
+//! sections down the left under Preferences and, for admins only, Server
+//! (the server's own settings, which every admin route checks again), About
 //! at the rail's foot, and the chosen section on the right under its title.
 //! What is kept on the server comes from `GET /api/v1/settings` and is saved
 //! through the routes the web app posts to; what is this computer's (its
@@ -119,6 +120,10 @@ impl SettingsDialog {
                 match found {
                     Ok(data) => {
                         let picture = data.account.avatar.clone();
+                        // An account no longer an admin leaves the Server sections.
+                        if data.admin.is_none() && matches!(this.section, Section::Admin | Section::Security) {
+                            this.section = Section::Account;
+                        }
                         this.data = Some(data);
                         this.load_avatar(picture, cx);
                     }
@@ -147,7 +152,7 @@ impl SettingsDialog {
             (Section::Shortcuts, "Preferences"),
         ]);
         if self.data.as_ref().is_some_and(|d| d.admin.is_some()) {
-            list.extend([(Section::Admin, "Instance"), (Section::Security, "Instance")]);
+            list.extend([(Section::Admin, "Server"), (Section::Security, "Server")]);
         }
         list
     }
