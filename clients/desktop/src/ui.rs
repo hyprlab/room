@@ -22,6 +22,42 @@ pub fn logo(height: f32, p: &Palette) -> Svg {
     svg().path("img/logo.svg").w(px(height * 114. / 24.)).h(px(height)).flex_none().text_color(ink)
 }
 
+/// A row of a sidebar (the portal's, Settings'): its icon and name, filled
+/// when `on`. The caller adds the click, then `marked`.
+pub fn nav_row(
+    p: &Palette,
+    id: impl Into<ElementId>,
+    name: &str,
+    text: impl Into<SharedString>,
+    on: bool,
+) -> Stateful<Div> {
+    clickable(div().id(id), p.hover)
+        .flex()
+        .items_center()
+        .gap(px(12.))
+        .h(px(38.))
+        .px(px(12.))
+        .rounded(px(10.))
+        .text_size(px(14.5))
+        .font_weight(if on { FontWeight::BOLD } else { FontWeight::MEDIUM })
+        .text_color(if on { p.ink } else { p.muted })
+        .when(on, |d| d.bg(p.selected))
+        .child(icon(name, 18., if on { p.ink } else { p.muted }))
+        .child(text.into())
+}
+
+/// The accent bar that marks the row on screen, as on the web.
+pub fn marked(p: &Palette, row: Stateful<Div>, on: bool) -> Div {
+    div().relative().child(row).when(on, |d| {
+        d.child(div().absolute().left(px(-8.)).top(px(10.)).w(px(3.)).h(px(18.)).rounded(px(2.)).bg(p.accent))
+    })
+}
+
+/// The app's icon, as the desktop shows it.
+pub fn mark(size: f32) -> gpui_kit::Img {
+    gpui_kit::img("img/icon-512.png").size(px(size)).flex_none()
+}
+
 pub fn initials(name: &str) -> String {
     let parts: Vec<&str> = name.split_whitespace().collect();
     let first = parts.first().and_then(|p| p.chars().next()).unwrap_or('?');

@@ -265,6 +265,12 @@ impl Server {
         self.get("/api/v1/settings").await
     }
 
+    /// Settings, Server, Overview, for admins; a meeting there ends with
+    /// `post_value("/dashboard/sessions/<id>/end")`.
+    pub async fn server_overview(&self) -> ApiResult<crate::models::ServerOverview> {
+        self.get("/api/v1/server").await
+    }
+
     /// A file sent as a form's `field`, as the web app's pickers send them.
     pub async fn upload(&self, path: &str, field: &str, name: &str, mime: &str, bytes: Vec<u8>) -> ApiResult<Value> {
         if self.csrf.lock().is_empty() {

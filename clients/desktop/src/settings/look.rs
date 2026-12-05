@@ -1,17 +1,15 @@
-//! Appearance, Keyboard shortcuts and About, as the web app's sections
-//! (appearance.html, shortcuts.html, about.html). About's changelog is this
-//! app's own CHANGELOG.md, built in.
+//! Appearance and Keyboard shortcuts, as the web app's sections
+//! (appearance.html, shortcuts.html), and About, as Flaq's: the app's mark,
+//! its version and license, the server it is signed in to, and what is new.
 
 use gpui_kit::prelude::*;
 use gpui_kit::{Context, Div, ElementId, FontWeight, SharedString, div, px};
 use serde_json::json;
 
-use super::SettingsDialog;
+use super::SettingsPage;
 use crate::palette::{Palette, set_preference};
 use crate::store::{prefs, update};
-use crate::ui::{hint, label, logo, setting_label};
-
-const CHANGELOG: &str = include_str!("../../../../CHANGELOG.md");
+use crate::ui::{ghost, hint, label, mark};
 
 /// The shortcuts the app has, as the web app lists them.
 const SHORTCUTS: [(&str, &str); 7] = [
@@ -24,36 +22,7 @@ const SHORTCUTS: [(&str, &str); 7] = [
     ("Alt F", "Full screen"),
 ];
 
-/// A release in the changelog: its heading, and its groups of lines.
-struct Release {
-    heading: String,
-    groups: Vec<(String, Vec<String>)>,
-}
-
-fn releases(text: &str, most: usize) -> Vec<Release> {
-    let mut out: Vec<Release> = Vec::new();
-    for line in text.lines() {
-        if let Some(head) = line.strip_prefix("## ") {
-            if out.len() == most {
-                break;
-            }
-            let head = head.replace(['[', ']'], "");
-            out.push(Release {
-                heading: if head == "Unreleased" { "Coming next".into() } else { head },
-                groups: Vec::new(),
-            });
-        } else if let (Some(group), Some(release)) = (line.strip_prefix("### "), out.last_mut()) {
-            release.groups.push((group.to_owned(), Vec::new()));
-        } else if let (Some(item), Some(release)) = (line.strip_prefix("- "), out.last_mut())
-            && let Some((_, items)) = release.groups.last_mut()
-        {
-            items.push(item.to_owned());
-        }
-    }
-    out
-}
-
-impl SettingsDialog {
+impl SettingsPage {
     pub fn appearance_pane(&self, p: &Palette, cx: &mut Context<Self>) -> Div {
         let theme =
             self.data.as_ref().map(|d| d.account.theme.clone()).filter(|t| !t.is_empty()).unwrap_or(prefs(cx).theme);
@@ -130,66 +99,35 @@ impl SettingsDialog {
         ))
     }
 
-    pub fn about_pane(&self, p: &Palette) -> Div {
-        let hero = div()
-            .p(px(24.))
-            .rounded(px(14.))
-            .bg(gpui_kit::linear_gradient(
-                135.,
-                gpui_kit::linear_color_stop(p.accent.opacity(0.16), 0.),
-                gpui_kit::linear_color_stop(p.field, 1.),
-            ))
-            .border_1()
-            .border_color(p.line)
+    pub fn about_pane(&self, p: &Palette, cx: &mut Context<Self>) -> Div {
+        let version = env!("CARGO_PKG_VERSION");
+        // A beta's release page goes when the next beta ships; the list stays.
+        let notes = if version.contains('-') {
+            "https://github.com/hyprlab/room/releases".to_owned()
+        } else {
+            format!("https://github.com/hyprlab/room/releases/tag/v{version}")
+        };
+        let server = self.host().map(|host| {
+            let runs = self.data.as_ref().map(|d| d.version.clone()).filter(|v| !v.is_empty());
+            match runs {
+                Some(v) => format!("Signed in to {host}, which runs Room {v}."),
+                None => format!("Signed in to {host}."),
+            }
+        });
+        div()
             .flex()
             .flex_col()
-            .gap(px(8.))
-            .child(logo(30., p))
+            .gap(px(6.))
+            .child(mark(56.))
+            .child(div().mt(px(8.)).text_size(px(18.)).font_weight(FontWeight::EXTRA_BOLD).child("Room for desktop"))
+            .child(hint(p, format!("Version {version}")))
+            .child(hint(p, "Self-hosted video meetings. Free software under the GNU AGPL-3.0. Built by Hyprlab."))
+            .children(server.map(|s| div().mt(px(8.)).text_size(px(14.)).child(s)))
             .child(
-                div()
-                    .text_size(px(14.))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .child(concat!("Version ", env!("CARGO_PKG_VERSION"))),
+                div().mt(px(14.)).flex().gap(px(8.)).child(
+                    ghost(p, "about-notes", format!("What's new in {version}"))
+                        .on_click(cx.listener(move |_, _, _, cx| cx.open_url(&notes))),
+                ),
             )
-            .child(div().text_size(px(14.)).text_color(p.muted).child("Self-hosted video meetings"))
-            .child(
-                div()
-                    .text_size(px(13.))
-                    .text_color(p.faint)
-                    .child("Built by Hyprlab. Free software under the GNU AGPL-3.0."),
-            );
-        let list = releases(CHANGELOG, 8).into_iter().map(|r| {
-            div()
-                .py(px(12.))
-                .border_b_1()
-                .border_color(p.line)
-                .flex()
-                .flex_col()
-                .gap(px(6.))
-                .child(div().text_size(px(15.)).font_weight(FontWeight::BOLD).child(r.heading))
-                .children(r.groups.into_iter().map(|(group, items)| {
-                    div().flex().flex_col().gap(px(4.)).child(label(p, group)).children(
-                        items
-                            .into_iter()
-                            .map(|i| div().text_size(px(13.5)).text_color(p.muted).child(format!("•  {i}"))),
-                    )
-                }))
-        });
-        div().flex().flex_col().child(hero).child(setting_label(p, "Changelog")).children(list)
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::releases;
-
-    #[test]
-    fn reads_the_changelog() {
-        let text = "# Changelog\n\n## Unreleased\n\n### Added\n- One\n\n## [1.0.0] — 2026-01-01\n\n### Fixed\n- Two\n- Three\n";
-        let list = releases(text, 5);
-        assert_eq!(list.len(), 2);
-        assert_eq!(list[0].heading, "Coming next");
-        assert_eq!(list[1].heading, "1.0.0 — 2026-01-01");
-        assert_eq!(list[1].groups[0].1, vec!["Two".to_owned(), "Three".to_owned()]);
     }
 }

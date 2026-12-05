@@ -114,6 +114,12 @@ impl WindowBar {
     pub fn new() -> Self {
         Self { style: StyleRefinement::default(), children: Vec::new(), left: true, right: true }
     }
+
+    /// Which ends hold the window controls, where two bars sit side by side.
+    pub fn ends(mut self, left: bool, right: bool) -> Self {
+        (self.left, self.right) = (left, right);
+        self
+    }
 }
 
 impl Styled for WindowBar {

@@ -11,7 +11,7 @@ use gpui_kit::{
 use room_core::rt::io;
 use serde_json::json;
 
-use super::SettingsDialog;
+use super::SettingsPage;
 use super::inputs::text;
 use crate::palette::Palette;
 use crate::ui::{avatar, field, ghost, hint, icon, label, primary, select_box, setting_label, text_box};
@@ -25,7 +25,7 @@ fn format_of(name: &str) -> Option<(ImageFormat, &'static str)> {
     }
 }
 
-impl SettingsDialog {
+impl SettingsPage {
     /// The account's picture, fetched to show it.
     pub fn load_avatar(&mut self, url: String, cx: &mut Context<Self>) {
         let Some(account) = &self.account else { return };

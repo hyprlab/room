@@ -6,7 +6,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{Context, Div, ElementId, FontWeight, SharedString, div, px};
 use serde_json::{Value, json};
 
-use super::SettingsDialog;
+use super::SettingsPage;
 use crate::palette::Palette;
 use crate::ui::{check, hint, label, select_box, setting_label};
 
@@ -43,9 +43,9 @@ const CHAT: [(&str, &str); 4] = [
 ];
 const RECORD: [(&str, &str); 2] = [("host", "Hosts, and people they allow"), ("all", "Everyone")];
 
-pub type Pick = fn(&mut SettingsDialog, String, &mut Context<SettingsDialog>);
+pub type Pick = fn(&mut SettingsPage, String, &mut Context<SettingsPage>);
 
-impl SettingsDialog {
+impl SettingsPage {
     /// A labeled drop-down named `name`: `options` as (value, words), the
     /// one chosen marked; `pick` gets the value chosen.
     pub fn dropdown(

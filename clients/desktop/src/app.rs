@@ -1,6 +1,7 @@
 //! The main window: Zoom's first screen (Join a meeting, Sign in) until an
 //! account is signed in, then the portal (portal.rs) as the web app has it.
-//! Dialogs open over it; a meeting opens in a window of its own.
+//! Dialogs open over it, Settings in its place (settings/); a meeting opens
+//! in a window of its own.
 
 use std::sync::Arc;
 
@@ -14,7 +15,7 @@ use crate::join_dialog::{JoinDialog, JoinEvent};
 use crate::palette::{Palette, palette};
 use crate::portal::{Portal, PortalEvent};
 use crate::schedule_dialog::{ScheduleDialog, ScheduleEvent};
-use crate::settings::{SettingsDialog, SettingsEvent};
+use crate::settings::{SettingsEvent, SettingsPage};
 use crate::sign_in::{SignIn, SignInEvent};
 use crate::store::{Account, saved, update};
 use crate::ui::{logo, primary};
@@ -30,19 +31,21 @@ enum Screen {
 enum Dialog {
     Join(Entity<JoinDialog>),
     Schedule(Entity<ScheduleDialog>),
-    Settings(Entity<SettingsDialog>),
 }
 
 pub struct RoomApp {
     screen: Screen,
     dialog: Option<Dialog>,
+    /// Settings, over the whole window until Back.
+    settings: Option<Entity<SettingsPage>>,
     focus: FocusHandle,
     _subs: Vec<Subscription>,
 }
 
 impl RoomApp {
     pub fn new(_: &mut Window, cx: &mut Context<Self>) -> Self {
-        let mut app = Self { screen: Screen::Loading, dialog: None, focus: cx.focus_handle(), _subs: Vec::new() };
+        let mut app =
+            Self { screen: Screen::Loading, dialog: None, settings: None, focus: cx.focus_handle(), _subs: Vec::new() };
         app.restore(cx);
         app
     }
@@ -129,9 +132,9 @@ impl RoomApp {
     }
 
     fn open_settings(&mut self, account: Option<Account>, cx: &mut Context<Self>) {
-        let dialog = cx.new(|cx| SettingsDialog::new(account, cx));
-        self._subs.push(cx.subscribe(&dialog, |this, _, ev: &SettingsEvent, cx| {
-            this.dialog = None;
+        let page = cx.new(|cx| SettingsPage::new(account, cx));
+        self._subs.push(cx.subscribe(&page, |this, _, ev: &SettingsEvent, cx| {
+            this.settings = None;
             if let SettingsEvent::SignOut = ev
                 && let Screen::Portal(portal) = &this.screen
             {
@@ -139,7 +142,7 @@ impl RoomApp {
             }
             cx.notify();
         }));
-        self.dialog = Some(Dialog::Settings(dialog));
+        self.settings = Some(page);
     }
 
     fn join_dialog(&mut self, typed: Option<String>, cx: &mut Context<Self>) -> Entity<JoinDialog> {
@@ -221,6 +224,16 @@ impl RoomApp {
             .into_any_element()
     }
 
+    /// The screen, and whether it needs the window's bar laid over it.
+    fn screen_view(&self, screen: &Screen, p: &Palette, cx: &mut Context<Self>) -> (AnyElement, bool) {
+        match screen {
+            Screen::Loading => (div().size_full().into_any_element(), true),
+            Screen::Welcome => (self.welcome(p, cx), true),
+            Screen::SignIn(view) => (view.clone().into_any_element(), true),
+            Screen::Portal(view) => (view.clone().into_any_element(), false),
+        }
+    }
+
     fn dialog_layer(&self, p: &Palette, corner: gpui_kit::Pixels, cx: &mut Context<Self>) -> Option<AnyElement> {
         let dialog = self.dialog.as_ref()?;
         let weak = cx.entity().downgrade();
@@ -233,7 +246,6 @@ impl RoomApp {
         let card = match dialog {
             Dialog::Join(d) => div().child(d.clone()),
             Dialog::Schedule(d) => div().child(d.clone()),
-            Dialog::Settings(d) => div().child(d.clone()),
         };
         Some(crate::modal::layer(p, corner, &self.focus, close, card))
     }
@@ -246,11 +258,9 @@ impl Render for RoomApp {
         if self.dialog.is_some() && window.focused(cx).is_none() {
             self.focus.focus(window, cx);
         }
-        let (main, framed) = match &self.screen {
-            Screen::Loading => (div().size_full().into_any_element(), true),
-            Screen::Welcome => (self.welcome(&p, cx), true),
-            Screen::SignIn(view) => (view.clone().into_any_element(), true),
-            Screen::Portal(view) => (view.clone().into_any_element(), false),
+        let (main, framed) = match (&self.settings, &self.screen) {
+            (Some(page), _) => (page.clone().into_any_element(), false),
+            (None, screen) => self.screen_view(screen, &p, cx),
         };
         let bar = WindowBar::new().h(px(46.)).pr(px(6.));
         div()

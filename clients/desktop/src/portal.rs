@@ -16,7 +16,7 @@ use crate::chrome::{WindowBar, drag_region};
 use crate::meeting::Target;
 use crate::palette::{Palette, palette};
 use crate::store::{Account, update};
-use crate::ui::{avatar, clickable, icon, icon_button, label, logo, primary, text_box, tip};
+use crate::ui::{avatar, clickable, icon, icon_button, label, logo, marked, nav_row, primary, text_box, tip};
 
 pub const SIDEBAR_W: f32 = 276.;
 
@@ -260,24 +260,8 @@ impl Portal {
             (Page::Meetings(_), Page::Meetings(_)) => true,
             (a, b) => a == b,
         };
-        let row = clickable(div().id(id), p.hover)
-            .flex()
-            .items_center()
-            .gap(px(12.))
-            .h(px(38.))
-            .px(px(12.))
-            .rounded(px(10.))
-            .text_size(px(14.5))
-            .font_weight(if on { FontWeight::BOLD } else { FontWeight::MEDIUM })
-            .text_color(if on { p.ink } else { p.muted })
-            .when(on, |d| d.bg(p.selected))
-            .on_click(cx.listener(move |this, _, _, cx| this.go(page, cx)))
-            .child(icon(name, 18., if on { p.ink } else { p.muted }))
-            .child(text);
-        // The accent bar marks the page on screen, as on the web.
-        div().relative().child(row).when(on, |d| {
-            d.child(div().absolute().left(px(-8.)).top(px(10.)).w(px(3.)).h(px(18.)).rounded(px(2.)).bg(p.accent))
-        })
+        let row = nav_row(p, id, name, text, on).on_click(cx.listener(move |this, _, _, cx| this.go(page, cx)));
+        marked(p, row, on)
     }
 
     fn sidebar(&mut self, p: &Palette, window: &mut Window, cx: &mut Context<Self>) -> Div {
