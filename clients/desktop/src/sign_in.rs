@@ -1,19 +1,25 @@
 //! Signing in to a Room server, or creating an account where it takes new
 //! ones: the server's address, then email and password, as the web app's
-//! sign-in page asks (auth/login.html), on the same split layout.
+//! sign-in page asks (auth/login.html), the form alone in the window. Once
+//! accepted, the way in plays as on the web (warp.rs), then the portal.
 
 use std::sync::Arc;
 
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::prelude::*;
-use gpui_kit::{Context, Div, Entity, EventEmitter, FontWeight, Subscription, Window, div, px};
+use gpui_kit::{
+    Context, Div, Entity, EventEmitter, FontWeight, ImageSource, ObjectFit, RenderImage, Subscription, Window, div,
+    img, px,
+};
 use room_core::api::{Server, origin};
 use room_core::cookies::Jar;
 use room_core::rt::io;
 
+use crate::chrome::inner_radius;
 use crate::palette::{Palette, palette};
 use crate::store::{Account, saved};
 use crate::ui::{clickable, error_line, field, logo, primary};
+use crate::warp::Warp;
 
 pub enum SignInEvent {
     Done(Account),
@@ -28,6 +34,7 @@ pub struct SignIn {
     creating: bool,
     busy: bool,
     error: Option<String>,
+    arriving: Option<Arriving>,
     _subs: Vec<Subscription>,
 }
 
@@ -54,7 +61,7 @@ impl SignIn {
                 })
             })
             .into();
-        Self { server, name, email, password, creating: false, busy: false, error: None, _subs: subs }
+        Self { server, name, email, password, creating: false, busy: false, error: None, arriving: None, _subs: subs }
     }
 
     fn value(input: &Entity<InputState>, cx: &Context<Self>) -> String {
@@ -62,7 +69,7 @@ impl SignIn {
     }
 
     fn submit(&mut self, _: &mut Window, cx: &mut Context<Self>) {
-        if self.busy {
+        if self.busy || self.arriving.is_some() {
             return;
         }
         let Some(url) = origin(&Self::value(&self.server, cx)) else {
@@ -95,7 +102,7 @@ impl SignIn {
             let _ = this.update(cx, |this, cx| {
                 this.busy = false;
                 match result {
-                    Ok(account) => cx.emit(SignInEvent::Done(account)),
+                    Ok(account) => this.arriving = Some(Arriving { account, warp: None, shown: None }),
                     Err(err) => this.error = Some(err.to_string()),
                 }
                 cx.notify();
@@ -160,31 +167,115 @@ impl SignIn {
     }
 }
 
+/// A sign-in accepted, on its way in: the tunnel playing, then the portal.
+struct Arriving {
+    account: Account,
+    warp: Option<Warp>,
+    shown: Option<(u64, Arc<RenderImage>)>,
+}
+
+impl SignIn {
+    /// Plays the way in (warp.rs), then hands the account on.
+    fn arrive(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(arriving) = self.arriving.as_mut().filter(|a| a.warp.is_none()) else { return };
+        let size = window.viewport_size();
+        let scale = window.scale_factor() * crate::warp::SCALE;
+        let (w, h) = ((f32::from(size.width) * scale) as u32, (f32::from(size.height) * scale) as u32);
+        let a = palette(cx).accent.to_rgb();
+        arriving.warp = Some(crate::warp::start(w, h, [a.r, a.g, a.b]));
+        cx.spawn(async move |this, cx| {
+            loop {
+                cx.background_executor().timer(std::time::Duration::from_millis(16)).await;
+                let Ok(done) = this.update(cx, |this, cx| this.step(cx)) else { return };
+                if done {
+                    return;
+                }
+            }
+        })
+        .detach();
+    }
+
+    /// The tunnel's newest frame on screen; true once it has played.
+    fn step(&mut self, cx: &mut Context<Self>) -> bool {
+        let Some(arriving) = self.arriving.as_mut() else { return true };
+        let Some(warp) = &arriving.warp else { return false };
+        let count = warp.feed.count();
+        if arriving.shown.as_ref().is_none_or(|(n, _)| *n != count)
+            && let Some(frame) = warp.feed.take()
+            && let Some(buffer) = image::RgbaImage::from_raw(frame.width, frame.height, frame.bgra)
+        {
+            let image = Arc::new(RenderImage::new(vec![image::Frame::new(buffer)]));
+            if let Some((_, old)) = arriving.shown.replace((count, image)) {
+                cx.drop_image(old, None);
+            }
+        }
+        if warp.elapsed() < crate::warp::END {
+            cx.notify();
+            return false;
+        }
+        let done = self.arriving.take().expect("checked");
+        if let Some((_, old)) = done.shown {
+            cx.drop_image(old, None);
+        }
+        cx.emit(SignInEvent::Done(done.account));
+        true
+    }
+
+    /// The tunnel over the fading form, the logo landing in its light, and
+    /// the fade to the portal, timed as signin.css times them.
+    fn arrival(&self, p: &Palette, window: &Window) -> Option<Div> {
+        let arriving = self.arriving.as_ref()?;
+        let t = arriving.warp.as_ref().map_or(0., Warp::elapsed);
+        let corner = inner_radius(window);
+        let ramp = |from: f32, length: f32| ((t - from) / length).clamp(0., 1.);
+        // cubic-bezier(.2, .8, .2, 1), near enough: ease out.
+        let settle = 1. - (1. - ramp(0.5, 1.2)).powi(3);
+        let width = (f32::from(window.viewport_size().width) * 0.17).clamp(150., 300.) * (0.78 + 0.22 * settle);
+        let tunnel = arriving.shown.as_ref().map(|(_, image)| {
+            img(ImageSource::Render(image.clone())).size_full().rounded(corner).object_fit(ObjectFit::Cover)
+        });
+        let logo = gpui_kit::svg().path("img/logo.svg").w(px(width)).h(px(width * 24. / 114.)).text_color(p.accent_ink);
+        Some(
+            div()
+                .absolute()
+                .inset_0()
+                .child(
+                    div()
+                        .absolute()
+                        .inset_0()
+                        .rounded(corner)
+                        .bg(gpui_kit::rgb(0x1B2128))
+                        .opacity(ramp(0., 0.25))
+                        .children(tunnel),
+                )
+                .child(
+                    div()
+                        .absolute()
+                        .inset_0()
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .opacity(ramp(0.5, 0.5))
+                        .child(logo),
+                )
+                .child(div().absolute().inset_0().rounded(corner).bg(p.bg).opacity(ramp(crate::warp::FADE_AT, 0.38))),
+        )
+    }
+}
+
 impl Render for SignIn {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let p = palette(cx);
-        let side = div()
-            .flex_1()
-            .h_full()
-            .bg(p.accent)
-            .flex()
-            .flex_col()
-            .items_center()
-            .justify_center()
-            .gap(px(14.))
-            .text_color(p.accent_ink)
-            .child(div().text_size(px(38.)).font_weight(FontWeight::EXTRA_BOLD).child("Meet on your own server"))
-            .child(
-                div()
-                    .max_w(px(340.))
-                    .text_center()
-                    .text_size(px(15.))
-                    .child("Self-hosted video meetings for up to 50 people, with no account needed to join."),
-            );
+        self.arrive(window, cx);
+        let fading =
+            self.arriving.as_ref().and_then(|a| a.warp.as_ref()).map_or(1., |w| 1. - (w.elapsed() / 0.25).min(1.));
         div()
+            .relative()
             .size_full()
             .flex()
-            .child(div().flex_1().h_full().flex().items_center().justify_center().child(self.form(&p, cx)))
-            .child(side)
+            .items_center()
+            .justify_center()
+            .child(div().opacity(fading).child(self.form(&p, cx)))
+            .children(self.arrival(&p, window))
     }
 }

@@ -323,6 +323,9 @@ impl Portal {
             .flex()
             .flex_col()
             .bg(p.panel)
+            // The window's corners don't clip it (chrome.rs).
+            .rounded_tl(crate::chrome::inner_radius(window))
+            .rounded_bl(crate::chrome::inner_radius(window))
             .border_r_1()
             .border_color(p.line)
             .px(px(14.))
