@@ -136,3 +136,18 @@ def test_a_meetings_config_needs_no_account(app, meeting):
     data = app.test_client().get(f"/api/v1/m/{meeting['code']}").get_json()
     assert data["topic"] == "Standup" and data["needsPasscode"] is True and data["signedIn"] is False
     assert app.test_client().get("/api/v1/m/123").status_code == 404
+
+
+def test_settings_hold_what_the_web_sections_show(signed_in):
+    data = signed_in.get("/api/v1/settings").get_json()
+    assert data["account"]["email"] == "admin@example.com" and data["account"]["hostKey"]
+    assert data["defaults"]["join_before_host"] is True and data["prefs"]["mirror"] is True
+    assert data["optionLabels"]["waiting_room"] == "Waiting room" and "UTC" in data["timezones"]
+    users = data["admin"]["users"]
+    assert users[0]["you"] is True and data["admin"]["turnstile"]["on"] is False
+
+
+def test_settings_leave_out_the_admin_sections_for_others(app, admin, second_user):
+    other, token = second_user
+    data = other.get("/api/v1/settings", headers={"Accept": "application/json"}).get_json()
+    assert data["admin"] is None and data["account"]["admin"] is False

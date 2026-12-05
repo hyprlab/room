@@ -229,3 +229,60 @@ pub fn error_line(p: &Palette, text: impl Into<SharedString>) -> Div {
 pub fn card(p: &Palette) -> Div {
     div().rounded(px(14.)).bg(p.surface).border_1().border_color(p.line)
 }
+
+/// A check box with its label, as the web app's settings rows (`.check`).
+pub fn check(p: &Palette, id: impl Into<ElementId>, text: impl Into<SharedString>, on: bool) -> Stateful<Div> {
+    let tick = div()
+        .size(px(17.))
+        .flex_none()
+        .rounded(px(4.))
+        .border_1()
+        .border_color(if on { p.accent } else { p.line_strong })
+        .when(on, |d| d.bg(p.accent))
+        .when(!on, |d| d.bg(p.field))
+        .flex()
+        .items_center()
+        .justify_center()
+        .when(on, |d| d.child(icon("tick", 13., p.accent_ink)));
+    div()
+        .id(id)
+        .flex()
+        .items_center()
+        .gap(px(11.))
+        .py(px(6.))
+        .cursor_pointer()
+        .text_size(px(14.5))
+        .text_color(p.muted)
+        .child(tick)
+        .child(text.into())
+}
+
+/// A closed drop-down, as a field: what is chosen, and the arrow.
+pub fn select_box(p: &Palette, id: impl Into<ElementId>, text: impl Into<SharedString>, open: bool) -> Stateful<Div> {
+    div()
+        .id(id)
+        .h(px(42.))
+        .px(px(14.))
+        .rounded(px(10.))
+        .bg(p.field)
+        .border_1()
+        .border_color(if open { p.accent } else { p.line })
+        .flex()
+        .items_center()
+        .justify_between()
+        .gap(px(8.))
+        .cursor_pointer()
+        .text_size(px(14.5))
+        .child(div().truncate().child(text.into()))
+        .child(icon(if open { "chevron-up" } else { "chevron-down" }, 16., p.muted))
+}
+
+/// A heading over a group of settings (`.setting-label`).
+pub fn setting_label(p: &Palette, text: impl Into<SharedString>) -> Div {
+    label(p, text).mt(px(18.)).mb(px(6.))
+}
+
+/// A line of small print under a setting (`.hint`).
+pub fn hint(p: &Palette, text: impl Into<SharedString>) -> Div {
+    div().text_size(px(13.)).text_color(p.faint).child(text.into())
+}

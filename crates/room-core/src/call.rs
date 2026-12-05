@@ -408,6 +408,14 @@ impl Call {
         audio.playout_devices().map(|d| (d.id.as_str().to_owned(), d.name.clone())).collect()
     }
 
+    /// WebRTC's processing of the microphone, as Settings chose it.
+    pub fn set_processing(&self, noise: bool, echo: bool, gain: bool) {
+        let Some(audio) = &self.audio else { return };
+        let _ = audio.set_noise_suppression(noise, false);
+        let _ = audio.set_echo_cancellation(echo, false);
+        let _ = audio.set_auto_gain_control(gain, false);
+    }
+
     pub fn use_microphone(&self, id: &str) -> Result<(), String> {
         let _runtime = crate::rt::runtime().enter();
         let audio = self.audio.as_ref().ok_or("No audio")?;

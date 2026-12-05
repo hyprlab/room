@@ -9,7 +9,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use livekit::webrtc::native::yuv_helper;
-use livekit::webrtc::video_frame::{I420Buffer, VideoFrame, VideoRotation};
+use livekit::webrtc::video_frame::{I420Buffer, VideoBuffer, VideoFrame, VideoRotation};
 use livekit::webrtc::video_source::VideoResolution;
 use livekit::webrtc::video_source::native::NativeVideoSource;
 
@@ -82,7 +82,8 @@ impl Drop for Camera {
 }
 
 /// Starts the camera `id` (the first one when None) into `preview`.
-pub fn start(id: Option<&str>, preview: Arc<Feed>, mirror: bool) -> Result<Camera, String> {
+/// Without `hd`, pictures are sent no wider than 640, as the web app sends.
+pub fn start(id: Option<&str>, preview: Arc<Feed>, mirror: bool, hd: bool) -> Result<Camera, String> {
     // A video source starts a task of its own on the runtime.
     let _runtime = crate::rt::runtime().enter();
     let cameras = list();
@@ -93,7 +94,7 @@ pub fn start(id: Option<&str>, preview: Arc<Feed>, mirror: bool) -> Result<Camer
     let stop = Arc::new(AtomicBool::new(false));
     let mirror = Arc::new(AtomicBool::new(mirror));
     let source = NativeVideoSource::new(VideoResolution { width: 1280, height: 720 }, false);
-    let run = Runner { source: source.clone(), preview, stop: stop.clone(), mirror: mirror.clone() };
+    let run = Runner { source: source.clone(), preview, stop: stop.clone(), mirror: mirror.clone(), hd };
     if chosen.id == FAKE {
         std::thread::Builder::new().name("room-camera".into()).spawn(move || run.fake()).map_err(|e| e.to_string())?;
     } else {
@@ -114,10 +115,18 @@ struct Runner {
     preview: Arc<Feed>,
     stop: Arc<AtomicBool>,
     mirror: Arc<AtomicBool>,
+    hd: bool,
 }
+
+/// The widest picture sent without HD video.
+const SD_WIDTH: u32 = 640;
 
 impl Runner {
     fn send(&self, mut i420: I420Buffer, started: Instant) {
+        if !self.hd && i420.width() > SD_WIDTH {
+            let height = ((i420.height() * SD_WIDTH / i420.width()) & !1).max(2);
+            i420 = i420.scale(SD_WIDTH as i32, height as i32);
+        }
         self.preview.put_i420(&mut i420, TILE_WIDTH, self.mirror.load(Ordering::Relaxed));
         let frame = VideoFrame {
             rotation: VideoRotation::VideoRotation0,

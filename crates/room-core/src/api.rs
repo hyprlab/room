@@ -259,6 +259,26 @@ impl Server {
         resp.text().await.map_err(|_| ApiError::Unreachable)
     }
 
+    /// The settings window's sections; changes go through `post_value`
+    /// to the web app's own routes (/settings, /account/..., /admin/...).
+    pub async fn settings(&self) -> ApiResult<crate::models::Settings> {
+        self.get("/api/v1/settings").await
+    }
+
+    /// A file sent as a form's `field`, as the web app's pickers send them.
+    pub async fn upload(&self, path: &str, field: &str, name: &str, mime: &str, bytes: Vec<u8>) -> ApiResult<Value> {
+        if self.csrf.lock().is_empty() {
+            self.hello().await?;
+        }
+        let part = reqwest::multipart::Part::bytes(bytes)
+            .file_name(name.to_owned())
+            .mime_str(mime)
+            .map_err(|_| ApiError::Refused("That file can't be sent.".into(), 0))?;
+        let form = reqwest::multipart::Form::new().part(field.to_owned(), part);
+        let token = self.csrf.lock().clone();
+        self.send(self.http.post(self.absolute(path)).header("X-CSRF", token).multipart(form)).await
+    }
+
     /// A file only a signed-in account may fetch, such as a recording.
     pub async fn download(&self, path: &str) -> ApiResult<Vec<u8>> {
         let mut req = self.http.get(self.absolute(path)).timeout(Duration::from_secs(3600));

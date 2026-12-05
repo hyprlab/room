@@ -5,7 +5,7 @@
 //! Reactions and More, and Leave at the end.
 
 use gpui_kit::prelude::*;
-use gpui_kit::{Context, Div, FontWeight, Hsla, Stateful, Window, div, px};
+use gpui_kit::{Context, Div, FontWeight, Hsla, Pixels, Stateful, Window, div, px};
 
 use super::{MeetingView, Panel, Pop, View};
 use crate::chrome::WindowBar;
@@ -93,7 +93,7 @@ impl MeetingView {
         if h > 0 { format!("{h}:{m:02}:{s:02}") } else { format!("{m:02}:{s:02}") }
     }
 
-    pub fn top_bar(&self, p: &Palette, cx: &mut Context<Self>) -> WindowBar {
+    pub fn top_bar(&self, p: &Palette, corner: Pixels, cx: &mut Context<Self>) -> WindowBar {
         let chip = |glyph: &str, text: &str, ink: Hsla| {
             div()
                 .flex()
@@ -157,6 +157,7 @@ impl MeetingView {
             .px(px(8.))
             .gap(px(10.))
             .bg(p.panel)
+            .rounded_t(corner)
             .border_b_1()
             .border_color(p.line)
             .text_color(p.ink)
@@ -207,7 +208,7 @@ impl MeetingView {
             )
     }
 
-    pub fn toolbar(&self, p: &Palette, cx: &mut Context<Self>) -> Div {
+    pub fn toolbar(&self, p: &Palette, corner: Pixels, cx: &mut Context<Self>) -> Div {
         let count = self.people.len().to_string();
         let waiting = (!self.waiting.is_empty() && self.is_host()).then(|| self.waiting.len().to_string());
         let unread = (self.unread > 0).then(|| self.unread.to_string());
@@ -266,7 +267,14 @@ impl MeetingView {
             .text_size(px(14.))
             .cursor_pointer()
             .hover(|s| s.opacity(0.92))
-            .on_click(cx.listener(|this, _, window, cx| this.open_pop(Pop::Leave, window, cx)))
+            .on_click(cx.listener(|this, _, window, cx| {
+                // Ask first, unless Settings says not to; a host always has End to choose.
+                if this.choices.confirm_leave || this.is_host() {
+                    this.open_pop(Pop::Leave, window, cx)
+                } else {
+                    this.leave(false, window, cx)
+                }
+            }))
             .child(if self.is_owner_host() { "End" } else { "Leave" });
         div()
             .h(px(BAR_H))
@@ -276,6 +284,7 @@ impl MeetingView {
             .gap(px(10.))
             .px(px(14.))
             .bg(p.panel)
+            .rounded_b(corner)
             .border_t_1()
             .border_color(p.line)
             .text_color(p.ink)

@@ -54,7 +54,7 @@ impl Render for MeetingView {
                     .size_full()
                     .flex()
                     .flex_col()
-                    .child(self.top_bar(&p, cx))
+                    .child(self.top_bar(&p, crate::chrome::inner_radius(window), cx))
                     .child(
                         div()
                             .flex_1()
@@ -64,7 +64,7 @@ impl Render for MeetingView {
                             .child(self.stage(&p, stage_w, h - TOP_H - BAR_H, cx))
                             .children(panel),
                     )
-                    .child(self.toolbar(&p, cx))
+                    .child(self.toolbar(&p, crate::chrome::inner_radius(window), cx))
                     .into_any_element()
             }
             Phase::Loading => div()

@@ -14,7 +14,7 @@ use crate::join_dialog::{JoinDialog, JoinEvent};
 use crate::palette::{Palette, palette};
 use crate::portal::{Portal, PortalEvent};
 use crate::schedule_dialog::{ScheduleDialog, ScheduleEvent};
-use crate::settings_dialog::{SettingsDialog, SettingsEvent};
+use crate::settings::{SettingsDialog, SettingsEvent};
 use crate::sign_in::{SignIn, SignInEvent};
 use crate::store::{Account, saved, update};
 use crate::ui::{logo, primary};
@@ -212,7 +212,7 @@ impl RoomApp {
             .justify_center()
             .gap(px(14.))
             .child(logo(44., p))
-            .child(div().mb(px(26.)).text_size(px(15.)).text_color(p.muted).child("Video meetings on your own server"))
+            .child(div().mb(px(26.)).text_size(px(15.)).text_color(p.muted).child("Self-hosted video meetings"))
             .child(join)
             .child(sign_in)
             .child(div().mt(px(30.)).flex().gap(px(16.)).items_center().child(settings).child(
@@ -221,7 +221,7 @@ impl RoomApp {
             .into_any_element()
     }
 
-    fn dialog_layer(&self, p: &Palette, cx: &mut Context<Self>) -> Option<AnyElement> {
+    fn dialog_layer(&self, p: &Palette, corner: gpui_kit::Pixels, cx: &mut Context<Self>) -> Option<AnyElement> {
         let dialog = self.dialog.as_ref()?;
         let weak = cx.entity().downgrade();
         let close = move |_: &mut gpui_kit::Window, cx: &mut gpui_kit::App| {
@@ -235,7 +235,7 @@ impl RoomApp {
             Dialog::Schedule(d) => div().child(d.clone()),
             Dialog::Settings(d) => div().child(d.clone()),
         };
-        Some(crate::modal::layer(p, &self.focus, close, card))
+        Some(crate::modal::layer(p, corner, &self.focus, close, card))
     }
 }
 
@@ -265,7 +265,7 @@ impl Render for RoomApp {
             .when(corner > px(0.), |d| d.border_1().border_color(p.line_strong))
             .child(main)
             .when(framed, |d| d.child(div().absolute().top_0().left_0().right_0().child(bar)))
-            .children(self.dialog_layer(&p, cx))
+            .children(self.dialog_layer(&p, crate::chrome::inner_radius(window), cx))
     }
 }
 

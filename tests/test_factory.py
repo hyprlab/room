@@ -58,7 +58,7 @@ def test_the_globals_every_template_reads(app):
             "{{ app_changelog()[0].version }}"
         )
     assert out == (
-        f"Room|Self-hosted video meetings for up to 50 people.|{room.__version__}|room|"
+        f"Room|Self-hosted video meetings|{room.__version__}|room|"
         f"https://github.com/hyprlab/room|True||32|{room.__version__}"
     )
 
@@ -126,7 +126,7 @@ def test_flags(config, raw, on):
 def test_defaults(config, tmp_path):
     module = config()
     cfg = module.Config
-    assert (cfg.APP_NAME, cfg.APP_TAGLINE) == ("Room", "Self-hosted video meetings for up to 50 people.")
+    assert (cfg.APP_NAME, cfg.APP_TAGLINE) == ("Room", "Self-hosted video meetings")
     assert cfg.SOURCE_URL == "https://github.com/hyprlab/room"
     assert (cfg.TRUST_PROXY, cfg.WORKER_MINUTES, cfg.MAX_PARTICIPANTS) == (0, 15, 50)
     assert (cfg.LIVEKIT_API_URL, cfg.LIVEKIT_API_KEY, cfg.LIVEKIT_SIGNAL_PORT) == (

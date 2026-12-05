@@ -3,7 +3,7 @@
 
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Div, FocusHandle, FontWeight, KeyDownEvent, MouseButton, SharedString, Window, div, px,
+    AnyElement, App, Div, FocusHandle, FontWeight, KeyDownEvent, MouseButton, Pixels, SharedString, Window, div, px,
 };
 
 use crate::palette::Palette;
@@ -64,6 +64,7 @@ pub fn dialog(
 /// The dimmed layer over the whole window, holding `card` in its middle.
 pub fn layer(
     p: &Palette,
+    corner: Pixels,
     focus: &FocusHandle,
     close: impl Fn(&mut Window, &mut App) + Clone + 'static,
     card: Div,
@@ -72,6 +73,7 @@ pub fn layer(
     let layer = div()
         .absolute()
         .inset_0()
+        .rounded(corner)
         .bg(p.scrim)
         .flex()
         .items_center()

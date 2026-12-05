@@ -15,7 +15,10 @@ use crate::store::prefs;
 
 impl MeetingView {
     pub fn join(&mut self, cx: &mut Context<Self>) {
-        let name = self.name_input.as_ref().map(|i| i.read(cx).value().trim().to_owned()).unwrap_or_default();
+        let name = match &self.name_input {
+            Some(input) => input.read(cx).value().trim().to_owned(),
+            None => self.target.name.clone(),
+        };
         if name.is_empty() {
             self.error = Some("Enter your name to join.".into());
             return cx.notify();
@@ -130,11 +133,13 @@ impl MeetingView {
         let (mic, camera) = (self.want_mic, if self.want_cam { self.preview.take() } else { None });
         self.preview = None;
         let mic_device = prefs(cx).microphone;
+        let c = self.choices.clone();
         cx.spawn(async move |this, cx| {
             let result = io(async move {
                 if let Some(id) = mic_device {
                     let _ = call.use_microphone(&id);
                 }
+                call.set_processing(c.noise_suppression, c.echo_cancellation, c.auto_gain);
                 if let Some(camera) = camera {
                     call.publish_camera(camera).await?;
                 }
@@ -193,11 +198,11 @@ impl MeetingView {
     /// Starts (or switches to) the camera `id`.
     pub fn use_camera(&mut self, id: Option<String>, cx: &mut Context<Self>) {
         let Some(call) = self.call.clone() else { return };
-        let (feed, mirror) = (self.self_view.clone(), prefs(cx).mirror);
+        let (feed, mirror, hd) = (self.self_view.clone(), self.choices.mirror, self.choices.hd);
         self.run(
             async move {
                 call.stop_camera().await;
-                let camera = room_core::camera::start(id.as_deref(), feed, mirror)?;
+                let camera = room_core::camera::start(id.as_deref(), feed, mirror, hd)?;
                 call.publish_camera(camera).await
             },
             cx,

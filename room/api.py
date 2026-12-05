@@ -164,3 +164,7 @@ def meeting(code):
     found = meeting_by_code(code)
     browser_key()
     return jsonify(client_config(found))
+
+
+# The settings window's answer joins this blueprint.
+from . import api_settings  # noqa: E402, F401

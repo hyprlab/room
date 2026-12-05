@@ -11,7 +11,6 @@ use super::{MeetingView, View};
 use crate::palette::Palette;
 use crate::ui::{avatar, icon};
 
-pub const PER_PAGE: usize = 25;
 const GAP: f32 = 8.;
 
 /// The tile size for `n` tiles in `w` by `h`: the columns that make them
@@ -41,13 +40,14 @@ impl MeetingView {
     }
 
     pub fn page_of<'a>(&self, tiles: &[&'a Person]) -> Vec<&'a Person> {
-        let pages = tiles.len().div_ceil(PER_PAGE).max(1);
+        let pages = tiles.len().div_ceil(self.choices.per_page).max(1);
         let page = self.page.min(pages - 1);
-        tiles.iter().skip(page * PER_PAGE).take(PER_PAGE).copied().collect()
+        let per = self.choices.per_page;
+        tiles.iter().skip(page * per).take(per).copied().collect()
     }
 
     pub fn pages(&self) -> usize {
-        self.tiles().len().div_ceil(PER_PAGE).max(1)
+        self.tiles().len().div_ceil(self.choices.per_page).max(1)
     }
 
     /// Someone sharing their screen, spotlighted first.
@@ -137,7 +137,7 @@ impl MeetingView {
             .border_2()
             .border_color(if person.speaking { p.accent } else { p.tile_line })
             .child(face)
-            .child(plate)
+            .when(self.choices.show_names || !person.mic_on, |d| d.child(plate))
             .children(hand)
             .children(reaction.or(feedback))
     }

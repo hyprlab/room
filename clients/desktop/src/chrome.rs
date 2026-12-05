@@ -37,6 +37,14 @@ pub fn radius(window: &Window) -> Pixels {
     if drawn_by_app(window) && !window.is_maximized() && !window.is_fullscreen() { px(RADIUS) } else { px(0.) }
 }
 
+/// The radius of what lies inside the frame's one-pixel outline: anything
+/// with a background that reaches a corner takes it, since a parent's round
+/// corners don't clip its children.
+pub fn inner_radius(window: &Window) -> Pixels {
+    let r = radius(window);
+    if r > px(1.) { r - px(1.) } else { px(0.) }
+}
+
 thread_local! {
     /// A press on a drag region that hasn't moved yet.
     static PRESSED: Cell<bool> = const { Cell::new(false) };

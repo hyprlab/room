@@ -6,6 +6,8 @@
 #![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
 
 mod app;
+#[cfg(target_os = "linux")]
+mod appimage;
 mod assets;
 mod chrome;
 mod home_page;
@@ -16,16 +18,21 @@ mod modal;
 mod palette;
 mod portal;
 mod schedule_dialog;
-mod settings_dialog;
+mod settings;
 mod sign_in;
 mod store;
 mod ui;
+mod warp;
 
 use gpui_kit::component::TitleBar;
 use gpui_kit::{AppContext, Bounds, TitlebarOptions, WindowBounds, WindowDecorations, WindowOptions, px, size};
 use room_core::accounts::Saved;
 
 fn main() {
+    // Its icon in the desktop's list of apps, for an AppImage, which no
+    // package installs.
+    #[cfg(target_os = "linux")]
+    appimage::integrate();
     gpui_kit::application().with_assets(assets::Assets).run(|cx| {
         gpui_kit::init(cx);
         cx.set_app_identity("org.hyprlab.Room", "Room");
