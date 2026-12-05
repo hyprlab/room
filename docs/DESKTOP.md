@@ -26,9 +26,18 @@ Linux comes first, as an AppImage; other systems follow from the same code.
   Recordings downloads a recording to the Downloads folder.
 - **Schedule** a meeting: topic, date, time and length in this computer's
   time zone, or no set time; the passcode; the waiting room.
-- **Settings**: the theme (dark by default, light, or the computer's), the
-  camera, microphone and speaker, how to join (muted, video off, mirrored),
-  the account.
+- **Settings**, the web app's two-pane window with its sections: Account
+  (picture, name, timezone, personal room and host key, password), Meetings
+  (how new meetings start out), Audio & video (this computer's camera,
+  microphone and speaker, then the account's preferences), Appearance,
+  Keyboard shortcuts, and for admins Admin (registration, the instance,
+  users) and Security (Turnstile, turned on on the website, since its
+  challenge needs a browser); About, with the changelog built in. All but
+  the devices are the account's, saved on the server, and meetings in the
+  app follow them (`meeting/choices.rs`): joining muted or without video,
+  the preview, asking before leaving, mirror, HD, names on video, hiding
+  self or non-video tiles, people per page, and the microphone's
+  processing.
 - **A meeting** opens in its own window:
   - the preview: the camera, the microphone and camera to join with, the
     name, the passcode when the link didn't carry it;
@@ -75,6 +84,7 @@ clients/desktop/            the app (binary `room`)
   src/app.rs                the main window: first screen, sign-in, portal, dialogs
   src/portal.rs             the sidebar and top bar; home_page.rs, lists.rs
   src/meeting/              the meeting window, one file per concern
+  src/settings/             the settings window, a file per group of sections
   src/warp.rs               the way in after a sign-in
   src/appimage.rs           an AppImage's desktop file and icon, written at start
   assets/                   Inter, the icons (dev/icons.py), the logo, the emoji font

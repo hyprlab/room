@@ -14,7 +14,7 @@ use crate::join_dialog::{JoinDialog, JoinEvent};
 use crate::palette::{Palette, palette};
 use crate::portal::{Portal, PortalEvent};
 use crate::schedule_dialog::{ScheduleDialog, ScheduleEvent};
-use crate::settings_dialog::{SettingsDialog, SettingsEvent};
+use crate::settings::{SettingsDialog, SettingsEvent};
 use crate::sign_in::{SignIn, SignInEvent};
 use crate::store::{Account, saved, update};
 use crate::ui::{logo, primary};

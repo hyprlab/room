@@ -13,7 +13,8 @@ All notable changes to Room are documented here. The format follows
 
 ### Changed
 - Desktop app: signing in shows the form alone, then plays the web app's way in, a tunnel of video tiles toward the light
-- Desktop app: a new app icon, which an AppImage now also gives the desktop's app list and its windows
+- Desktop app: a new app icon, which an AppImage now also gives the desktop's app list and its windows, from its first start
+- Desktop app: Settings has every section the web app's has, with the same choices, saved to the account; meetings in the app follow the Audio & video preferences
 
 ### Fixed
 - Joining a meeting no longer fails now and then with a server error when someone connects at the same moment as another change to the meeting

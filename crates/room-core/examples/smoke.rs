@@ -42,7 +42,7 @@ async fn run(url: String, mode: String, a: String, b: String, seconds: u64) {
     let (call, mut events) =
         call::connect(&server.signal_url(config.signal_port), &entry.token, feed.clone()).await.unwrap();
     server.presence(&code, true).await.unwrap();
-    let camera = room_core::camera::start(None, feed.clone(), true).unwrap();
+    let camera = room_core::camera::start(None, feed.clone(), true, true).unwrap();
     call.publish_camera(camera).await.unwrap();
     println!("mic: {:?}", call.set_mic(true).await);
     let end = tokio::time::Instant::now() + Duration::from_secs(seconds);

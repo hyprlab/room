@@ -14,16 +14,16 @@ const APP_ID: &str = "org.hyprlab.Room";
 const ENTRY: &str = include_str!("../packaging/linux/org.hyprlab.Room.desktop");
 const ICON: &[u8] = include_bytes!("../assets/img/icon-512.png");
 
-/// Writes the desktop file and icon in the background, if this is an AppImage.
+/// Writes the desktop file and icon, if this is an AppImage. Before the
+/// first window: GNOME matches a window to its app when the window appears,
+/// and one that appears first keeps a generic icon.
 pub fn integrate() {
     let Some(image) = std::env::var_os("APPIMAGE").map(PathBuf::from) else {
         return;
     };
-    std::thread::spawn(move || {
-        if let Err(err) = write_files(&image) {
-            eprintln!("room: couldn't add Room to the desktop's apps: {err}");
-        }
-    });
+    if let Err(err) = write_files(&image) {
+        eprintln!("room: couldn't add Room to the desktop's apps: {err}");
+    }
 }
 
 fn write_files(image: &Path) -> std::io::Result<()> {
@@ -36,8 +36,10 @@ fn write_files(image: &Path) -> std::io::Result<()> {
     write_if_changed(&icon, ICON)?;
     outdate_cache(&theme, &icon)?;
     if write_if_changed(&apps.join(format!("{APP_ID}.desktop")), entry(image).as_bytes())? {
-        // Desktops that lack the tool read the folder.
-        let _ = std::process::Command::new("update-desktop-database").arg(&apps).status();
+        // Desktops that lack the tool read the folder; it needn't hold up the window.
+        std::thread::spawn(move || {
+            let _ = std::process::Command::new("update-desktop-database").arg(&apps).status();
+        });
     }
     Ok(())
 }

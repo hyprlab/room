@@ -18,7 +18,7 @@ mod modal;
 mod palette;
 mod portal;
 mod schedule_dialog;
-mod settings_dialog;
+mod settings;
 mod sign_in;
 mod store;
 mod ui;

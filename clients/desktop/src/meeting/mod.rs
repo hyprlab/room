@@ -7,6 +7,7 @@
 
 mod actions;
 mod bar;
+mod choices;
 mod events;
 mod menus;
 mod panels;
@@ -31,6 +32,7 @@ use room_core::models::{ChatMessage, MeetingConfig, Waiting};
 use room_core::protocol::Meta;
 use room_core::rt::io;
 
+use self::choices::Choices;
 use crate::store::prefs;
 
 /// Which meeting to join, on which server, as whom.
@@ -97,6 +99,8 @@ pub struct MeetingView {
     name_input: Option<Entity<InputState>>,
     pass_input: Option<Entity<InputState>>,
     chat_input: Option<Entity<InputState>>,
+    /// The preferences it runs with (choices.rs).
+    pub choices: Choices,
     pub want_mic: bool,
     pub want_cam: bool,
     preview: Option<Camera>,
@@ -186,7 +190,7 @@ impl Drop for MeetingView {
 
 impl MeetingView {
     fn new(target: Target, _: &mut Window, cx: &mut Context<Self>) -> Self {
-        let chosen = prefs(cx);
+        let choices = Choices::local(&prefs(cx));
         let mut view = Self {
             target,
             config: None,
@@ -195,8 +199,8 @@ impl MeetingView {
             name_input: None,
             pass_input: None,
             chat_input: None,
-            want_mic: !chosen.join_muted,
-            want_cam: !chosen.join_video_off,
+            want_mic: !choices.mute_on_join,
+            want_cam: !choices.video_off_on_join,
             preview: None,
             self_view: Feed::new(),
             call: None,
@@ -214,8 +218,9 @@ impl MeetingView {
             notices: Vec::new(),
             asked: None,
             last_speaker: None,
-            hide_self: chosen.hide_self,
-            hide_no_video: chosen.hide_no_video,
+            hide_self: choices.hide_self,
+            hide_no_video: choices.hide_non_video,
+            choices,
             images: HashMap::new(),
             focus: cx.focus_handle(),
             _subs: Vec::new(),
@@ -236,16 +241,7 @@ impl MeetingView {
             .await;
             let _ = this.update(cx, |this, cx| {
                 match found {
-                    Ok(config) => {
-                        let video_allowed = if config.owner { config.host_video } else { config.participant_video };
-                        this.want_cam &= video_allowed;
-                        this.want_mic &= !config.mute_on_entry || config.owner;
-                        this.config = Some(config);
-                        this.phase = Phase::Prejoin;
-                        if this.want_cam {
-                            this.start_preview(cx);
-                        }
-                    }
+                    Ok(config) => this.loaded(config, cx),
                     Err(err) => this.phase = Phase::Ended("This meeting can't be opened".into(), err.to_string()),
                 }
                 cx.notify();
@@ -254,9 +250,32 @@ impl MeetingView {
         .detach();
     }
 
+    /// The meeting known: how to join it, by the preferences it brings, and
+    /// straight in when the preview is turned off and nothing is missing.
+    fn loaded(&mut self, config: room_core::models::MeetingConfig, cx: &mut Context<Self>) {
+        let c = Choices::new(&config, &prefs(cx));
+        let video_allowed = if config.owner { config.host_video } else { config.participant_video };
+        self.want_cam = !c.video_off_on_join && video_allowed;
+        self.want_mic = c.join_audio && !c.mute_on_join && (!config.mute_on_entry || config.owner);
+        (self.hide_self, self.hide_no_video) = (c.hide_self, c.hide_non_video);
+        let straight_in = !c.always_preview
+            && !self.target.name.is_empty()
+            && (!config.needs_passcode || !self.target.passcode.is_empty());
+        self.choices = c;
+        self.config = Some(config);
+        self.phase = Phase::Prejoin;
+        if self.want_cam {
+            self.start_preview(cx);
+        }
+        if straight_in {
+            self.join(cx);
+        }
+    }
+
     pub fn start_preview(&mut self, cx: &mut Context<Self>) {
         let chosen = prefs(cx);
-        match room_core::camera::start(chosen.camera.as_deref(), self.self_view.clone(), chosen.mirror) {
+        let (mirror, hd) = (self.choices.mirror, self.choices.hd);
+        match room_core::camera::start(chosen.camera.as_deref(), self.self_view.clone(), mirror, hd) {
             Ok(camera) => self.preview = Some(camera),
             Err(err) => {
                 self.want_cam = false;

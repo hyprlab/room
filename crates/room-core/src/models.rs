@@ -190,3 +190,70 @@ mod tests {
         assert!(local("not a time").is_none());
     }
 }
+
+/// What the settings window shows (`GET /api/v1/settings`).
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Settings {
+    pub account: SettingsAccount,
+    /// How new meetings start out, by option (options.py OPTIONS).
+    pub defaults: serde_json::Map<String, Value>,
+    /// The person's meeting preferences (options.py PREFS).
+    pub prefs: serde_json::Map<String, Value>,
+    pub option_labels: std::collections::HashMap<String, String>,
+    pub pref_labels: std::collections::HashMap<String, String>,
+    pub timezones: Vec<String>,
+    pub admin: Option<AdminSettings>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SettingsAccount {
+    pub id: i64,
+    pub name: String,
+    pub email: String,
+    pub admin: bool,
+    #[serde(default)]
+    pub avatar: String,
+    #[serde(default)]
+    pub theme: String,
+    #[serde(default)]
+    pub timezone: String,
+    #[serde(default)]
+    pub pmi: String,
+    #[serde(default)]
+    pub host_key: String,
+    #[serde(default)]
+    pub since: String,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AdminSettings {
+    pub registration: bool,
+    pub worker_minutes: i64,
+    pub max_participants: i64,
+    pub users: Vec<AdminUser>,
+    pub turnstile: Turnstile,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct AdminUser {
+    pub id: i64,
+    pub name: String,
+    pub email: String,
+    pub admin: bool,
+    pub joined: String,
+    pub meetings: i64,
+    pub you: bool,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct Turnstile {
+    pub on: bool,
+    pub source: Option<String>,
+    #[serde(default)]
+    pub site_key: String,
+    #[serde(default)]
+    pub secret_hint: String,
+}

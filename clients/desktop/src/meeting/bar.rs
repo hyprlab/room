@@ -267,7 +267,14 @@ impl MeetingView {
             .text_size(px(14.))
             .cursor_pointer()
             .hover(|s| s.opacity(0.92))
-            .on_click(cx.listener(|this, _, window, cx| this.open_pop(Pop::Leave, window, cx)))
+            .on_click(cx.listener(|this, _, window, cx| {
+                // Ask first, unless Settings says not to; a host always has End to choose.
+                if this.choices.confirm_leave || this.is_host() {
+                    this.open_pop(Pop::Leave, window, cx)
+                } else {
+                    this.leave(false, window, cx)
+                }
+            }))
             .child(if self.is_owner_host() { "End" } else { "Leave" });
         div()
             .h(px(BAR_H))
