@@ -1,0 +1,192 @@
+//! What the server answers, as the API sends it (docs/API.md). Times are
+//! UTC in ISO 8601; `local` shows them on this computer's clock.
+
+use chrono::{DateTime, Local, Utc};
+use serde::Deserialize;
+use serde_json::Value;
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct Hello {
+    pub app: String,
+    pub name: String,
+    pub version: String,
+    pub csrf: String,
+    pub me: Option<Me>,
+    pub registration: bool,
+    pub setup: bool,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct Me {
+    pub id: i64,
+    pub name: String,
+    pub email: String,
+    pub admin: bool,
+    #[serde(default)]
+    pub avatar: String,
+    #[serde(default)]
+    pub theme: String,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Meeting {
+    pub id: i64,
+    pub code: String,
+    pub pretty: String,
+    pub topic: String,
+    #[serde(default)]
+    pub agenda: String,
+    pub kind: String,
+    pub start: Option<String>,
+    pub duration: i64,
+    #[serde(default)]
+    pub recurrence: String,
+    #[serde(default)]
+    pub passcode: String,
+    pub url: String,
+    #[serde(default)]
+    pub live: bool,
+    /// When this occurrence starts, in the Home and Upcoming lists.
+    pub at: Option<String>,
+}
+
+impl Meeting {
+    pub fn starts(&self) -> Option<DateTime<Local>> {
+        local(self.at.as_deref().or(self.start.as_deref())?)
+    }
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct Home {
+    pub me: Me,
+    pub upcoming: Vec<Meeting>,
+    pub anytime: Vec<Meeting>,
+    pub personal: Meeting,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct MeetingList {
+    #[serde(default)]
+    pub meetings: Vec<Meeting>,
+    #[serde(default)]
+    pub sessions: Vec<PastSession>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PastSession {
+    pub id: i64,
+    pub meeting_id: i64,
+    pub topic: String,
+    pub started: String,
+    pub seconds: i64,
+    pub people: i64,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct Recording {
+    pub token: String,
+    pub topic: String,
+    pub by: String,
+    pub created: String,
+    pub seconds: i64,
+    pub size: i64,
+    pub status: String,
+    pub url: String,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct Recordings {
+    pub recordings: Vec<Recording>,
+}
+
+/// What the meeting page is given (`GET /api/v1/m/<code>`).
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MeetingConfig {
+    pub code: String,
+    pub pretty: String,
+    pub topic: String,
+    pub host: String,
+    pub needs_passcode: bool,
+    pub owner: bool,
+    pub signed_in: bool,
+    pub name: String,
+    pub signal_port: u16,
+    pub host_video: bool,
+    pub participant_video: bool,
+    pub mute_on_entry: bool,
+    #[serde(default)]
+    pub prefs: Value,
+}
+
+/// The answer to join, lobby and token: in (with the LiveKit token),
+/// waiting, waiting for the host, ended or turned away.
+#[derive(Clone, Debug, Deserialize)]
+pub struct Entry {
+    pub state: String,
+    #[serde(default)]
+    pub token: String,
+    #[serde(default)]
+    pub room: String,
+    #[serde(default)]
+    pub identity: String,
+    #[serde(default)]
+    pub message: String,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChatMessage {
+    pub id: i64,
+    pub from: String,
+    pub from_name: String,
+    pub to: String,
+    #[serde(default)]
+    pub to_name: String,
+    pub body: String,
+    #[serde(default)]
+    pub deleted: bool,
+    #[serde(default)]
+    pub reactions: Value,
+    pub file: Option<ChatFile>,
+    pub at: String,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct ChatFile {
+    pub name: String,
+    pub size: i64,
+    pub url: String,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct ChatHistory {
+    pub messages: Vec<ChatMessage>,
+}
+
+/// Someone in the waiting room, as the host's list has them.
+#[derive(Clone, Debug, Deserialize)]
+pub struct Waiting {
+    pub identity: String,
+    pub name: String,
+}
+
+/// An ISO time from the server on this computer's clock.
+pub fn local(iso: &str) -> Option<DateTime<Local>> {
+    let fixed = if iso.ends_with('Z') || iso.contains('+') { iso.to_owned() } else { format!("{iso}Z") };
+    DateTime::parse_from_rfc3339(&fixed).ok().map(|t| t.with_timezone(&Utc).with_timezone(&Local))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::local;
+
+    #[test]
+    fn reads_the_servers_times() {
+        assert!(local("2026-12-05T10:00:00Z").is_some());
+        assert!(local("2026-12-05T10:00:00.123456Z").is_some());
+        assert!(local("not a time").is_none());
+    }
+}

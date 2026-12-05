@@ -60,3 +60,31 @@ def test_documentation_check_passes():
         [sys.executable, str(ROOT / "tools" / "check-docs.py")], capture_output=True, text=True
     )
     assert result.returncode == 0, result.stderr
+
+
+# ———— the desktop app's version ————
+
+
+def cargo_version(root: Path) -> str:
+    import re
+
+    text = (root / "Cargo.toml").read_text(encoding="utf-8")
+    return re.search(r'\[workspace\.package\]\nversion = "([^"]*)"', text).group(1)
+
+
+def test_the_desktop_app_carries_the_servers_version():
+    from room import __version__
+
+    assert cargo_version(ROOT) == __version__
+
+
+def test_cargo_version_sets_the_workspace_and_its_crates(tmp_path):
+    for name in ("Cargo.toml", "Cargo.lock"):
+        (tmp_path / name).write_text((ROOT / name).read_text(encoding="utf-8"), encoding="utf-8")
+    (tmp_path / "tools").mkdir()
+    script = tmp_path / "tools" / "cargo-version.sh"
+    script.write_text((ROOT / "tools" / "cargo-version.sh").read_text(encoding="utf-8"), encoding="utf-8")
+    subprocess.run(["bash", str(script), "9.8.7-beta.1"], check=True)
+    assert cargo_version(tmp_path) == "9.8.7-beta.1"
+    lock = (tmp_path / "Cargo.lock").read_text(encoding="utf-8")
+    assert 'name = "room-desktop"\nversion = "9.8.7-beta.1"' in lock

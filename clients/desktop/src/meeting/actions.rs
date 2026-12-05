@@ -1,0 +1,350 @@
+//! What the person does: joining, the microphone, the camera, sharing, a
+//! raised hand and reactions, chat, the host's controls (one call each to
+//! /api/m/<code>/do, as the web app's), and leaving.
+
+use std::sync::Arc;
+
+use gpui_kit::{ClipboardItem, Context};
+use room_core::call::Call;
+use room_core::models::Entry;
+use room_core::rt::io;
+use serde_json::{Value, json};
+
+use super::{MeetingView, Phase};
+use crate::store::prefs;
+
+impl MeetingView {
+    pub fn join(&mut self, cx: &mut Context<Self>) {
+        let name = self.name_input.as_ref().map(|i| i.read(cx).value().trim().to_owned()).unwrap_or_default();
+        if name.is_empty() {
+            self.error = Some("Enter your name to join.".into());
+            return cx.notify();
+        }
+        if let Some(pass) = &self.pass_input {
+            self.target.passcode = pass.read(cx).value().trim().to_owned();
+        }
+        self.target.name = name;
+        self.error = None;
+        self.phase = Phase::Joining;
+        cx.notify();
+        self.ask_in(cx);
+    }
+
+    /// Asks the server to let me in; answers with the room, the waiting
+    /// room, or waiting for the host, as join.py decides.
+    fn ask_in(&mut self, cx: &mut Context<Self>) {
+        let (server, t) = (self.target.server.clone(), self.target.clone());
+        cx.spawn(async move |this, cx| {
+            let entry = io(async move { server.join(&t.code, &t.name, &t.passcode).await }).await;
+            let _ = this.update(cx, |this, cx| match entry {
+                Ok(entry) => this.entered(entry, cx),
+                Err(err) => {
+                    this.phase = Phase::Prejoin;
+                    this.error = Some(err.to_string());
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
+    }
+
+    pub fn entered(&mut self, entry: Entry, cx: &mut Context<Self>) {
+        match entry.state.as_str() {
+            "in" => self.connect(entry, cx),
+            "waiting" => {
+                self.phase = Phase::Waiting(entry.message);
+                self.wait(cx);
+            }
+            "wait_host" => {
+                self.phase = Phase::WaitHost;
+                self.wait(cx);
+            }
+            "ended" => self.phase = Phase::Ended("This meeting has ended".into(), String::new()),
+            _ => self.phase = Phase::Ended("You can't join this meeting".into(), "The host didn't let you in.".into()),
+        }
+        cx.notify();
+    }
+
+    /// Asks again every few seconds while waiting.
+    fn wait(&mut self, cx: &mut Context<Self>) {
+        let (server, t) = (self.target.server.clone(), self.target.clone());
+        cx.spawn(async move |this, cx| {
+            loop {
+                cx.background_executor().timer(std::time::Duration::from_secs(3)).await;
+                let Ok(phase) = this.update(cx, |this, _| this.phase.clone()) else { return };
+                let (server, t) = (server.clone(), t.clone());
+                let answer = match phase {
+                    Phase::Waiting(_) => io(async move { server.lobby(&t.code).await }).await,
+                    Phase::WaitHost => io(async move { server.join(&t.code, &t.name, &t.passcode).await }).await,
+                    _ => return,
+                };
+                let Ok(entry) = answer else { continue };
+                let unchanged = matches!(
+                    (&phase, entry.state.as_str()),
+                    (Phase::Waiting(_), "waiting") | (Phase::WaitHost, "wait_host")
+                );
+                if !unchanged {
+                    let _ = this.update(cx, |this, cx| this.entered(entry, cx));
+                    return;
+                }
+            }
+        })
+        .detach();
+    }
+
+    /// Into the LiveKit room with the server's token.
+    fn connect(&mut self, entry: Entry, cx: &mut Context<Self>) {
+        let Some(config) = self.config.clone() else { return };
+        let (server, code) = (self.target.server.clone(), self.target.code.clone());
+        let url = server.signal_url(config.signal_port);
+        let feed = self.self_view.clone();
+        self.me = entry.identity.clone();
+        self.phase = Phase::Joining;
+        cx.spawn(async move |this, cx| {
+            let connected = io(async move { room_core::call::connect(&url, &entry.token, feed).await }).await;
+            let _ = this.update(cx, |this, cx| match connected {
+                Ok((call, events)) => {
+                    this.phase = Phase::In;
+                    this.call = Some(call.clone());
+                    this.listen(events, cx);
+                    this.publish_start(call, cx);
+                    let server = server.clone();
+                    room_core::rt::spawn(async move {
+                        let _ = server.presence(&code, true).await;
+                    });
+                    this.load_chat(cx);
+                    cx.notify();
+                }
+                Err(err) => {
+                    this.phase = Phase::Prejoin;
+                    this.error = Some(err);
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
+    }
+
+    /// The microphone and camera as chosen in the preview.
+    fn publish_start(&mut self, call: Arc<Call>, cx: &mut Context<Self>) {
+        let (mic, camera) = (self.want_mic, if self.want_cam { self.preview.take() } else { None });
+        self.preview = None;
+        let mic_device = prefs(cx).microphone;
+        cx.spawn(async move |this, cx| {
+            let result = io(async move {
+                if let Some(id) = mic_device {
+                    let _ = call.use_microphone(&id);
+                }
+                if let Some(camera) = camera {
+                    call.publish_camera(camera).await?;
+                }
+                if mic {
+                    call.set_mic(true).await?;
+                }
+                Ok::<(), String>(())
+            })
+            .await;
+            if let Err(err) = result {
+                let _ = this.update(cx, |this, cx| this.say(err, cx));
+            }
+        })
+        .detach();
+    }
+
+    // ———— microphone, camera, screen ————
+
+    pub fn toggle_mic(&mut self, cx: &mut Context<Self>) {
+        let Some(call) = self.call.clone() else {
+            self.want_mic = !self.want_mic;
+            return cx.notify();
+        };
+        let on = !call.mic_on();
+        if on && !self.is_host() && !self.meta.allowed("allow_unmute") {
+            return self.say("The host has turned off unmuting.", cx);
+        }
+        self.run(async move { call.set_mic(on).await }, cx);
+    }
+
+    pub fn toggle_camera(&mut self, cx: &mut Context<Self>) {
+        let Some(call) = self.call.clone() else {
+            self.want_cam = !self.want_cam;
+            if self.want_cam {
+                self.start_preview(cx)
+            } else {
+                self.stop_preview()
+            }
+            return cx.notify();
+        };
+        if call.camera_on() {
+            return self.run(
+                async move {
+                    call.stop_camera().await;
+                    Ok(())
+                },
+                cx,
+            );
+        }
+        if !self.is_host() && !self.meta.allowed("allow_video") {
+            return self.say("The host has turned off video for participants.", cx);
+        }
+        self.use_camera(prefs(cx).camera, cx);
+    }
+
+    /// Starts (or switches to) the camera `id`.
+    pub fn use_camera(&mut self, id: Option<String>, cx: &mut Context<Self>) {
+        let Some(call) = self.call.clone() else { return };
+        let (feed, mirror) = (self.self_view.clone(), prefs(cx).mirror);
+        self.run(
+            async move {
+                call.stop_camera().await;
+                let camera = room_core::camera::start(id.as_deref(), feed, mirror)?;
+                call.publish_camera(camera).await
+            },
+            cx,
+        );
+    }
+
+    pub fn toggle_share(&mut self, cx: &mut Context<Self>) {
+        let Some(call) = self.call.clone() else { return };
+        if call.sharing() {
+            return self.run(
+                async move {
+                    call.stop_share().await;
+                    Ok(())
+                },
+                cx,
+            );
+        }
+        let only_host = self.meta.state.get("share").and_then(Value::as_str) == Some("host");
+        if only_host && !self.is_host() {
+            return self.say("Only the host can share in this meeting.", cx);
+        }
+        self.run(async move { call.start_share().await }, cx);
+    }
+
+    /// Runs `job` on the network runtime; says what went wrong, if anything.
+    pub fn run<F>(&mut self, job: F, cx: &mut Context<Self>)
+    where
+        F: std::future::Future<Output = Result<(), String>> + Send + 'static,
+    {
+        cx.spawn(async move |this, cx| {
+            let result = io(job).await;
+            let _ = this.update(cx, |this, cx| {
+                if let Err(err) = result {
+                    this.say(err, cx);
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    // ———— the server's actions ————
+
+    /// One action (control.py, moderation.py), its refusal shown.
+    pub fn act(&mut self, action: &'static str, data: Value, cx: &mut Context<Self>) {
+        let (server, code) = (self.target.server.clone(), self.target.code.clone());
+        self.run(async move { server.act(&code, action, data).await.map(|_| ()).map_err(|e| e.to_string()) }, cx);
+    }
+
+    pub fn my_hand(&self) -> bool {
+        self.myself().is_some_and(|p| !p.attrs.hand.is_empty())
+    }
+
+    pub fn react(&mut self, emoji: &str, cx: &mut Context<Self>) {
+        if !self.is_host() && !self.meta.allowed("reactions") {
+            return self.say("The host has turned reactions off.", cx);
+        }
+        self.reactions.insert(self.me.clone(), (emoji.to_owned(), std::time::Instant::now()));
+        if let Some(call) = self.call.clone() {
+            let data = json!({"emoji": emoji});
+            room_core::rt::spawn(async move { call.send_peer("reaction", &data, false).await });
+        }
+        cx.notify();
+    }
+
+    pub fn copy_invite(&mut self, cx: &mut Context<Self>) {
+        let server = &self.target.server;
+        let mut link = format!("{}/j/{}", server.url, self.target.code);
+        if !self.meta.passcode.is_empty() {
+            link.push_str(&format!("?pwd={}", self.meta.passcode));
+        }
+        cx.write_to_clipboard(ClipboardItem::new_string(link));
+        self.say("Invite link copied", cx);
+    }
+
+    // ———— chat ————
+
+    pub fn load_chat(&mut self, cx: &mut Context<Self>) {
+        let (server, code) = (self.target.server.clone(), self.target.code.clone());
+        cx.spawn(async move |this, cx| {
+            let found = io(async move { server.chat_history(&code).await }).await;
+            let _ = this.update(cx, |this, cx| {
+                if let Ok(list) = found {
+                    this.chat = list;
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
+    }
+
+    pub fn send_chat(&mut self, window: &mut gpui_kit::Window, cx: &mut Context<Self>) {
+        let Some(input) = self.chat_input.clone() else { return };
+        let body = input.read(cx).value().trim().to_owned();
+        if body.is_empty() {
+            return;
+        }
+        let (server, code) = (self.target.server.clone(), self.target.code.clone());
+        cx.spawn(async move |this, cx| {
+            let sent = io(async move { server.send_chat(&code, "everyone", &body).await }).await;
+            let _ = this.update(cx, |this, cx| match sent {
+                Ok(message) => {
+                    this.add_chat(message);
+                    cx.notify();
+                }
+                Err(err) => this.say(err.to_string(), cx),
+            });
+        })
+        .detach();
+        input.update(cx, |i, cx| i.set_value("", window, cx));
+    }
+
+    pub fn add_chat(&mut self, message: room_core::models::ChatMessage) {
+        match self.chat.iter_mut().find(|m| m.id == message.id) {
+            Some(old) => *old = message,
+            None => self.chat.push(message),
+        }
+    }
+
+    // ———— leaving ————
+
+    /// Out of the meeting: the server told, the room closed.
+    pub fn leave_quietly(&mut self, cx: &mut Context<Self>) {
+        self.close_call(false, cx);
+    }
+
+    /// Ends the meeting for everyone first when `end`, then leaves it.
+    fn close_call(&mut self, end: bool, cx: &mut Context<Self>) {
+        self.preview = None;
+        let Some(call) = self.call.take() else { return };
+        let (server, code) = (self.target.server.clone(), self.target.code.clone());
+        room_core::rt::spawn(async move {
+            if end {
+                let _ = server.act(&code, "end", json!({})).await;
+            } else {
+                let _ = server.act(&code, "leave", json!({})).await;
+                let _ = server.presence(&code, false).await;
+            }
+            call.leave().await;
+        });
+        self.people.clear();
+        cx.notify();
+    }
+
+    /// Leave, or end it for everyone, and close the window.
+    pub fn leave(&mut self, end: bool, window: &mut gpui_kit::Window, cx: &mut Context<Self>) {
+        self.close_call(end, cx);
+        window.remove_window();
+    }
+}

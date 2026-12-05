@@ -32,6 +32,8 @@ room/
   static/js/       one module per feature, app.js imports them
   templates/       base and card layouts, the app shell, auth, setup, error, partials
 tools/             release and repository tooling, and the checks (check.sh)
+crates/room-core/  the desktop app's core: the API, a meeting's protocol, media
+clients/desktop/   the desktop app (Rust, GPUI), docs/DESKTOP.md
 tests/             pytest; tests/browser drives the app in Chromium
 ```
 
@@ -76,6 +78,8 @@ insides.
 | A request guard or header | `security.py`; error pages in `errors.py` |
 | Periodic work | `_work()` in `worker.py`, which ends meetings everyone has left |
 | A command | `cli.py` |
+| A call the apps need that no page has | `api.py`, under `/api/v1`, and its line in `docs/API.md` |
+| The desktop app | A view in `clients/desktop/src/` (a meeting's in `meeting/`), the server's calls, the meeting's protocol and its media in `crates/room-core/` ([DESKTOP.md](DESKTOP.md)) |
 | A test | `tests/test_<concern>.py`; behavior in the browser in `tests/browser/`; a deliberate new look, `UPDATE_BASELINES=1` and commit the screenshots |
 
 The sizes are enforced, not hoped for: no file over 300 lines of Python,

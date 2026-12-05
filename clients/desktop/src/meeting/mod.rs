@@ -1,0 +1,366 @@
+//! A meeting, in a window of its own as Zoom has it: the preview before
+//! joining (prejoin.rs), the waiting room, then the meeting (the stage,
+//! stage.rs; the bars, bar.rs; menus, menus.rs; Participants and Chat,
+//! panels.rs). It joins as the web app's meeting page does (join.py and
+//! m-room.js): the server lets the person in and signs a LiveKit token,
+//! and room-core's call carries the media.
+
+mod actions;
+mod bar;
+mod events;
+mod menus;
+mod panels;
+mod prejoin;
+mod render;
+mod stage;
+
+use std::collections::HashMap;
+use std::sync::Arc;
+use std::time::Instant;
+
+use gpui_kit::component::input::InputState;
+use gpui_kit::{
+    AnyWindowHandle, App, AppContext, Bounds, Context, Entity, FocusHandle, Global, Pixels, Point, RenderImage,
+    Subscription, TitlebarOptions, Window, WindowBounds, WindowDecorations, WindowOptions, px, size,
+};
+use room_core::api::Server;
+use room_core::call::{Call, Person};
+use room_core::camera::Camera;
+use room_core::frames::Feed;
+use room_core::models::{ChatMessage, MeetingConfig, Waiting};
+use room_core::protocol::Meta;
+use room_core::rt::io;
+
+use crate::store::prefs;
+
+/// Which meeting to join, on which server, as whom.
+#[derive(Clone)]
+pub struct Target {
+    pub server: Arc<Server>,
+    pub code: String,
+    pub passcode: String,
+    pub name: String,
+}
+
+#[derive(Clone, PartialEq)]
+pub enum Phase {
+    Loading,
+    Prejoin,
+    Joining,
+    /// In the waiting room, with the host's message.
+    Waiting(String),
+    /// The meeting hasn't started and only its host can start it.
+    WaitHost,
+    In,
+    /// Out, with a heading and why.
+    Ended(String, String),
+}
+
+#[derive(Clone, Copy, PartialEq)]
+pub enum View {
+    Gallery,
+    Speaker,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+pub enum Panel {
+    People,
+    Chat,
+}
+
+/// What opens over the meeting at a point: a toolbar button's menu, or the
+/// menu of someone in Participants.
+#[derive(Clone, PartialEq)]
+pub enum Pop {
+    Mic,
+    Camera,
+    React,
+    More,
+    Leave,
+    Security,
+    View,
+    Info,
+    Person(String),
+}
+
+/// A picture on screen, and which frame of its feed it is.
+struct Shown {
+    count: u64,
+    image: Arc<RenderImage>,
+}
+
+pub struct MeetingView {
+    pub target: Target,
+    pub config: Option<MeetingConfig>,
+    pub phase: Phase,
+    pub error: Option<String>,
+    name_input: Option<Entity<InputState>>,
+    pass_input: Option<Entity<InputState>>,
+    chat_input: Option<Entity<InputState>>,
+    pub want_mic: bool,
+    pub want_cam: bool,
+    preview: Option<Camera>,
+    self_view: Arc<Feed>,
+    pub call: Option<Arc<Call>>,
+    pub me: String,
+    pub people: Vec<Person>,
+    pub meta: Meta,
+    pub view: View,
+    pub page: usize,
+    pub panel: Option<Panel>,
+    pub pop: Option<(Pop, Point<Pixels>)>,
+    pub chat: Vec<ChatMessage>,
+    pub unread: usize,
+    pub waiting: Vec<Waiting>,
+    /// Emoji shown on someone's tile, and since when.
+    pub reactions: HashMap<String, (String, Instant)>,
+    pub notices: Vec<(String, Instant)>,
+    /// The host asked me to unmute ("unmute") or start my video ("video").
+    pub asked: Option<String>,
+    pub last_speaker: Option<String>,
+    pub hide_self: bool,
+    pub hide_no_video: bool,
+    images: HashMap<String, Shown>,
+    focus: FocusHandle,
+    _subs: Vec<Subscription>,
+}
+
+/// The meeting windows open, by meeting ID: one window a meeting, as the
+/// server knows one person a browser.
+#[derive(Default)]
+struct Open(HashMap<String, AnyWindowHandle>);
+
+impl Global for Open {}
+
+/// Opens the meeting's window, or brings it forward when it is open.
+pub fn open(target: Target, cx: &mut App) {
+    let code = target.code.clone();
+    if let Some(handle) = cx.default_global::<Open>().0.get(&code).copied()
+        && handle.update(cx, |_, window, _| window.activate_window()).is_ok()
+    {
+        return;
+    }
+    let options = WindowOptions {
+        titlebar: Some(TitlebarOptions {
+            title: Some(format!("Room meeting {}", target.code).into()),
+            ..gpui_kit::component::TitleBar::title_bar_options()
+        }),
+        window_decorations: Some(WindowDecorations::Client),
+        window_bounds: Some(WindowBounds::Windowed(Bounds::centered(None, size(px(1280.), px(800.)), cx))),
+        window_min_size: Some(size(px(640.), px(440.))),
+        app_id: Some("org.hyprlab.Room".into()),
+        ..gpui_kit::component::TitleBar::window_options()
+    };
+    let opened = gpui_kit::open_window(options, cx, |window, cx| {
+        crate::palette::apply(window, cx);
+        let view = cx.new(|cx| MeetingView::new(target, window, cx));
+        let weak = view.downgrade();
+        // Closing the window leaves the meeting.
+        window.on_window_should_close(cx, move |_, cx| {
+            let _ = weak.update(cx, |this, cx| this.leave_quietly(cx));
+            true
+        });
+        view
+    });
+    match opened {
+        Ok((handle, _)) => {
+            cx.default_global::<Open>().0.insert(code, handle);
+        }
+        Err(err) => eprintln!("the meeting window didn't open: {err}"),
+    }
+}
+
+/// A window closed by its own button, or the app quitting, still leaves
+/// the meeting, so no one lingers on everyone else's screen.
+impl Drop for MeetingView {
+    fn drop(&mut self) {
+        let Some(call) = self.call.take() else { return };
+        let (server, code) = (self.target.server.clone(), self.target.code.clone());
+        room_core::rt::spawn(async move {
+            let _ = server.act(&code, "leave", serde_json::json!({})).await;
+            let _ = server.presence(&code, false).await;
+            call.leave().await;
+        });
+    }
+}
+
+impl MeetingView {
+    fn new(target: Target, _: &mut Window, cx: &mut Context<Self>) -> Self {
+        let chosen = prefs(cx);
+        let mut view = Self {
+            target,
+            config: None,
+            phase: Phase::Loading,
+            error: None,
+            name_input: None,
+            pass_input: None,
+            chat_input: None,
+            want_mic: !chosen.join_muted,
+            want_cam: !chosen.join_video_off,
+            preview: None,
+            self_view: Feed::new(),
+            call: None,
+            me: String::new(),
+            people: Vec::new(),
+            meta: Meta::default(),
+            view: View::Gallery,
+            page: 0,
+            panel: None,
+            pop: None,
+            chat: Vec::new(),
+            unread: 0,
+            waiting: Vec::new(),
+            reactions: HashMap::new(),
+            notices: Vec::new(),
+            asked: None,
+            last_speaker: None,
+            hide_self: chosen.hide_self,
+            hide_no_video: chosen.hide_no_video,
+            images: HashMap::new(),
+            focus: cx.focus_handle(),
+            _subs: Vec::new(),
+        };
+        view.load(cx);
+        view.tick(cx);
+        view
+    }
+
+    /// What the meeting is, before showing the preview.
+    fn load(&mut self, cx: &mut Context<Self>) {
+        let (server, code) = (self.target.server.clone(), self.target.code.clone());
+        cx.spawn(async move |this, cx| {
+            let found = io(async move {
+                server.hello().await?;
+                server.meeting_config(&code).await
+            })
+            .await;
+            let _ = this.update(cx, |this, cx| {
+                match found {
+                    Ok(config) => {
+                        let video_allowed = if config.owner { config.host_video } else { config.participant_video };
+                        this.want_cam &= video_allowed;
+                        this.want_mic &= !config.mute_on_entry || config.owner;
+                        this.config = Some(config);
+                        this.phase = Phase::Prejoin;
+                        if this.want_cam {
+                            this.start_preview(cx);
+                        }
+                    }
+                    Err(err) => this.phase = Phase::Ended("This meeting can't be opened".into(), err.to_string()),
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    pub fn start_preview(&mut self, cx: &mut Context<Self>) {
+        let chosen = prefs(cx);
+        match room_core::camera::start(chosen.camera.as_deref(), self.self_view.clone(), chosen.mirror) {
+            Ok(camera) => self.preview = Some(camera),
+            Err(err) => {
+                self.want_cam = false;
+                self.say(err, cx);
+            }
+        }
+        cx.notify();
+    }
+
+    pub fn stop_preview(&mut self) {
+        self.preview = None;
+    }
+
+    /// Every frame time: new pictures from the feeds; every second, the
+    /// timer and what has run its course (notices, reactions).
+    fn tick(&mut self, cx: &mut Context<Self>) {
+        cx.spawn(async move |this, cx| {
+            let mut n = 0u32;
+            loop {
+                cx.background_executor().timer(std::time::Duration::from_millis(33)).await;
+                n = n.wrapping_add(1);
+                let second = n.is_multiple_of(30);
+                let Ok(()) = this.update(cx, |this, cx| {
+                    let fresh = this.refresh_images(cx);
+                    if second {
+                        this.expire();
+                    }
+                    if fresh || second {
+                        cx.notify();
+                    }
+                }) else {
+                    return;
+                };
+            }
+        })
+        .detach();
+    }
+
+    fn expire(&mut self) {
+        self.notices.retain(|(_, at)| at.elapsed().as_secs() < 6);
+        self.reactions.retain(|_, (_, at)| at.elapsed().as_secs() < 10);
+    }
+
+    /// Shows a line at the top of the stage for a few seconds.
+    pub fn say(&mut self, text: impl Into<String>, cx: &mut Context<Self>) {
+        self.notices.push((text.into(), Instant::now()));
+        if self.notices.len() > 3 {
+            self.notices.remove(0);
+        }
+        cx.notify();
+    }
+
+    pub fn is_host(&self) -> bool {
+        matches!(self.meta.role(&self.me), "host" | "cohost")
+    }
+
+    pub fn is_owner_host(&self) -> bool {
+        self.meta.role(&self.me) == "host"
+    }
+
+    pub fn myself(&self) -> Option<&Person> {
+        self.people.iter().find(|p| p.local)
+    }
+
+    /// The picture to draw for a feed: `key` names it in the cache.
+    pub fn image(&self, key: &str) -> Option<Arc<RenderImage>> {
+        self.images.get(key).map(|s| s.image.clone())
+    }
+
+    /// New frames into pictures; true when any changed.
+    fn refresh_images(&mut self, cx: &mut Context<Self>) -> bool {
+        let mut feeds: Vec<(String, Arc<Feed>)> = Vec::new();
+        if matches!(self.phase, Phase::Prejoin | Phase::Joining) && self.preview.is_some() {
+            feeds.push(("preview".into(), self.self_view.clone()));
+        }
+        for person in &self.people {
+            if let Some(feed) = &person.camera {
+                feeds.push((format!("{}:cam", person.identity), feed.clone()));
+            }
+            if let Some(feed) = &person.screen {
+                feeds.push((format!("{}:screen", person.identity), feed.clone()));
+            }
+        }
+        let mut changed = false;
+        for (key, feed) in &feeds {
+            let count = feed.count();
+            if self.images.get(key).is_some_and(|s| s.count == count) {
+                continue;
+            }
+            let Some(frame) = feed.take() else { continue };
+            let Some(buffer) = image::RgbaImage::from_raw(frame.width, frame.height, frame.bgra) else { continue };
+            let image = Arc::new(RenderImage::new(vec![image::Frame::new(buffer)]));
+            if let Some(old) = self.images.insert(key.clone(), Shown { count, image }) {
+                cx.drop_image(old.image, None);
+            }
+            changed = true;
+        }
+        let gone: Vec<String> = self.images.keys().filter(|k| !feeds.iter().any(|(f, _)| f == *k)).cloned().collect();
+        for key in gone {
+            if let Some(old) = self.images.remove(&key) {
+                cx.drop_image(old.image, None);
+            }
+            changed = true;
+        }
+        changed
+    }
+}

@@ -1,0 +1,15 @@
+//! Room's desktop core, without UI: the server's API (`api`), the accounts
+//! kept on this computer (`accounts`), a meeting's protocol as the server
+//! and the browsers speak it (`protocol`), and the media (`call`, `camera`,
+//! `screen`), carried by LiveKit as in the web app. docs/DESKTOP.md.
+
+pub mod accounts;
+pub mod api;
+pub mod call;
+pub mod camera;
+pub mod cookies;
+pub mod frames;
+pub mod models;
+pub mod protocol;
+pub mod rt;
+pub mod screen;

@@ -1,0 +1,71 @@
+//! Joins a meeting from the command line, with the test camera, and says
+//! who is there: a check of the whole path (API, LiveKit, video) without a
+//! window.
+//!
+//!   ROOM_FAKE_CAMERA=1 cargo run --example smoke -- URL host EMAIL PASSWORD [SECONDS]
+//!   ROOM_FAKE_CAMERA=1 cargo run --example smoke -- URL guest CODE PASSCODE [SECONDS]
+
+use std::time::Duration;
+
+use room_core::api::Server;
+use room_core::call::{self, CallEvent};
+use room_core::cookies::Jar;
+use room_core::frames::Feed;
+use serde_json::json;
+
+fn main() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let [url, mode, a, b] = &args[..4] else { panic!("usage: URL host|guest A B [SECONDS]") };
+    let seconds: u64 = args.get(4).and_then(|s| s.parse().ok()).unwrap_or(20);
+    room_core::rt::runtime().block_on(run(url.clone(), mode.clone(), a.clone(), b.clone(), seconds));
+}
+
+async fn run(url: String, mode: String, a: String, b: String, seconds: u64) {
+    let server = Server::new(&url, Jar::default());
+    println!("hello: {:?}", server.hello().await.map(|h| h.name));
+    let (code, passcode, name) = if mode == "host" {
+        println!("signed in as {:?}", server.sign_in(&a, &b).await.map(|m| m.name));
+        let meeting = server.create_meeting(&json!({"instant": true, "topic": "Desktop smoke"})).await.unwrap();
+        println!("meeting {} passcode {}", meeting.code, meeting.passcode);
+        (meeting.code, meeting.passcode, "Desktop host".to_owned())
+    } else {
+        (a, b, "Desktop guest".to_owned())
+    };
+    let config = server.meeting_config(&code).await.unwrap();
+    println!("config: topic {:?} owner {}", config.topic, config.owner);
+    let entry = server.join(&code, &name, &passcode).await.unwrap();
+    println!("entry: {}", entry.state);
+    if entry.state != "in" {
+        return;
+    }
+    let feed = Feed::new();
+    let (call, mut events) =
+        call::connect(&server.signal_url(config.signal_port), &entry.token, feed.clone()).await.unwrap();
+    server.presence(&code, true).await.unwrap();
+    let camera = room_core::camera::start(None, feed.clone(), true).unwrap();
+    call.publish_camera(camera).await.unwrap();
+    println!("mic: {:?}", call.set_mic(true).await);
+    let end = tokio::time::Instant::now() + Duration::from_secs(seconds);
+    loop {
+        tokio::select! {
+            _ = tokio::time::sleep_until(end) => break,
+            event = events.recv() => match event {
+                Some(CallEvent::People) => {
+                    for p in call.people() {
+                        let frames = p.camera.as_ref().map(|f| f.count()).unwrap_or(0);
+                        println!("  {} {} mic={} camera frames={} role={}", p.identity, p.name, p.mic_on, frames, p.attrs.role);
+                    }
+                }
+                Some(CallEvent::Meta(meta)) => println!("meta: topic {:?} roles {:?}", meta.topic, meta.roles),
+                Some(CallEvent::Gone(why)) => { println!("gone: {why}"); break }
+                Some(_) => {}
+                None => break,
+            }
+        }
+    }
+    for p in call.people() {
+        println!("end: {} camera frames={}", p.name, p.camera.as_ref().map(|f| f.count()).unwrap_or(0));
+    }
+    let _ = server.act(&code, "leave", json!({})).await;
+    call.leave().await;
+}

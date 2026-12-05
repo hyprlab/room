@@ -1,0 +1,231 @@
+//! Small pieces every view draws the same way, after the web app's
+//! components (docs/DESIGN.md): icons, the logo, avatars, buttons, fields,
+//! menus and switches.
+
+use gpui_kit::component::input::{Input, InputState};
+use gpui_kit::component::tooltip::Tooltip;
+use gpui_kit::prelude::*;
+use gpui_kit::{
+    ClickEvent, Div, ElementId, Entity, FontWeight, Hsla, SharedString, Stateful, Svg, Window, div, hsla, px, svg,
+};
+
+use crate::palette::Palette;
+
+/// One of Room's icons (assets/icons), in `color`.
+pub fn icon(name: &str, size: f32, color: Hsla) -> Svg {
+    svg().path(SharedString::from(format!("icons/{name}.svg"))).size(px(size)).flex_none().text_color(color)
+}
+
+/// The "room" wordmark: the accent in dark mode, slate in light (--logo).
+pub fn logo(height: f32, p: &Palette) -> Svg {
+    let ink = if p.dark { p.accent } else { gpui_kit::rgb(0x212830).into() };
+    svg().path("img/logo.svg").w(px(height * 114. / 24.)).h(px(height)).flex_none().text_color(ink)
+}
+
+pub fn initials(name: &str) -> String {
+    let parts: Vec<&str> = name.split_whitespace().collect();
+    let first = parts.first().and_then(|p| p.chars().next()).unwrap_or('?');
+    let last = if parts.len() > 1 { parts.last().and_then(|p| p.chars().next()) } else { None };
+    first.to_uppercase().chain(last.into_iter().flat_map(char::to_uppercase)).collect()
+}
+
+/// A color of the avatar palette, the same for the same name.
+pub fn hue(seed: &str) -> Hsla {
+    const HUES: [f32; 10] = [262., 200., 160., 24., 330., 290., 120., 45., 185., 0.];
+    let sum = seed.bytes().fold(0u32, |a, b| a.wrapping_mul(31).wrapping_add(b as u32));
+    hsla(HUES[sum as usize % HUES.len()] / 360., 0.45, 0.48, 1.)
+}
+
+/// A round avatar with someone's initials.
+pub fn avatar(name: &str, size: f32) -> Div {
+    div()
+        .size(px(size))
+        .flex_none()
+        .rounded_full()
+        .bg(hue(name))
+        .flex()
+        .items_center()
+        .justify_center()
+        .text_color(gpui_kit::white())
+        .text_size(px(size * 0.4))
+        .font_weight(FontWeight::BOLD)
+        .child(initials(name))
+}
+
+/// The small capitals above a list or a field.
+pub fn label(p: &Palette, text: impl Into<SharedString>) -> Div {
+    div().text_size(px(11.)).font_weight(FontWeight::BOLD).text_color(p.faint).child(text.into().to_uppercase())
+}
+
+/// A control that works: the hand cursor and the hover background.
+pub fn clickable(el: Stateful<Div>, hover: Hsla) -> Stateful<Div> {
+    el.cursor_pointer().hover(move |s| s.bg(hover))
+}
+
+/// Says what a control does, under the pointer.
+pub fn tip(el: Stateful<Div>, text: &'static str) -> Stateful<Div> {
+    el.tooltip(move |window, cx| Tooltip::new(text).build(window, cx))
+}
+
+/// A control the desktop app doesn't have yet, with a tooltip saying so.
+pub fn unbuilt(el: Stateful<Div>) -> Stateful<Div> {
+    el.opacity(0.55).tooltip(|window, cx| Tooltip::new("Not in the desktop app yet").build(window, cx))
+}
+
+pub fn text_box(p: &Palette, input: &Entity<InputState>) -> Input {
+    Styled::h(Input::new(input), px(44.)).px(px(14.)).bg(p.field).rounded(px(10.)).text_size(px(15.))
+}
+
+/// A text box with its label above it.
+pub fn field(p: &Palette, name: impl Into<SharedString>, input: &Entity<InputState>) -> Div {
+    div().flex().flex_col().gap(px(7.)).child(label(p, name)).child(text_box(p, input))
+}
+
+/// The accent button, dimmed while it works.
+pub fn primary(p: &Palette, id: impl Into<ElementId>, text: impl Into<SharedString>, busy: bool) -> Stateful<Div> {
+    div()
+        .id(id)
+        .h(px(42.))
+        .px(px(18.))
+        .rounded(px(10.))
+        .bg(p.accent)
+        .when(busy, |d| d.opacity(0.65))
+        .text_color(p.accent_ink)
+        .font_weight(FontWeight::BOLD)
+        .text_size(px(14.5))
+        .flex()
+        .items_center()
+        .justify_center()
+        .gap(px(8.))
+        .cursor_pointer()
+        .child(text.into())
+}
+
+/// A small outlined button, as list rows have.
+pub fn ghost(p: &Palette, id: impl Into<ElementId>, text: impl Into<SharedString>) -> Stateful<Div> {
+    clickable(div().id(id), p.hover)
+        .flex()
+        .items_center()
+        .gap(px(6.))
+        .px(px(11.))
+        .py(px(6.))
+        .rounded(px(8.))
+        .border_1()
+        .border_color(p.line_strong)
+        .text_size(px(13.))
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_color(p.ink)
+        .child(text.into())
+}
+
+/// A square button with only an icon.
+pub fn icon_button(p: &Palette, id: impl Into<ElementId>, name: &str, size: f32) -> Stateful<Div> {
+    clickable(div().id(id), p.hover)
+        .size(px(size + 14.))
+        .flex_none()
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded(px(8.))
+        .child(icon(name, size, p.muted))
+}
+
+/// A line in a menu: an icon and what it does; red where it destroys.
+pub fn menu_item(
+    p: &Palette,
+    id: impl Into<ElementId>,
+    icon_name: Option<&str>,
+    text: impl Into<SharedString>,
+    danger: bool,
+) -> Stateful<Div> {
+    let ink = if danger { p.danger } else { p.ink };
+    clickable(div().id(id), p.hover)
+        .flex()
+        .items_center()
+        .gap(px(10.))
+        .px(px(10.))
+        .py(px(7.))
+        .rounded(px(8.))
+        .text_size(px(14.))
+        .font_weight(FontWeight::MEDIUM)
+        .text_color(ink)
+        .children(icon_name.map(|n| icon(n, 17., if danger { p.danger } else { p.muted })))
+        .child(div().flex_1().min_w_0().truncate().child(text.into()))
+}
+
+/// A menu line that is chosen or not, with a tick when it is.
+pub fn menu_choice(p: &Palette, id: impl Into<ElementId>, text: impl Into<SharedString>, on: bool) -> Stateful<Div> {
+    menu_item(p, id, None, text, false).child(div().w(px(17.)).children(on.then(|| icon("tick", 17., p.accent))))
+}
+
+pub fn menu_separator(p: &Palette) -> Div {
+    div().my(px(5.)).h(px(1.)).bg(p.line)
+}
+
+/// The heading of a group in a menu.
+pub fn menu_heading(p: &Palette, text: impl Into<SharedString>) -> Div {
+    label(p, text).px(px(10.)).pt(px(6.)).pb(px(4.))
+}
+
+/// The card a menu or popover is drawn on.
+pub fn menu_panel(p: &Palette, width: f32) -> Div {
+    div()
+        .w(px(width))
+        .p(px(6.))
+        .rounded(px(12.))
+        .bg(p.surface)
+        .border_1()
+        .border_color(p.line_strong)
+        .shadow_lg()
+        .text_color(p.ink)
+        .flex()
+        .flex_col()
+}
+
+/// A row with a switch, which `toggle` turns over.
+pub fn switch(
+    p: &Palette,
+    id: impl Into<ElementId>,
+    text: impl Into<SharedString>,
+    on: bool,
+    toggle: impl Fn(&ClickEvent, &mut Window, &mut gpui_kit::App) + 'static,
+) -> Stateful<Div> {
+    let knob = div().size(px(16.)).rounded_full().bg(if on { p.accent_ink } else { gpui_kit::white() });
+    let track = div()
+        .w(px(34.))
+        .h(px(20.))
+        .flex_none()
+        .rounded_full()
+        .p(px(2.))
+        .flex()
+        .when(on, |d| d.justify_end().bg(p.accent))
+        .when(!on, |d| d.bg(p.line_strong))
+        .child(knob);
+    div()
+        .id(id)
+        .flex()
+        .items_center()
+        .gap(px(12.))
+        .py(px(6.))
+        .cursor_pointer()
+        .on_click(toggle)
+        .child(track)
+        .child(div().text_size(px(14.)).font_weight(FontWeight::MEDIUM).child(text.into()))
+}
+
+/// A red line saying what went wrong.
+pub fn error_line(p: &Palette, text: impl Into<SharedString>) -> Div {
+    div()
+        .px(px(12.))
+        .py(px(9.))
+        .rounded(px(9.))
+        .bg(p.danger.opacity(0.12))
+        .text_color(p.danger)
+        .text_size(px(13.5))
+        .child(text.into())
+}
+
+/// A card as the web app's: surface, outline, round corners.
+pub fn card(p: &Palette) -> Div {
+    div().rounded(px(14.)).bg(p.surface).border_1().border_color(p.line)
+}

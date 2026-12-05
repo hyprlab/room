@@ -1,7 +1,7 @@
 # The API
 
-What the Room apps use to talk to a server. The desktop app is the first;
-it speaks to the server as the web pages do, so
+What the Room apps use to talk to a server. The desktop app is the first
+([DESKTOP.md](DESKTOP.md)); it speaks to the server as the web pages do, so
 most of what it calls is the same JSON the pages call. This page lists the
 calls an app needs and the rules they share.
 

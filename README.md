@@ -43,6 +43,8 @@ join.
 - **For admins**: a setup wizard, users, a dashboard of live meetings
 - Works on phones: a two-by-two gallery, swiping between pages, and a toolbar
   that fits
+- **A desktop app** for Linux, laid out like Zoom's, that signs in to any
+  Room server or joins a meeting by its link ([docs/DESKTOP.md](docs/DESKTOP.md))
 
 ## Install with Docker Compose
 
