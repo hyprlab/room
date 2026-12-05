@@ -14,6 +14,7 @@ from flask import Flask
 from . import (
     account,
     admin,
+    api,
     auth,
     breakouts,
     chat,
@@ -48,6 +49,7 @@ __version__ = "1.1.0"
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
 BLUEPRINTS = (
+    api.bp,
     auth.bp,
     main.bp,
     setup.bp,

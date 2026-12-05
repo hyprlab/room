@@ -25,7 +25,7 @@ from .validation import (
 bp = Blueprint("setup", __name__)
 
 # What a fresh install may still reach: the wizard, its files, the health check.
-OPEN_BEFORE_SETUP = ("setup.wizard", "setup.submit", "static", "health.healthz")
+OPEN_BEFORE_SETUP = ("setup.wizard", "setup.submit", "static", "health.healthz", "api.hello")
 
 
 def init_app(app: Flask) -> None:

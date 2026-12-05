@@ -42,7 +42,7 @@ def is_owner(meeting: Meeting) -> bool:
     return current_user.id == meeting.host_id or current_user.username.lower() in meeting.alt_host_emails()
 
 
-def _client_config(meeting: Meeting) -> dict:
+def client_config(meeting: Meeting) -> dict:
     user = current_user if current_user.is_authenticated else None
     return {
         "code": meeting.code,
@@ -67,7 +67,7 @@ def page(code):
     meeting = meeting_by_code(code)
     sessions.browser_key()
     return render_template(
-        "meeting.html", meeting=meeting, config=_client_config(meeting), icon_names=sorted(icons.PATHS)
+        "meeting.html", meeting=meeting, config=client_config(meeting), icon_names=sorted(icons.PATHS)
     )
 
 

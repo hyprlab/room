@@ -7,6 +7,7 @@ this directory is listed below; `tools/check-docs.py` fails if one is not.
 | --- | --- |
 | [DOCUMENTATION.md](DOCUMENTATION.md) | Installing, configuration, reverse proxies, backups, commands, troubleshooting |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | How the pieces fit together, and why they are the way they are |
+| [API.md](API.md) | The calls the apps make, and the rules they share |
 | [DESIGN.md](DESIGN.md) | The design system: tokens, components, and the interface rules |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Commits, prose style, code, credit, issue replies |
 | [RELEASING.md](RELEASING.md) | SemVer, the beta and stable channels, and the ship procedure |

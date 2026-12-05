@@ -7,6 +7,7 @@ All notable changes to Room are documented here. The format follows
 ## Unreleased
 
 ### Added
+- Apps can sign in to a server and list its meetings and recordings through a JSON API (docs/API.md), the first step toward the desktop app
 - A meeting can have no set time: it is always available, with one link, and opens whenever someone joins; create one from Schedule on Home, and find it under Meetings, Always available
 
 ### Fixed
