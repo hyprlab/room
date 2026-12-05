@@ -151,12 +151,7 @@ impl SettingsDialog {
                     .font_weight(FontWeight::SEMIBOLD)
                     .child(concat!("Version ", env!("CARGO_PKG_VERSION"))),
             )
-            .child(
-                div()
-                    .text_size(px(14.))
-                    .text_color(p.muted)
-                    .child("Video meetings on your own server, for up to 50 people."),
-            )
+            .child(div().text_size(px(14.)).text_color(p.muted).child("Self-hosted video meetings"))
             .child(
                 div()
                     .text_size(px(13.))

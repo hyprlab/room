@@ -139,7 +139,7 @@ them all), then run `docker compose up -d` to apply.
 | `MAX_UPLOAD_MB` | `2048` | The largest chat file or recording upload |
 | `IMAGE_TAG` | `latest` | The app image: `latest` for stable, `beta`, or a version to pin |
 | `APP_NAME` | `Room` | What the app calls itself |
-| `APP_TAGLINE` | `Self-hosted video meetings for up to 50 people.` | The line under the name on the sign-in page and in About |
+| `APP_TAGLINE` | `Self-hosted video meetings` | The line under the name on the sign-in page and in About |
 | `SECRET_KEY` | generated | Signs sessions. If unset, one is generated and kept in the volume |
 | `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` | generated | The key pair media tokens are signed with; written into the media server's config |
 | `SESSION_COOKIE_SECURE` | `0` | `1` sends the session cookie over HTTPS only (then `http://localhost:8104` can't sign in) |

@@ -2,7 +2,7 @@
 Type=Application
 Name=Room
 GenericName=Video meetings
-Comment=Video meetings on your own server
+Comment=Self-hosted video meetings
 Exec=room %U
 Icon=org.hyprlab.Room
 Terminal=false

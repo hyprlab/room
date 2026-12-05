@@ -212,7 +212,7 @@ impl RoomApp {
             .justify_center()
             .gap(px(14.))
             .child(logo(44., p))
-            .child(div().mb(px(26.)).text_size(px(15.)).text_color(p.muted).child("Video meetings on your own server"))
+            .child(div().mb(px(26.)).text_size(px(15.)).text_color(p.muted).child("Self-hosted video meetings"))
             .child(join)
             .child(sign_in)
             .child(div().mt(px(30.)).flex().gap(px(16.)).items_center().child(settings).child(

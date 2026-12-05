@@ -5,7 +5,7 @@
   </picture>
 </h1>
 
-<p align="center"><strong>Self-hosted video meetings for up to 50 people.</strong></p>
+<p align="center"><strong>Self-hosted video meetings</strong></p>
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-blue" alt="AGPL-3.0 license"></a>
