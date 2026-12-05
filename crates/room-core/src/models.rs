@@ -204,6 +204,9 @@ pub struct Settings {
     pub pref_labels: std::collections::HashMap<String, String>,
     pub timezones: Vec<String>,
     pub admin: Option<AdminSettings>,
+    /// The Room the server runs.
+    #[serde(default)]
+    pub version: String,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -246,6 +249,39 @@ pub struct AdminUser {
     pub joined: String,
     pub meetings: i64,
     pub you: bool,
+}
+
+/// Settings, Server, Overview (`GET /api/v1/server`), for admins: the
+/// web app's dashboard.
+#[derive(Clone, Debug, Deserialize)]
+pub struct ServerOverview {
+    pub version: String,
+    pub totals: Totals,
+    pub live: Vec<LiveMeeting>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct Totals {
+    pub users: i64,
+    pub meetings: i64,
+    pub sessions_week: i64,
+    pub minutes: i64,
+    /// Bytes kept, of recordings and of files shared in chat.
+    pub recordings: u64,
+    pub uploads: u64,
+}
+
+/// A meeting running now.
+#[derive(Clone, Debug, Deserialize)]
+pub struct LiveMeeting {
+    pub id: i64,
+    pub topic: String,
+    pub code: String,
+    #[serde(default)]
+    pub passcode: String,
+    pub host: String,
+    pub started: String,
+    pub present: i64,
 }
 
 #[derive(Clone, Debug, Deserialize)]

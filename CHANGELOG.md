@@ -12,12 +12,15 @@ All notable changes to Room are documented here. The format follows
 - Desktop app: Room for Linux, as an AppImage. Join a meeting with or without an account, or sign in to a server to start, schedule and list meetings and download recordings; meetings open in their own window with Zoom's layout (gallery and speaker views, screen sharing, participants, chat, reactions, raised hands and the host's controls)
 - Apps can sign in to a server and list its meetings and recordings through a JSON API (docs/API.md), the first step toward the desktop app
 - A meeting can have no set time: it is always available, with one link, and opens whenever someone joins; create one from Schedule on Home, and find it under Meetings, Always available
+- Desktop app: admins run the server from Settings, under Server: an overview of the server with the meetings running (join or end them), sign-up and meeting limits, users, and Turnstile
+- A link to the website ending in `#settings-security` (or another section) opens Settings there
 
 ### Changed
 - Room's tagline is now "Self-hosted video meetings", on the sign-in page, in About and in the desktop app
 - Desktop app: signing in shows the form alone, then plays the web app's way in, a tunnel of video tiles toward the light
-- Desktop app: a new app icon, which an AppImage now also gives the desktop's app list and its windows, from its first start
-- Desktop app: Settings has every section the web app's has, with the same choices, saved to the account; meetings in the app follow the Audio & video preferences
+- Desktop app: a new app icon, which an AppImage now also gives the desktop's app list and its windows, from its first start, including where GNOME had already looked over the icon theme
+- Desktop app: Settings takes the whole window, with a back arrow, and has every section the web app's has, saved to the account; meetings in the app follow the Audio & video preferences
+- Desktop app: the foot of the sidebar shows your picture, name and email in a box with Settings and Sign out, and stays in place in Settings, its gear lit; light or dark is chosen in Settings, Appearance
 
 ### Fixed
 - Joining a meeting no longer fails now and then with a server error when someone connects at the same moment as another change to the meeting

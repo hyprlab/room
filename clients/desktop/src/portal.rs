@@ -3,20 +3,23 @@
 //! at its foot; the top bar with the page's title, Schedule and New meeting;
 //! and the page (home_page.rs, lists.rs).
 
+use std::sync::Arc;
+
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, ClipboardItem, Context, Div, Entity, EventEmitter, FontWeight, Subscription, Window, div, px,
+    AnyElement, ClipboardItem, Context, Div, Entity, EventEmitter, FontWeight, Image, Subscription, Window, div, px,
 };
 use room_core::models::{Home, Meeting, MeetingList, Recording};
 use room_core::rt::io;
 use serde_json::json;
 
+use crate::account_box::{AccountBox, EDGE, fetch_picture};
 use crate::chrome::{WindowBar, drag_region};
 use crate::meeting::Target;
 use crate::palette::{Palette, palette};
-use crate::store::{Account, update};
-use crate::ui::{avatar, clickable, icon, icon_button, label, logo, primary, text_box, tip};
+use crate::store::Account;
+use crate::ui::{clickable, icon, icon_button, label, logo, marked, nav_row, primary, text_box, tip};
 
 pub const SIDEBAR_W: f32 = 276.;
 
@@ -61,6 +64,9 @@ pub struct Portal {
     pub recordings: Option<Vec<Recording>>,
     pub error: Option<String>,
     pub notice: Option<String>,
+    /// The account's picture, and whether the server answered last time.
+    picture: Option<Arc<Image>>,
+    online: bool,
     join_input: Option<Entity<InputState>>,
     _subs: Vec<Subscription>,
 }
@@ -69,6 +75,9 @@ impl EventEmitter<PortalEvent> for Portal {}
 
 impl Portal {
     pub fn new(account: Account, cx: &mut Context<Self>) -> Self {
+        // An account kept from last time and not reached has no id (app.rs).
+        let account_reached = account.me.id != 0;
+        let picture = account.me.avatar.clone();
         let mut portal = Self {
             account,
             page: Page::Home,
@@ -77,9 +86,12 @@ impl Portal {
             recordings: None,
             error: None,
             notice: None,
+            picture: None,
+            online: account_reached,
             join_input: None,
             _subs: Vec::new(),
         };
+        portal.load_picture(picture, cx);
         portal.reload(cx);
         // The clock on Home, and meetings coming up, stay current.
         cx.spawn(async move |this, cx| {
@@ -122,8 +134,12 @@ impl Portal {
             })
             .await;
             let _ = this.update(cx, |this, cx| {
+                this.online = !matches!(result, Err(room_core::api::ApiError::Unreachable));
                 match result {
                     Ok(Loaded::Home(home)) => {
+                        if home.me.avatar != this.account.me.avatar {
+                            this.load_picture(home.me.avatar.clone(), cx);
+                        }
                         this.account.me = home.me.clone();
                         this.home = Some(*home);
                     }
@@ -132,6 +148,28 @@ impl Portal {
                     Err(err) if err.status() == 401 => this.signed_out(cx),
                     Err(err) => this.error = Some(err.to_string()),
                 }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    /// The name and picture as Settings left them.
+    pub fn took_settings(&mut self, account: &room_core::models::SettingsAccount, cx: &mut Context<Self>) {
+        if account.avatar != self.account.me.avatar {
+            self.load_picture(account.avatar.clone(), cx);
+        }
+        let me = &mut self.account.me;
+        (me.name, me.email, me.avatar) = (account.name.clone(), account.email.clone(), account.avatar.clone());
+        cx.notify();
+    }
+
+    fn load_picture(&mut self, url: String, cx: &mut Context<Self>) {
+        let server = self.account.server.clone();
+        cx.spawn(async move |this, cx| {
+            let picture = fetch_picture(server, url).await;
+            let _ = this.update(cx, |this, cx| {
+                this.picture = picture;
                 cx.notify();
             });
         })
@@ -260,61 +298,19 @@ impl Portal {
             (Page::Meetings(_), Page::Meetings(_)) => true,
             (a, b) => a == b,
         };
-        let row = clickable(div().id(id), p.hover)
-            .flex()
-            .items_center()
-            .gap(px(12.))
-            .h(px(38.))
-            .px(px(12.))
-            .rounded(px(10.))
-            .text_size(px(14.5))
-            .font_weight(if on { FontWeight::BOLD } else { FontWeight::MEDIUM })
-            .text_color(if on { p.ink } else { p.muted })
-            .when(on, |d| d.bg(p.selected))
-            .on_click(cx.listener(move |this, _, _, cx| this.go(page, cx)))
-            .child(icon(name, 18., if on { p.ink } else { p.muted }))
-            .child(text);
-        // The accent bar marks the page on screen, as on the web.
-        div().relative().child(row).when(on, |d| {
-            d.child(div().absolute().left(px(-8.)).top(px(10.)).w(px(3.)).h(px(18.)).rounded(px(2.)).bg(p.accent))
-        })
+        let row = nav_row(p, id, name, text, on).on_click(cx.listener(move |this, _, _, cx| this.go(page, cx)));
+        marked(p, row, on)
     }
 
     fn sidebar(&mut self, p: &Palette, window: &mut Window, cx: &mut Context<Self>) -> Div {
-        let me = self.account.me.clone();
-        let dark = p.dark;
-        let foot = div()
-            .flex()
-            .items_center()
-            .gap(px(10.))
-            .pt(px(12.))
-            .border_t_1()
-            .border_color(p.line)
-            .child(avatar(&me.name, 30.))
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .flex()
-                    .flex_col()
-                    .child(div().truncate().text_size(px(14.)).font_weight(FontWeight::BOLD).child(me.name.clone()))
-                    .child(div().truncate().text_size(px(12.)).text_color(p.faint).child(me.email.clone())),
-            )
-            .child(tip(icon_button(p, "theme", if dark { "sun" } else { "moon" }, 18.), "Light or dark").on_click(
-                cx.listener(move |_, _, window, cx| {
-                    let next = if dark { "light" } else { "dark" };
-                    update(cx, |s| s.prefs.theme = next.into());
-                    crate::palette::set_preference(next, window, cx);
-                }),
-            ))
-            .child(
-                tip(icon_button(p, "settings", "settings", 18.), "Settings")
-                    .on_click(cx.listener(|this, _, _, cx| cx.emit(PortalEvent::Settings(this.account.clone())))),
-            )
-            .child(
-                tip(icon_button(p, "sign-out", "sign-out", 18.), "Sign out")
-                    .on_click(cx.listener(|this, _, _, cx| this.sign_out(cx))),
-            );
+        let foot = AccountBox {
+            me: self.account.me.clone(),
+            picture: self.picture.clone(),
+            online: self.online,
+            settings_open: false,
+            on_settings: Box::new(cx.listener(|this, _, _, cx| cx.emit(PortalEvent::Settings(this.account.clone())))),
+            on_sign_out: Box::new(cx.listener(|this, _, _, cx| this.sign_out(cx))),
+        };
         let head = drag_region(div().h(px(64.)).px(px(12.)).flex().items_center()).child(logo(22., p));
         div()
             .w(px(SIDEBAR_W))
@@ -328,8 +324,8 @@ impl Portal {
             .rounded_bl(crate::chrome::inner_radius(window))
             .border_r_1()
             .border_color(p.line)
-            .px(px(14.))
-            .pb(px(14.))
+            .px(px(EDGE))
+            .pb(px(EDGE))
             .child(head)
             .child(
                 div()
@@ -342,7 +338,7 @@ impl Portal {
             )
             .child(div().mt(px(26.)).child(self.join_box(p, window, cx)))
             .child(div().flex_1())
-            .child(foot)
+            .child(foot.render(p).mt(px(10.)))
     }
 
     fn topbar(&self, p: &Palette, cx: &mut Context<Self>) -> WindowBar {

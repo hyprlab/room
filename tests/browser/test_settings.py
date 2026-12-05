@@ -69,6 +69,13 @@ def test_it_reopens_where_it_was_left(page):
     assert active(page) == "security"
 
 
+def test_a_link_opens_a_section(new_page, api):
+    page = new_page(api)
+    page.goto("/#settings-security")
+    expect(page.locator("#settings-modal")).to_be_visible()
+    assert active(page) == "security" and page.evaluate("location.hash") == ""
+
+
 def test_the_account_row_opens_the_account_section(page):
     page.locator(".sidebar-foot .user").click()
     expect(page.locator("#settings-modal")).to_be_visible()

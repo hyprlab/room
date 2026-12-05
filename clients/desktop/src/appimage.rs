@@ -70,19 +70,14 @@ pub fn quoted(path: &str) -> String {
     out
 }
 
-/// Has GTK pass over an icon cache made before the icon was written, as
-/// another app's tool may leave: it trusts a cache no older than the theme's
-/// folder (to the second), and one without the icon hid it. Touching the
-/// folder outdates the cache, and GTK looks in the folders themselves.
+/// Has GTK, and GNOME Shell's copy of it, look at the theme again: they
+/// notice icons only when the theme's folder itself changes (to the
+/// second), not the size folder an icon goes in, and they trust a cache made
+/// no earlier than that folder. An icon written since the folder last
+/// changed is unseen, the window's icon generic, so the folder is touched.
 fn outdate_cache(theme: &Path, icon: &Path) -> std::io::Result<()> {
-    let secs = |p: &Path| -> std::io::Result<u64> {
-        let at = std::fs::metadata(p)?.modified()?;
-        Ok(at.duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs()))
-    };
-    let Ok(cache) = secs(&theme.join("icon-theme.cache")) else {
-        return Ok(());
-    };
-    if cache >= secs(theme)? && cache < secs(icon)? {
+    let at = |p: &Path| std::fs::metadata(p)?.modified();
+    if at(icon)? >= at(theme)? {
         std::fs::File::open(theme)?.set_modified(std::time::SystemTime::now())?;
     }
     Ok(())
@@ -110,6 +105,19 @@ mod tests {
         assert!(text.contains("\nExec=\"/home/a b/Room \\$1.AppImage\" %U\n"));
         assert!(text.contains("\nIcon=org.hyprlab.Room\n"));
         assert_eq!(text.matches("Exec=").count(), 1);
+    }
+
+    #[test]
+    fn a_new_icon_outdates_the_theme() {
+        let theme = std::env::temp_dir().join(format!("room-theme-{}", std::process::id()));
+        let icon = theme.join("512x512/apps/org.hyprlab.Room.png");
+        write_if_changed(&icon, b"png").unwrap();
+        let old = std::time::SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(1);
+        std::fs::File::open(&theme).unwrap().set_modified(old).unwrap();
+        outdate_cache(&theme, &icon).unwrap();
+        let touched = std::fs::metadata(&theme).unwrap().modified().unwrap();
+        assert!(touched >= std::fs::metadata(&icon).unwrap().modified().unwrap());
+        std::fs::remove_dir_all(&theme).unwrap();
     }
 
     #[test]

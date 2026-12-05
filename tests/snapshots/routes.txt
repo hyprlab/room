@@ -44,6 +44,7 @@
 /api/v1/m/<code> GET api.meeting
 /api/v1/meetings GET api.meetings
 /api/v1/recordings GET api.recordings
+/api/v1/server GET api.server
 /api/v1/settings GET api.settings
 /api/v1/sign-in POST api.sign_in
 /api/v1/sign-out POST api.sign_out

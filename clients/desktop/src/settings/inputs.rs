@@ -6,7 +6,7 @@ use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::{AppContext, Context, Entity, Window};
 use serde_json::json;
 
-use super::SettingsDialog;
+use super::SettingsPage;
 
 pub struct Inputs {
     pub name: Entity<InputState>,
@@ -29,7 +29,7 @@ pub struct Inputs {
 enum Act {
     Name,
     Password,
-    Instance,
+    Server,
     AddUser,
     Reset,
     Filter,
@@ -39,7 +39,7 @@ pub fn text(input: &Entity<InputState>, cx: &gpui_kit::App) -> String {
     input.read(cx).value().trim().to_owned()
 }
 
-impl SettingsDialog {
+impl SettingsPage {
     pub fn inputs(&self) -> &Inputs {
         self.inputs.as_ref().expect("made on the first render")
     }
@@ -60,8 +60,8 @@ impl SettingsDialog {
                 tz_filter: make("Find a timezone", false, Act::Filter, window, cx),
                 pw_current: make("", true, Act::Password, window, cx),
                 pw_new: make("", true, Act::Password, window, cx),
-                worker: make("", false, Act::Instance, window, cx),
-                max: make("", false, Act::Instance, window, cx),
+                worker: make("", false, Act::Server, window, cx),
+                max: make("", false, Act::Server, window, cx),
                 new_name: make("Name", false, Act::AddUser, window, cx),
                 new_email: make("user@example.com", false, Act::AddUser, window, cx),
                 new_password: make("Temporary password", true, Act::AddUser, window, cx),
@@ -95,7 +95,7 @@ impl SettingsDialog {
         match (act, ev) {
             (Act::Filter, InputEvent::Change) => cx.notify(),
             (Act::Name, InputEvent::PressEnter { .. } | InputEvent::Blur) => self.save_name(cx),
-            (Act::Instance, InputEvent::PressEnter { .. } | InputEvent::Blur) => self.save_instance(cx),
+            (Act::Server, InputEvent::PressEnter { .. } | InputEvent::Blur) => self.save_server(cx),
             (Act::Password, _) if enter => self.change_password(window, cx),
             (Act::AddUser, _) if enter => self.add_user(window, cx),
             (Act::Reset, _) if enter => self.reset_password(window, cx),
@@ -113,7 +113,7 @@ impl SettingsDialog {
         self.post("/settings".into(), json!({"name": name}), cx, |this, _, cx| this.say("Name saved.", cx));
     }
 
-    fn save_instance(&mut self, cx: &mut Context<Self>) {
+    fn save_server(&mut self, cx: &mut Context<Self>) {
         let (worker, max) = (text(&self.inputs().worker, cx), text(&self.inputs().max, cx));
         let Some(admin) = self.data.as_ref().and_then(|d| d.admin.as_ref()) else { return };
         if worker == admin.worker_minutes.to_string() && max == admin.max_participants.to_string() {
@@ -121,7 +121,7 @@ impl SettingsDialog {
         }
         let body = json!({"worker_minutes": worker, "max_participants": max});
         self.post("/admin/instance".into(), body, cx, |this, _, cx| {
-            this.say("Instance settings saved.", cx);
+            this.say("Server settings saved.", cx);
             this.load(cx);
         });
     }

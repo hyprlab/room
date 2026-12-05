@@ -1,28 +1,35 @@
-//! Settings, the web app's two-pane window (partials/settings.html): the
-//! sections down the left under Preferences and, for admins, Instance, About
-//! at the rail's foot, and the chosen section on the right under its title.
-//! What is kept on the server comes from `GET /api/v1/settings` and is saved
-//! through the routes the web app posts to; what is this computer's (its
-//! camera, microphone and speaker) is kept here (store.rs).
+//! Settings, a page over the whole main window as Flaq's are (frame.rs): the
+//! back arrow and the sections down the left, where the portal's sidebar
+//! was, under Preferences and, for admins only, Server; About at the rail's
+//! foot; the chosen section on the right under its title. The Server
+//! sections show only when the server sends them, which it does for admins
+//! alone, and every route they post to checks that again.
+//!
+//! What is kept on the server comes from `GET /api/v1/settings` (and
+//! `/api/v1/server` for Overview) and is saved through the routes the web
+//! app posts to; what is this computer's (its camera, microphone and
+//! speaker) is kept here (store.rs).
 
 mod account;
 mod admin;
+mod frame;
 mod inputs;
 mod look;
 mod media;
 mod meetings;
+mod overview;
+mod users;
 
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, Context, Div, ElementId, EventEmitter, FontWeight, SharedString, Window, div, px};
-use room_core::models::Settings;
+use gpui_kit::{AnyElement, Context, EventEmitter, FocusHandle, Task, Window, div};
+use room_core::models::{ServerOverview, Settings};
 use room_core::rt::io;
 use serde_json::{Value, json};
 
 use self::inputs::Inputs;
 use self::media::Devices;
-use crate::palette::{Palette, palette};
+use crate::palette::Palette;
 use crate::store::Account;
-use crate::ui::{clickable, error_line, icon, icon_button, label};
 
 pub enum SettingsEvent {
     SignOut,
@@ -36,7 +43,9 @@ pub enum Section {
     Media,
     Appearance,
     Shortcuts,
-    Admin,
+    Overview,
+    General,
+    Users,
     Security,
     About,
 }
@@ -49,7 +58,9 @@ impl Section {
             Section::Media => "Audio & video",
             Section::Appearance => "Appearance",
             Section::Shortcuts => "Keyboard shortcuts",
-            Section::Admin => "Admin",
+            Section::Overview => "Overview",
+            Section::General => "General",
+            Section::Users => "Users",
             Section::Security => "Security",
             Section::About => "About",
         }
@@ -62,17 +73,26 @@ impl Section {
             Section::Media => "video",
             Section::Appearance => "sun",
             Section::Shortcuts => "keyboard",
-            Section::Admin => "admin",
+            Section::Overview => "gauge",
+            Section::General => "settings",
+            Section::Users => "people",
             Section::Security => "security",
             Section::About => "about",
         }
     }
+
+    /// The sections only an admin sees.
+    fn server(self) -> bool {
+        matches!(self, Section::Overview | Section::General | Section::Users | Section::Security)
+    }
 }
 
-pub struct SettingsDialog {
+pub struct SettingsPage {
     pub account: Option<Account>,
     section: Section,
     pub data: Option<Settings>,
+    /// Overview's numbers and the meetings running, while it is open.
+    pub overview: Option<ServerOverview>,
     devices: Option<Devices>,
     /// The drop-down that is open, by name.
     pub open: Option<&'static str>,
@@ -84,17 +104,22 @@ pub struct SettingsDialog {
     /// pressed for once (a second press deletes).
     pub resetting: Option<i64>,
     pub deleting: Option<i64>,
+    /// The meeting End was pressed for once, in Overview.
+    pub ending: Option<i64>,
+    focus: FocusHandle,
+    _refresh: Option<Task<()>>,
 }
 
-impl EventEmitter<SettingsEvent> for SettingsDialog {}
+impl EventEmitter<SettingsEvent> for SettingsPage {}
 
-impl SettingsDialog {
+impl SettingsPage {
     pub fn new(account: Option<Account>, cx: &mut Context<Self>) -> Self {
         let section = if account.is_some() { Section::Account } else { Section::Media };
-        let mut dialog = Self {
+        let mut page = Self {
             account,
             section,
             data: None,
+            overview: None,
             devices: None,
             open: None,
             inputs: None,
@@ -103,10 +128,13 @@ impl SettingsDialog {
             avatar: None,
             resetting: None,
             deleting: None,
+            ending: None,
+            focus: cx.focus_handle(),
+            _refresh: None,
         };
-        dialog.load(cx);
-        dialog.find_devices(cx);
-        dialog
+        page.load(cx);
+        page.find_devices(cx);
+        page
     }
 
     /// What the server keeps, fetched again after anything changes there.
@@ -119,6 +147,11 @@ impl SettingsDialog {
                 match found {
                     Ok(data) => {
                         let picture = data.account.avatar.clone();
+                        // An account no longer an admin leaves the Server sections.
+                        if data.admin.is_none() && this.section.server() {
+                            this.open_section(Section::Account, cx);
+                            this.notice = Some("This account is no longer an admin on this server.".into());
+                        }
                         this.data = Some(data);
                         this.load_avatar(picture, cx);
                     }
@@ -136,6 +169,16 @@ impl SettingsDialog {
         .detach();
     }
 
+    /// The server signed in to, as people write it: no scheme.
+    fn host(&self) -> Option<String> {
+        let url = &self.account.as_ref()?.server.url;
+        Some(url.trim_start_matches("https://").trim_start_matches("http://").trim_end_matches('/').to_owned())
+    }
+
+    fn is_admin(&self) -> bool {
+        self.data.as_ref().is_some_and(|d| d.admin.is_some())
+    }
+
     fn sections(&self) -> Vec<(Section, &'static str)> {
         let mut list = Vec::new();
         if self.account.is_some() {
@@ -146,10 +189,19 @@ impl SettingsDialog {
             (Section::Appearance, "Preferences"),
             (Section::Shortcuts, "Preferences"),
         ]);
-        if self.data.as_ref().is_some_and(|d| d.admin.is_some()) {
-            list.extend([(Section::Admin, "Instance"), (Section::Security, "Instance")]);
+        if self.is_admin() {
+            list.extend(
+                [Section::Overview, Section::General, Section::Users, Section::Security].map(|s| (s, "Server")),
+            );
         }
         list
+    }
+
+    pub fn open_section(&mut self, section: Section, cx: &mut Context<Self>) {
+        self.section = section;
+        (self.error, self.notice, self.open, self.ending) = (None, None, None, None);
+        self._refresh = (section == Section::Overview).then(|| self.watch_overview(cx));
+        cx.notify();
     }
 
     /// Posts `body` to one of the web app's routes; `then` gets the answer.
@@ -201,67 +253,6 @@ impl SettingsDialog {
         cx.notify();
     }
 
-    fn rail_item(&self, p: &Palette, section: Section, cx: &mut Context<Self>) -> Div {
-        let on = section == self.section;
-        let row = clickable(div().id(ElementId::Name(SharedString::from(section.title()))), p.hover)
-            .flex()
-            .items_center()
-            .gap(px(12.))
-            .h(px(38.))
-            .px(px(12.))
-            .rounded(px(10.))
-            .text_size(px(14.5))
-            .font_weight(if on { FontWeight::BOLD } else { FontWeight::MEDIUM })
-            .text_color(if on { p.ink } else { p.muted })
-            .when(on, |d| d.bg(p.selected))
-            .on_click(cx.listener(move |this, _, _, cx| {
-                this.section = section;
-                (this.error, this.notice, this.open) = (None, None, None);
-                cx.notify();
-            }))
-            .child(icon(section.icon(), 18., if on { p.ink } else { p.muted }))
-            .child(section.title());
-        div().relative().child(row).when(on, |d| {
-            d.child(div().absolute().left(px(-4.)).top(px(10.)).w(px(3.)).h(px(18.)).rounded(px(2.)).bg(p.accent))
-        })
-    }
-
-    fn rail(&self, p: &Palette, cx: &mut Context<Self>) -> Div {
-        let mut list = div().flex().flex_col().gap(px(2.));
-        let mut group = "";
-        for (section, heading) in self.sections() {
-            if heading != group {
-                list = list
-                    .child(label(p, heading).px(px(10.)).pt(px(if group.is_empty() { 4. } else { 16. })).pb(px(6.)));
-                group = heading;
-            }
-            list = list.child(self.rail_item(p, section, cx));
-        }
-        div()
-            .w(px(224.))
-            .h_full()
-            .flex_none()
-            .flex()
-            .flex_col()
-            .p(px(12.))
-            .bg(p.panel)
-            .border_r_1()
-            .border_color(p.line)
-            .rounded_l(px(16.))
-            .child(
-                div()
-                    .px(px(10.))
-                    .pt(px(10.))
-                    .pb(px(12.))
-                    .text_size(px(18.))
-                    .font_weight(FontWeight::BOLD)
-                    .child("Settings"),
-            )
-            .child(list)
-            .child(div().flex_1())
-            .child(div().pt(px(10.)).border_t_1().border_color(p.line).child(self.rail_item(p, Section::About, cx)))
-    }
-
     fn pane(&mut self, p: &Palette, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         if self.account.is_some() && self.data.is_none() && !matches!(self.section, Section::About | Section::Shortcuts)
         {
@@ -274,61 +265,11 @@ impl SettingsDialog {
             Section::Media => self.media_pane(p, cx).into_any_element(),
             Section::Appearance => self.appearance_pane(p, cx).into_any_element(),
             Section::Shortcuts => self.shortcuts_pane(p).into_any_element(),
-            Section::Admin => self.admin_pane(p, window, cx).into_any_element(),
+            Section::Overview => self.overview_pane(p, cx).into_any_element(),
+            Section::General => self.general_pane(p, cx).into_any_element(),
+            Section::Users => self.users_pane(p, cx).into_any_element(),
             Section::Security => self.security_pane(p, cx).into_any_element(),
-            Section::About => self.about_pane(p).into_any_element(),
+            Section::About => self.about_pane(p, cx).into_any_element(),
         }
-    }
-}
-
-impl Render for SettingsDialog {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let p = palette(cx);
-        self.ensure_inputs(window, cx);
-        let head = div()
-            .h(px(64.))
-            .flex_none()
-            .px(px(26.))
-            .flex()
-            .items_center()
-            .justify_between()
-            .border_b_1()
-            .border_color(p.line)
-            .child(div().text_size(px(17.)).font_weight(FontWeight::BOLD).child(self.section.title()))
-            .child(
-                icon_button(&p, "settings-close", "close", 18.)
-                    .on_click(cx.listener(|_, _, _, cx| cx.emit(SettingsEvent::Close))),
-            );
-        let notice = self
-            .notice
-            .clone()
-            .map(|n| div().mb(px(10.)).px(px(12.)).py(px(9.)).rounded(px(9.)).bg(p.wash).text_size(px(13.5)).child(n));
-        let pane = self.pane(&p, window, cx);
-        let body = div()
-            .id("settings-pane")
-            .flex_1()
-            .min_h_0()
-            .overflow_y_scroll()
-            .px(px(26.))
-            .py(px(20.))
-            .children(self.error.clone().map(|e| error_line(&p, e).mb(px(10.))))
-            .children(notice)
-            .child(pane);
-        div()
-            .w(px(900.))
-            .h(px(640.))
-            .max_w_full()
-            .max_h_full()
-            .flex()
-            .rounded(px(16.))
-            .bg(p.surface)
-            .border_1()
-            .border_color(p.line)
-            .shadow_lg()
-            .text_color(p.ink)
-            .occlude()
-            .on_mouse_down(gpui_kit::MouseButton::Left, |_, _, cx| cx.stop_propagation())
-            .child(self.rail(&p, cx))
-            .child(div().flex_1().min_w_0().h_full().flex().flex_col().child(head).child(body))
     }
 }

@@ -19,22 +19,28 @@ Linux comes first, as an AppImage; other systems follow from the same code.
   The session is kept between runs (`~/.config/room/accounts.json`, readable
   only by you), so the app opens signed in.
 - **The portal**, laid out as the web app's: the sidebar (Home, Meetings,
-  Recordings, Join a meeting, the account), the top bar (Schedule, New
+  Recordings, Join a meeting, and at its foot your picture and name with
+  Settings and Sign out), the top bar (Schedule, New
   meeting), and the pages. Home has New meeting, Join, Schedule and Copy my
   room link, the time, the next seven days and the meetings always available.
   Meetings has Upcoming, Always available, Previous and Personal room.
   Recordings downloads a recording to the Downloads folder.
 - **Schedule** a meeting: topic, date, time and length in this computer's
   time zone, or no set time; the passcode; the waiting room.
-- **Settings**, the web app's two-pane window with its sections: Account
+- **Settings** takes the whole window, as Flaq's does: its sections where
+  the sidebar was, a back arrow (or Escape, or the gear) to return. Preferences: Account
   (picture, name, timezone, personal room and host key, password), Meetings
   (how new meetings start out), Audio & video (this computer's camera,
   microphone and speaker, then the account's preferences), Appearance,
-  Keyboard shortcuts, and for admins Admin (registration, the instance,
-  users) and Security (Turnstile, turned on on the website, since its
-  challenge needs a browser); About, with the changelog built in. All but
-  the devices are the account's, saved on the server, and meetings in the
-  app follow them (`meeting/choices.rs`): joining muted or without video,
+  Keyboard shortcuts. Server, for admins only (the server sends it to no
+  one else and checks every change again): Overview (the web app's
+  dashboard: the numbers, and the meetings running, to join or end),
+  General (sign-up, people per meeting, the background work), Users (add,
+  reset a password, make admin, delete) and Security (Turnstile; turning
+  it on takes its challenge, which needs a browser, so the button opens
+  the website's Security section). About, as Flaq's: the version, the
+  server and what's new. All but the devices are the account's, saved on
+  the server, and meetings in the app follow them (`meeting/choices.rs`): joining muted or without video,
   the preview, asking before leaving, mirror, HD, names on video, hiding
   self or non-video tiles, people per page, and the microphone's
   processing.
@@ -62,8 +68,8 @@ Linux comes first, as an AppImage; other systems follow from the same code.
 
 Not yet in the app, and marked so where the web app has them: recording,
 polls, breakout rooms run by a host, the whiteboard and annotation,
-captions, virtual backgrounds, private chat and files in chat, reports and
-the admin dashboard.
+captions, virtual backgrounds, private chat and files in chat, and a
+meeting's report.
 
 ## How it is built
 

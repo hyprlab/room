@@ -1,0 +1,125 @@
+//! Settings' frame, as Flaq's settings sheet: the rail where the portal's
+//! sidebar is, headed by the back arrow, with About and the account box at
+//! its foot where the sidebar has them; the chosen section beside it under
+//! a title bar. Back, Escape or the gear returns to where Settings was opened.
+
+use gpui_kit::prelude::*;
+use gpui_kit::{Context, Div, ElementId, FontWeight, SharedString, Window, div, px};
+
+use super::{Section, SettingsEvent, SettingsPage};
+use crate::account_box::{AccountBox, EDGE};
+use crate::chrome::{WindowBar, inner_radius};
+use crate::modal::on_escape;
+use crate::palette::{Palette, palette};
+use crate::portal::SIDEBAR_W;
+use crate::ui::{error_line, icon_button, label, marked, nav_row, tip};
+
+/// The bars along the top, the rail's and the pane's, one height.
+const BAR_H: f32 = 60.;
+
+impl SettingsPage {
+    fn rail_item(&self, p: &Palette, section: Section, cx: &mut Context<Self>) -> Div {
+        let on = section == self.section;
+        let id = ElementId::Name(SharedString::from(section.title()));
+        let row = nav_row(p, id, section.icon(), section.title(), on)
+            .on_click(cx.listener(move |this, _, _, cx| this.open_section(section, cx)));
+        marked(p, row, on)
+    }
+
+    fn rail(&self, p: &Palette, window: &Window, cx: &mut Context<Self>) -> Div {
+        let back = tip(icon_button(p, "settings-back", "back", 20.), "Back")
+            .on_click(cx.listener(|_, _, _, cx| cx.emit(SettingsEvent::Close)));
+        let bar = WindowBar::new()
+            .ends(true, false)
+            .h(px(BAR_H))
+            .px(px(10.))
+            .gap(px(6.))
+            .border_b_1()
+            .border_color(p.line)
+            .child(back)
+            .child(div().text_size(px(17.)).font_weight(FontWeight::BOLD).child("Settings"));
+        let mut list = div().flex().flex_col().gap(px(2.));
+        let mut group = "";
+        for (section, heading) in self.sections() {
+            if heading != group {
+                let top = if group.is_empty() { 4. } else { 20. };
+                list = list.child(label(p, heading).px(px(12.)).pt(px(top)).pb(px(6.)));
+                group = heading;
+            }
+            list = list.child(self.rail_item(p, section, cx));
+        }
+        let scroll =
+            div().id("settings-rail").flex_1().min_h_0().overflow_y_scroll().px(px(EDGE)).py(px(12.)).child(list);
+        let about = div().px(px(EDGE)).pb(px(4.)).child(self.rail_item(p, Section::About, cx));
+        // Your name where the portal's sidebar has it, its gear lit.
+        let foot = self.account.as_ref().map(|account| {
+            let mut me = account.me.clone();
+            if let Some(data) = &self.data {
+                (me.name, me.email) = (data.account.name.clone(), data.account.email.clone());
+            }
+            let boxed = AccountBox {
+                me,
+                picture: self.avatar.clone(),
+                online: self.data.is_some(),
+                settings_open: true,
+                on_settings: Box::new(cx.listener(|_, _, _, cx| cx.emit(SettingsEvent::Close))),
+                on_sign_out: Box::new(cx.listener(|_, _, _, cx| cx.emit(SettingsEvent::SignOut))),
+            };
+            div().px(px(EDGE)).pb(px(EDGE)).child(boxed.render(p).mt(px(10.)))
+        });
+        div()
+            .w(px(SIDEBAR_W))
+            .h_full()
+            .flex_none()
+            .flex()
+            .flex_col()
+            .bg(p.panel)
+            // The window's corners don't clip it (chrome.rs).
+            .rounded_tl(inner_radius(window))
+            .rounded_bl(inner_radius(window))
+            .border_r_1()
+            .border_color(p.line)
+            .child(bar)
+            .child(scroll)
+            .child(about)
+            .children(foot)
+    }
+}
+
+impl Render for SettingsPage {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let p = palette(cx);
+        if window.focused(cx).is_none() {
+            self.focus.focus(window, cx);
+        }
+        self.ensure_inputs(window, cx);
+        let bar = WindowBar::new()
+            .ends(false, true)
+            .h(px(BAR_H))
+            .pl(px(36.))
+            .pr(px(10.))
+            .border_b_1()
+            .border_color(p.line)
+            .child(div().flex_1().text_size(px(17.)).font_weight(FontWeight::BOLD).child(self.section.title()));
+        let notice = self
+            .notice
+            .clone()
+            .map(|n| div().mb(px(12.)).px(px(12.)).py(px(9.)).rounded(px(9.)).bg(p.wash).text_size(px(13.5)).child(n));
+        let pane = self.pane(&p, window, cx);
+        let body = div().id("settings-pane").flex_1().min_h_0().overflow_y_scroll().px(px(36.)).py(px(28.)).child(
+            div()
+                .max_w(px(760.))
+                .children(self.error.clone().map(|e| error_line(&p, e).mb(px(12.))))
+                .children(notice)
+                .child(pane),
+        );
+        let page = div()
+            .size_full()
+            .flex()
+            .text_color(p.ink)
+            .child(self.rail(&p, window, cx))
+            .child(div().flex_1().min_w_0().h_full().flex().flex_col().child(bar).child(body));
+        let close = cx.listener(|_, _: &(), _, cx| cx.emit(SettingsEvent::Close));
+        on_escape(page, &self.focus, move |window, cx| close(&(), window, cx))
+    }
+}

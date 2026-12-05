@@ -8,7 +8,7 @@ use room_core::camera::CameraInfo;
 use room_core::rt::io;
 use serde_json::json;
 
-use super::SettingsDialog;
+use super::SettingsPage;
 use crate::palette::Palette;
 use crate::store::{prefs, update};
 use crate::ui::{check, hint, setting_label};
@@ -25,7 +25,7 @@ const VIDEO: [&str; 6] = ["mirror", "hd", "low_light", "show_names", "hide_self"
 const AUDIO: [&str; 4] = ["noise_suppression", "echo_cancellation", "auto_gain", "push_to_talk"];
 const CHAT: [&str; 2] = ["chat_sound", "captions"];
 
-impl SettingsDialog {
+impl SettingsPage {
     pub fn find_devices(&mut self, cx: &mut Context<Self>) {
         cx.spawn(async move |this, cx| {
             let found = io(async move {
