@@ -9,6 +9,9 @@ All notable changes to Room are documented here. The format follows
 ### Added
 - A meeting can have no set time: it is always available, with one link, and opens whenever someone joins; create one from Schedule on Home, and find it under Meetings, Always available
 
+### Fixed
+- Joining a meeting no longer fails now and then with a server error when someone connects at the same moment as another change to the meeting
+
 ## [1.1.0] — 2026-11-24
 
 ### Added

@@ -6,6 +6,7 @@ makes a writer wait for the lock instead of failing at once; SQLite leaves
 foreign keys off unless asked.
 """
 
+from flask import has_request_context, request
 from sqlalchemy import event
 from sqlalchemy.engine import Engine
 
@@ -26,7 +27,16 @@ def _sqlite_pragmas(dbapi_conn, _record):
         dbapi_conn.isolation_level = None
 
 
+def _writes() -> bool:
+    """Whether this transaction may write: anything but a page or a GET call.
+    A transaction that reads and then writes must hold the write lock from
+    its start. Begun deferred, it fails at once ("database is locked", with
+    no wait) when another writer commits in between, as LiveKit's webhook
+    and the app's presence call do when someone connects."""
+    return not (has_request_context() and request.method in ("GET", "HEAD"))
+
+
 @event.listens_for(Engine, "begin")
 def _sqlite_begin(conn):
     if conn.dialect.name == "sqlite":
-        conn.exec_driver_sql("BEGIN")
+        conn.exec_driver_sql("BEGIN IMMEDIATE" if _writes() else "BEGIN")
