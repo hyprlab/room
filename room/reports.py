@@ -85,7 +85,8 @@ def _folder_size(path: Path) -> int:
     return sum(f.stat().st_size for f in path.rglob("*") if f.is_file())
 
 
-def _totals() -> dict:
+def totals() -> dict:
+    """The dashboard's numbers, here and in the apps' Overview (api_settings.py)."""
     week = utcnow() - timedelta(days=7)
     seconds = db.session.query(func.coalesce(func.sum(Attendee.seconds), 0)).scalar()
     data = Path(current_app.config["DATA_DIR"])
@@ -99,12 +100,16 @@ def _totals() -> dict:
     }
 
 
+def live_now() -> list[tuple[MeetingSession, int]]:
+    """The meetings running, newest first, with how many people are in each."""
+    live = MeetingSession.query.filter(MeetingSession.ended_at.is_(None))
+    return [(s, s.present().count()) for s in live.order_by(MeetingSession.started_at.desc())]
+
+
 @bp.route("/dashboard")
 @admin_required
 def dashboard():
-    live = MeetingSession.query.filter(MeetingSession.ended_at.is_(None))
-    rows = [(s, s.present().count()) for s in live.order_by(MeetingSession.started_at.desc())]
-    return render_page("dashboard.html", "dashboard", live=rows, totals=_totals())
+    return render_page("dashboard.html", "dashboard", live=live_now(), totals=totals())
 
 
 @bp.post("/dashboard/sessions/<int:session_id>/end")

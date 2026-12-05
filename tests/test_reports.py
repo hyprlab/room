@@ -89,6 +89,13 @@ def test_the_dashboard(app, client, csrf, host, guest):
     assert client.post("/dashboard/sessions/99/end", headers={"X-CSRF": csrf}).status_code == 404
 
 
+def test_the_apps_overview_is_the_dashboard(client, host, guest):
+    guest("Bo")
+    data = client.get("/api/v1/server").get_json()
+    assert data["version"] and data["totals"]["users"] >= 1
+    assert [(live["topic"], live["present"]) for live in data["live"]] == [("Standup", 2)]
+
+
 def test_the_dashboard_counts_storage(app, client, host):
     send_file(host, b"x" * 2048)
     assert "Shared files" in client.get("/dashboard").data.decode()

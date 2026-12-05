@@ -276,3 +276,4 @@ def test_json_or_a_page(signed_in, headers, wants_json):
 def test_the_dashboard_is_for_admins(second_user):
     other, token = second_user
     assert other.get("/dashboard", headers={"X-CSRF": token}).status_code == 403
+    assert other.get("/api/v1/server", headers={"X-CSRF": token}).status_code == 403
