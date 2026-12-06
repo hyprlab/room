@@ -6621,6 +6621,7 @@ dependencies = [
  "tokio",
  "url",
  "v4l",
+ "windows 0.61.3",
 ]
 
 [[package]]

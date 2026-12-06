@@ -1,6 +1,7 @@
-//! The camera, read through Video4Linux on its own thread: each picture
-//! goes to the video source LiveKit sends (I420), and a smaller, mirrored
-//! copy to the self view. MJPEG is asked for first (most webcams give 720p
+//! The camera, read on its own thread through Video4Linux on Linux and
+//! Media Foundation on Windows (camera_mf.rs): each picture goes to the
+//! video source LiveKit sends (I420), and a smaller, mirrored copy to the
+//! self view. On Linux MJPEG is asked for first (most webcams give 720p
 //! at 30 frames only so), YUYV otherwise. ROOM_FAKE_CAMERA=1 draws a test
 //! picture instead, for machines with no camera.
 
@@ -39,7 +40,10 @@ pub fn list() -> Vec<CameraInfo> {
             found.push(CameraInfo { id: path, name: caps.card });
         }
     }
+    #[cfg(target_os = "linux")]
     found.sort_by(|a, b| a.id.cmp(&b.id));
+    #[cfg(windows)]
+    found.extend(crate::camera_mf::list());
     if fake_wanted() {
         found.insert(0, CameraInfo { id: FAKE.into(), name: "Test camera".into() });
     }
@@ -106,6 +110,26 @@ pub fn start(id: Option<&str>, preview: Arc<Feed>, mirror: bool, hd: bool) -> Re
                 .spawn(move || run.v4l(opened))
                 .map_err(|e| e.to_string())?;
         }
+        #[cfg(windows)]
+        {
+            // Opened on the thread that reads it: Media Foundation's
+            // objects stay on the thread that made them.
+            let (opened, told) = std::sync::mpsc::sync_channel(1);
+            let id = chosen.id.clone();
+            std::thread::Builder::new()
+                .name("room-camera".into())
+                .spawn(move || match crate::camera_mf::open(&id) {
+                    Ok(reader) => {
+                        let _ = opened.send(Ok(()));
+                        run.media_foundation(reader);
+                    }
+                    Err(why) => {
+                        let _ = opened.send(Err(why));
+                    }
+                })
+                .map_err(|e| e.to_string())?;
+            told.recv().map_err(|e| e.to_string())??;
+        }
     }
     Ok(Camera { id: chosen.id, source, stop, mirror })
 }
@@ -159,6 +183,15 @@ impl Runner {
             self.send(i420, started);
             n += 1;
             std::thread::sleep(Duration::from_millis(33));
+        }
+    }
+
+    #[cfg(windows)]
+    fn media_foundation(self, mut reader: crate::camera_mf::Reader) {
+        let started = Instant::now();
+        while !self.stop.load(Ordering::Relaxed) {
+            let Some(i420) = reader.next() else { return };
+            self.send(i420, started);
         }
     }
 
