@@ -217,6 +217,13 @@ impl Server {
         serde_json::from_value(body["me"].clone()).map_err(|_| ApiError::NotRoom)
     }
 
+    /// Emails a link that sets a new password, if `email` has an account;
+    /// what to tell the person, which is the same either way.
+    pub async fn forgot(&self, email: &str) -> ApiResult<String> {
+        let body = self.post_value("/api/v1/forgot", &json!({"email": email})).await?;
+        Ok(body["message"].as_str().unwrap_or_default().to_owned())
+    }
+
     pub async fn sign_out(&self) -> ApiResult<()> {
         self.post_value("/api/v1/sign-out", &json!({})).await.map(|_| ())
     }

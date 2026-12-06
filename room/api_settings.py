@@ -44,6 +44,7 @@ def _admin() -> dict | None:
         "maxParticipants": pane["inst_max"],
         "users": users,
         "turnstile": pane["turnstile"],
+        "mail": pane["mail"],
     }
 
 

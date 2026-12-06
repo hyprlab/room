@@ -19,6 +19,11 @@ pub struct Inputs {
     pub new_email: Entity<InputState>,
     pub new_password: Entity<InputState>,
     pub reset_password: Entity<InputState>,
+    pub mail_host: Entity<InputState>,
+    pub mail_port: Entity<InputState>,
+    pub mail_from: Entity<InputState>,
+    pub mail_username: Entity<InputState>,
+    pub mail_password: Entity<InputState>,
     /// Whether the boxes hold the server's values yet.
     filled: bool,
     _subs: Vec<gpui_kit::Subscription>,
@@ -32,6 +37,7 @@ enum Act {
     Server,
     AddUser,
     Reset,
+    Mail,
     Filter,
 }
 
@@ -66,6 +72,11 @@ impl SettingsPage {
                 new_email: make("user@example.com", false, Act::AddUser, window, cx),
                 new_password: make("Temporary password", true, Act::AddUser, window, cx),
                 reset_password: make("New password", true, Act::Reset, window, cx),
+                mail_host: make("smtp.example.com", false, Act::Mail, window, cx),
+                mail_port: make("587", false, Act::Mail, window, cx),
+                mail_from: make("Room <room@example.com>", false, Act::Mail, window, cx),
+                mail_username: make("", false, Act::Mail, window, cx),
+                mail_password: make("", true, Act::Mail, window, cx),
                 filled: false,
                 _subs: subs,
             });
@@ -87,6 +98,13 @@ impl SettingsPage {
             let (worker, max) = (admin.worker_minutes.to_string(), admin.max_participants.to_string());
             inputs.worker.update(cx, |i, cx| i.set_value(worker, window, cx));
             inputs.max.update(cx, |i, cx| i.set_value(max, window, cx));
+            if let Some(mail) = &admin.mail {
+                let boxes = [&inputs.mail_host, &inputs.mail_port, &inputs.mail_from, &inputs.mail_username];
+                for (input, value) in boxes.into_iter().zip([&mail.host, &mail.port, &mail.from, &mail.username]) {
+                    let value = value.clone();
+                    input.update(cx, |i, cx| i.set_value(value, window, cx));
+                }
+            }
         }
     }
 
@@ -99,6 +117,7 @@ impl SettingsPage {
             (Act::Password, _) if enter => self.change_password(window, cx),
             (Act::AddUser, _) if enter => self.add_user(window, cx),
             (Act::Reset, _) if enter => self.reset_password(window, cx),
+            (Act::Mail, _) if enter => self.save_mail(window, cx),
             _ => {}
         }
     }

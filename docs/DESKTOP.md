@@ -36,9 +36,11 @@ Linux comes first, as an AppImage; other systems follow from the same code.
   one else and checks every change again): Overview (the web app's
   dashboard: the numbers, and the meetings running, to join or end),
   General (sign-up, people per meeting, the background work), Users (add,
-  reset a password, make admin, delete) and Security (Turnstile; turning
+  reset a password, make admin, delete), Security (Turnstile; turning
   it on takes its challenge, which needs a browser, so the button opens
-  the website's Security section). About, as Flaq's: the version, the
+  the website's Security section) and Email (the mail server that sends
+  links for forgotten passwords, and a test message). Sign-in has Forgot
+  your password?, which asks the server to email that link. About, as Flaq's: the version, the
   server and what's new. All but the devices are the account's, saved on
   the server, and meetings in the app follow them (`meeting/choices.rs`): joining muted or without video,
   the preview, asking before leaving, mirror, HD, names on video, hiding

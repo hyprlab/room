@@ -15,6 +15,7 @@ mod admin;
 mod frame;
 mod inputs;
 mod look;
+mod mail;
 mod media;
 mod meetings;
 mod overview;
@@ -47,6 +48,7 @@ pub enum Section {
     General,
     Users,
     Security,
+    Email,
     About,
 }
 
@@ -62,6 +64,7 @@ impl Section {
             Section::General => "General",
             Section::Users => "Users",
             Section::Security => "Security",
+            Section::Email => "Email",
             Section::About => "About",
         }
     }
@@ -77,13 +80,14 @@ impl Section {
             Section::General => "settings",
             Section::Users => "people",
             Section::Security => "security",
+            Section::Email => "mail",
             Section::About => "about",
         }
     }
 
     /// The sections only an admin sees.
     fn server(self) -> bool {
-        matches!(self, Section::Overview | Section::General | Section::Users | Section::Security)
+        matches!(self, Section::Overview | Section::General | Section::Users | Section::Security | Section::Email)
     }
 }
 
@@ -191,7 +195,8 @@ impl SettingsPage {
         ]);
         if self.is_admin() {
             list.extend(
-                [Section::Overview, Section::General, Section::Users, Section::Security].map(|s| (s, "Server")),
+                [Section::Overview, Section::General, Section::Users, Section::Security, Section::Email]
+                    .map(|s| (s, "Server")),
             );
         }
         list
@@ -269,6 +274,7 @@ impl SettingsPage {
             Section::General => self.general_pane(p, cx).into_any_element(),
             Section::Users => self.users_pane(p, cx).into_any_element(),
             Section::Security => self.security_pane(p, cx).into_any_element(),
+            Section::Email => self.email_pane(p, cx).into_any_element(),
             Section::About => self.about_pane(p, cx).into_any_element(),
         }
     }

@@ -12,6 +12,7 @@
 ] + ([
   ('admin', 'Admin', 'Instance', 'admin'),
   ('security', 'Security', 'Instance', 'security'),
+  ('email', 'Email', 'Instance', 'mail'),
 ] if current_user.is_admin else []) %}
 {% set about_section = ('about', 'About', None, 'about') %}
 {% macro settings_navitem(id, label, icon_name, active=false) %}

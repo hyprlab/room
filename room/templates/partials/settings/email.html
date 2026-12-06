@@ -1,0 +1,49 @@
+{% from "partials/fields.html" import select %}
+      <p class="setting-label">Mail server</p>
+      <p class="hint">With a mail server set, people who forget their password can have a link
+        emailed from the sign-in page, on the web and in the app, that sets a new one. Without one,
+        {{ app_name }} sends no email, and an admin sets new passwords in Admin.</p>
+
+      <div class="ts-status">
+        <span class="chip {{ '' if mail.on else 'chip--muted' }}" id="mail-chip">{{ 'On' if mail.on else 'Off' }}</span>
+        <span class="hint" id="mail-status">{% if mail.on %}Links in emails point at {{ mail.links }}.{% else %}Nothing is sent.{% endif %}</span>
+      </div>
+
+      <form id="mail-form" class="stack" autocomplete="off">
+        <div class="inst-grid mail-grid">
+          <label class="field">
+            <span class="field-label">Server</span>
+            <input id="mail-host" value="{{ mail.host }}" spellcheck="false" maxlength="200" placeholder="smtp.example.com">
+          </label>
+          <label class="field">
+            <span class="field-label">Port</span>
+            <input id="mail-port" type="number" min="1" max="65535" value="{{ mail.port }}" placeholder="587">
+          </label>
+          <label class="field">
+            <span class="field-label">Security</span>
+            {{ select("mail-security", [("starttls", "STARTTLS (usually port 587)"), ("tls", "TLS (usually port 465)"), ("none", "None (a server on this network)")], mail.security) }}
+          </label>
+          <label class="field">
+            <span class="field-label">From</span>
+            <input id="mail-from" value="{{ mail['from'] }}" spellcheck="false" maxlength="200" placeholder="Room &lt;room@example.com&gt;">
+          </label>
+          <label class="field">
+            <span class="field-label">Username</span>
+            <input id="mail-username" value="{{ mail.username }}" spellcheck="false" maxlength="200" autocomplete="off">
+          </label>
+          <label class="field">
+            <span class="field-label">Password</span>
+            <input id="mail-password" type="password" maxlength="200" autocomplete="new-password"
+                   placeholder="{{ 'Saved. Leave empty to keep it.' if mail.hasPassword else 'If the server asks for one' }}">
+          </label>
+        </div>
+        <p class="form-error" id="mail-error" hidden></p>
+        <div class="ts-actions">
+          <button class="btn btn--primary" type="submit">Save</button>
+          <button class="btn btn--ghost" type="button" id="mail-test" {% if not mail.on %}hidden{% endif %}>
+            <span class="btn-label">Send a test message</span>
+            <span class="btn-busy" hidden>Sending…</span>
+          </button>
+        </div>
+      </form>
+      <p class="hint mail-foot">Links in emails point at the address you save this from. An empty server turns email off.</p>

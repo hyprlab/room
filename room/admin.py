@@ -4,7 +4,7 @@ from flask import Blueprint, current_app, jsonify
 from flask_login import current_user
 from sqlalchemy import func
 
-from . import turnstile
+from . import mail, turnstile
 from .meeting_models import Meeting
 from .models import User, db, int_setting, set_setting
 from .security import admin_required
@@ -42,6 +42,7 @@ def pane_context() -> dict:
         "inst_worker": int_setting("worker_minutes", current_app.config["WORKER_MINUTES"]),
         "inst_max": max_participants(),
         "turnstile": turnstile.status(),
+        "mail": mail.settings_json(),
     }
 
 

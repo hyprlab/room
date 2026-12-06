@@ -16,6 +16,7 @@ SECTIONS = [
     ("shortcuts", "Keyboard shortcuts"),
     ("admin", "Admin"),
     ("security", "Security"),
+    ("email", "Email"),
     ("about", "About"),
 ]
 

@@ -2,6 +2,8 @@
 //! ones: the server's address, then email and password, as the web app's
 //! sign-in page asks (auth/login.html), the form alone in the window. Once
 //! accepted, the way in plays as on the web (warp.rs), then the portal.
+//! Forgot your password? asks the server to email a link that sets a new
+//! one, where it has a mail server (forgot.py).
 
 use std::sync::Arc;
 
@@ -18,7 +20,7 @@ use room_core::rt::io;
 use crate::chrome::inner_radius;
 use crate::palette::{Palette, palette};
 use crate::store::{Account, saved};
-use crate::ui::{clickable, error_line, field, logo, primary};
+use crate::ui::{clickable, error_line, field, logo, notice_line, primary};
 use crate::warp::Warp;
 
 pub enum SignInEvent {
@@ -34,6 +36,8 @@ pub struct SignIn {
     creating: bool,
     busy: bool,
     error: Option<String>,
+    /// What the server said after Forgot your password?
+    notice: Option<String>,
     arriving: Option<Arriving>,
     _subs: Vec<Subscription>,
 }
@@ -61,7 +65,18 @@ impl SignIn {
                 })
             })
             .into();
-        Self { server, name, email, password, creating: false, busy: false, error: None, arriving: None, _subs: subs }
+        Self {
+            server,
+            name,
+            email,
+            password,
+            creating: false,
+            busy: false,
+            error: None,
+            notice: None,
+            arriving: None,
+            _subs: subs,
+        }
     }
 
     fn value(input: &Entity<InputState>, cx: &Context<Self>) -> String {
@@ -111,6 +126,39 @@ impl SignIn {
         .detach();
     }
 
+    /// Asks for a link to set a new password, emailed to the address in the
+    /// Email box. The server says the same whether or not it has the account.
+    fn forgot(&mut self, cx: &mut Context<Self>) {
+        if self.busy {
+            return;
+        }
+        let (url, email) = (origin(&Self::value(&self.server, cx)), Self::value(&self.email, cx));
+        let Some(url) = url.filter(|_| !email.is_empty()) else {
+            self.error =
+                Some("Enter the server's address and your email, then press Forgot your password? again.".into());
+            return cx.notify();
+        };
+        (self.busy, self.error, self.notice) = (true, None, None);
+        cx.notify();
+        cx.spawn(async move |this, cx| {
+            let result = io(async move {
+                let server = Server::new(&url, Jar::default());
+                server.hello().await?;
+                server.forgot(&email).await
+            })
+            .await;
+            let _ = this.update(cx, |this, cx| {
+                this.busy = false;
+                match result {
+                    Ok(message) => this.notice = Some(message),
+                    Err(err) => this.error = Some(err.to_string()),
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
     fn form(&self, p: &Palette, cx: &mut Context<Self>) -> Div {
         let (heading, button) =
             if self.creating { ("Create an account", "Create account") } else { ("Sign in", "Sign in") };
@@ -131,7 +179,7 @@ impl SignIn {
                     .border_color(p.accent)
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.creating = !this.creating;
-                        this.error = None;
+                        (this.error, this.notice) = (None, None);
                         cx.notify();
                     }))
                     .child(if self.creating { "Sign in" } else { "Create an account" }),
@@ -147,7 +195,22 @@ impl SignIn {
             .when(self.creating, |d| d.child(field(p, "Your name", &self.name)))
             .child(field(p, "Email", &self.email))
             .child(field(p, "Password", &self.password))
+            .when(!self.creating, |d| {
+                d.child(
+                    div().flex().justify_end().mt(px(-6.)).child(
+                        clickable(div().id("forgot"), p.hover)
+                            .px(px(8.))
+                            .py(px(3.))
+                            .rounded(px(7.))
+                            .text_size(px(13.5))
+                            .text_color(p.muted)
+                            .on_click(cx.listener(|this, _, _, cx| this.forgot(cx)))
+                            .child("Forgot your password?"),
+                    ),
+                )
+            })
             .children(self.error.clone().map(|e| error_line(p, e)))
+            .children(self.notice.clone().map(|n| notice_line(p, n)))
             .child(
                 primary(p, "sign-in", if self.busy { "One moment…" } else { button }, self.busy)
                     .on_click(cx.listener(|this, _, window, cx| this.submit(window, cx))),

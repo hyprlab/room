@@ -38,7 +38,7 @@ STEADY = """
 .about-version { width: 140px; }
 .release-list { height: 160px; overflow: hidden; }
 """
-SECTIONS = ["account", "meetings", "av", "appearance", "shortcuts", "admin", "security", "about"]
+SECTIONS = ["account", "meetings", "av", "appearance", "shortcuts", "admin", "security", "email", "about"]
 
 
 @pytest.fixture(scope="module")

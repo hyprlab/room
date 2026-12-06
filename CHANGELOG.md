@@ -14,6 +14,7 @@ All notable changes to Room are documented here. The format follows
 - A meeting can have no set time: it is always available, with one link, and opens whenever someone joins; create one from Schedule on Home, and find it under Meetings, Always available
 - Desktop app: admins run the server from Settings, under Server: an overview of the server with the meetings running (join or end them), sign-up and meeting limits, users, and Turnstile
 - A link to the website ending in `#settings-security` (or another section) opens Settings there
+- Forgot your password? on the sign-in page, on the web and in the desktop app, emails a link that sets a new one, once an admin sets a mail server in Settings, Email
 
 ### Changed
 - Room's tagline is now "Self-hosted video meetings", on the sign-in page, in About and in the desktop app

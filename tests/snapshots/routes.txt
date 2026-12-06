@@ -8,6 +8,8 @@
 /account/host-key POST account.regenerate_host_key
 /account/password POST account.change_password
 /admin/instance POST admin.instance
+/admin/mail POST mail.save
+/admin/mail/test POST mail.test
 /admin/registration POST admin.registration
 /admin/turnstile POST turnstile.enable
 /admin/turnstile/disable POST turnstile.disable
@@ -39,6 +41,7 @@
 /api/m/<code>/token GET join.fresh_token
 /api/m/<code>/transcript GET recordings.transcript
 /api/m/<code>/transcript POST recordings.transcript_line
+/api/v1/forgot POST api.forgot_link
 /api/v1/hello GET api.hello
 /api/v1/home GET api.home
 /api/v1/m/<code> GET api.meeting
@@ -53,6 +56,7 @@
 /dashboard GET main.dashboard
 /dashboard/sessions/<int:session_id>/end POST main.end_session
 /files/<token> GET chat.download
+/forgot GET,POST forgot.forgot
 /healthz GET health.healthz
 /j/<code> GET join.page
 /join GET meetings.join_by_id
@@ -77,6 +81,7 @@
 /register GET,POST auth.register
 /reports/<int:session_id> GET main.report
 /reports/<int:session_id>/attendance.csv GET main.attendance_csv
+/reset/<token> GET,POST forgot.reset
 /settings POST account.settings
 /setup GET setup.wizard
 /setup POST setup.submit

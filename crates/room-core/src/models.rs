@@ -14,6 +14,9 @@ pub struct Hello {
     pub me: Option<Me>,
     pub registration: bool,
     pub setup: bool,
+    /// Whether it emails a link to set a forgotten password.
+    #[serde(default)]
+    pub resets: bool,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -238,6 +241,9 @@ pub struct AdminSettings {
     pub max_participants: i64,
     pub users: Vec<AdminUser>,
     pub turnstile: Turnstile,
+    /// Settings, Email; none from a server older than it.
+    #[serde(default)]
+    pub mail: Option<Mail>,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -282,6 +288,22 @@ pub struct LiveMeeting {
     pub host: String,
     pub started: String,
     pub present: i64,
+}
+
+/// The mail server that sends links for forgotten passwords; its password
+/// only as whether one is saved.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Mail {
+    pub host: String,
+    pub port: String,
+    pub security: String,
+    pub username: String,
+    pub from: String,
+    pub has_password: bool,
+    /// Where links in emails point.
+    pub links: String,
+    pub on: bool,
 }
 
 #[derive(Clone, Debug, Deserialize)]
