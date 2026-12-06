@@ -6,7 +6,7 @@ All notable changes to Room are documented here. The format follows
 
 ## Unreleased
 
-## [1.2.0-beta.4] — 2026-12-05
+## [1.2.0-beta.5] — 2026-12-06
 
 ### Added
 - Desktop app: Room for Linux, as an AppImage. Join a meeting with or without an account, or sign in to a server to start, schedule and list meetings and download recordings; meetings open in their own window with Zoom's layout (gallery and speaker views, screen sharing, participants, chat, reactions, raised hands and the host's controls)
