@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Room's Windows installer, for WiX 5 (build-msi.ps1 passes the defines).
+
+     Per user, with no administrator: the app goes to
+     %LOCALAPPDATA%\Programs\Room. It adds a Start menu entry carrying the
+     app's identity (org.hyprlab.Room, which its taskbar button uses). The
+     upgrade code never changes. The MSI version is the release's numbers
+     only, so a beta and the stable of one version are the same to Windows:
+     same-version upgrades are allowed. The account file in
+     %APPDATA%\hyprlab\room\config is the person's and stays on uninstall. -->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="Room" Manufacturer="Hyprlab" Version="$(MsiVersion)" Language="1033"
+           UpgradeCode="FD628A82-031E-401E-983F-6B6F693F5C5A" Scope="perUser" Compressed="yes">
+    <SummaryInformation Description="Room $(Version)" />
+    <MajorUpgrade AllowSameVersionUpgrades="yes"
+                  DowngradeErrorMessage="A newer version of Room is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <Icon Id="room.ico" SourceFile="$(Icon)" />
+    <Property Id="ARPPRODUCTICON" Value="room.ico" />
+    <Property Id="ARPURLINFOABOUT" Value="https://room.hyprlab.co" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+    <Property Id="ARPNOREPAIR" Value="1" />
+
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="UserPrograms" Name="Programs">
+        <Directory Id="INSTALLFOLDER" Name="Room" />
+      </Directory>
+    </StandardDirectory>
+
+    <!-- In a per-user install each part is kept track of by a value under
+         HKCU, as Windows Installer asks. -->
+    <ComponentGroup Id="App" Directory="INSTALLFOLDER">
+      <Component Id="Exe" Guid="7D821A41-C782-44BF-BBBD-0F1005219336">
+        <File Id="RoomExe" Source="$(Exe)" Name="room.exe" />
+        <File Id="RoomIco" Source="$(Icon)" Name="room.ico" />
+        <RegistryValue Root="HKCU" Key="Software\Hyprlab\Room" Name="InstallFolder" Value="[INSTALLFOLDER]"
+                       Type="string" KeyPath="yes" />
+        <RemoveFolder Id="RemoveInstallFolder" On="uninstall" />
+        <RemoveFolder Id="RemoveUserPrograms" Directory="UserPrograms" On="uninstall" />
+      </Component>
+      <Component Id="Identity">
+        <RegistryKey Root="HKCU" Key="Software\Classes\AppUserModelId\org.hyprlab.Room">
+          <RegistryValue Name="DisplayName" Type="string" Value="Room" KeyPath="yes" />
+          <RegistryValue Name="IconUri" Type="string" Value="[INSTALLFOLDER]room.ico" />
+        </RegistryKey>
+      </Component>
+    </ComponentGroup>
+
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Component Id="StartMenu">
+        <Shortcut Id="StartMenuShortcut" Name="Room" Description="Self-hosted video meetings"
+                  Target="[INSTALLFOLDER]room.exe" WorkingDirectory="INSTALLFOLDER" Icon="room.ico">
+          <ShortcutProperty Key="System.AppUserModel.ID" Value="org.hyprlab.Room" />
+        </Shortcut>
+        <RegistryValue Root="HKCU" Key="Software\Hyprlab\Room" Name="StartMenu" Type="integer" Value="1"
+                       KeyPath="yes" />
+      </Component>
+    </StandardDirectory>
+
+    <Feature Id="Main">
+      <ComponentGroupRef Id="App" />
+      <ComponentRef Id="StartMenu" />
+    </Feature>
+
+    <!-- Opened with a window (a double click), the app starts once it is
+         in; a silent install (/qn) leaves it. -->
+    <CustomAction Id="LaunchRoom" Directory="INSTALLFOLDER" ExeCommand="&quot;[INSTALLFOLDER]room.exe&quot;"
+                  Return="asyncNoWait" Impersonate="yes" />
+    <InstallExecuteSequence>
+      <Custom Action="LaunchRoom" After="InstallFinalize" Condition="UILevel &gt; 2 AND NOT (REMOVE~=&quot;ALL&quot;)" />
+    </InstallExecuteSequence>
+  </Package>
+</Wix>

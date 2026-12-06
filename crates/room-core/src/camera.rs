@@ -29,7 +29,7 @@ fn fake_wanted() -> bool {
 
 /// The cameras on this computer, the system's first first.
 pub fn list() -> Vec<CameraInfo> {
-    let mut found = Vec::new();
+    let mut found: Vec<CameraInfo> = Vec::new();
     #[cfg(target_os = "linux")]
     for node in v4l::context::enum_devices() {
         let path = node.path().to_string_lossy().into_owned();
@@ -205,6 +205,7 @@ fn v4l_open(path: &str) -> Result<Opened, String> {
     Ok(Opened { dev, fourcc: fmt.fourcc, width: fmt.width, height: fmt.height })
 }
 
+#[cfg(target_os = "linux")]
 fn mjpeg_to_i420(bytes: &[u8]) -> Option<I420Buffer> {
     let picture = image::load_from_memory_with_format(bytes, image::ImageFormat::Jpeg).ok()?.to_rgba8();
     let (w, h) = (picture.width() & !1, picture.height() & !1);
@@ -217,6 +218,7 @@ fn mjpeg_to_i420(bytes: &[u8]) -> Option<I420Buffer> {
 }
 
 /// YUYV (Y0 U Y1 V for each two pixels) to I420, chroma from the even rows.
+#[cfg(target_os = "linux")]
 fn yuyv_to_i420(src: &[u8], width: u32, height: u32) -> I420Buffer {
     let (w, h) = (width as usize & !1, height as usize & !1);
     let mut i420 = I420Buffer::new(w as u32, h as u32);

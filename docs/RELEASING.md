@@ -147,8 +147,10 @@ there; it publishes nothing. Each release's AppImage is attached to the
 GitHub release and uploaded to the app's downloads site, the Flatout in
 `jason@10.7.1.4:~/flatout-room` (its API token is `.token` there), on the
 release's channel. Flatout names it `Room-x86_64.AppImage`, the address
-the site's Download buttons link to. Changelog lines for the app start
-"Desktop app:". See [DESKTOP.md](DESKTOP.md).
+the site's Download buttons link to. `tools/build-windows.sh` builds the
+Windows installer from the tag on the Windows machine (`WIN_HOST`, the
+ThinkPad at `jason@10.0.1.35`); it too publishes nothing. Changelog lines
+for the app start "Desktop app:". See [DESKTOP.md](DESKTOP.md).
 
 ## Urgent patches
 
