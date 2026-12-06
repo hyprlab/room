@@ -1,5 +1,7 @@
 # The Linux build environment: Ubuntu 22.04's glibc (2.35), so the
-# AppImage runs on every distribution at least that new.
+# AppImage runs on every distribution at least that new. FFmpeg for both
+# Linux and Windows is built here too (../ffmpeg/build.sh): nasm, meson and
+# MinGW are for that.
 FROM docker.io/library/ubuntu:22.04
 
 ARG APPIMAGETOOL=1.9.1
@@ -10,6 +12,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       libvulkan-dev libfontconfig-dev libfreetype-dev \
       libclang-dev libglib2.0-dev libpulse-dev libasound2-dev \
       gnupg lsb-release software-properties-common wget \
+      nasm meson ninja-build mingw-w64 xz-utils \
     && rm -rf /var/lib/apt/lists/*
 # LiveKit's WebRTC is built against Chromium's own libc++, which only a
 # recent clang compiles (webrtc-sys checks): clang 21 from LLVM's packages

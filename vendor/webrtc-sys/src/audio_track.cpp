@@ -72,6 +72,19 @@ void AudioTrack::add_sink(const std::shared_ptr<NativeAudioSink>& sink) const {
   sinks_.push_back(sink);
 }
 
+// Room: the gain WebRTC plays a remote track at, through the audio device
+// module, so echo cancellation still hears it. Its source's observers (the
+// receiver) expect the signaling thread.
+void AudioTrack::set_volume(double volume) const {
+  webrtc::AudioSourceInterface* source = track()->GetSource();
+  if (!source) {
+    return;
+  }
+  volume = std::clamp(volume, 0.0, 10.0);
+  rtc_runtime_->signaling_thread()->BlockingCall(
+      [source, volume]() { source->SetVolume(volume); });
+}
+
 void AudioTrack::remove_sink(
     const std::shared_ptr<NativeAudioSink>& sink) const {
   webrtc::MutexLock lock(&mutex_);

@@ -17,6 +17,7 @@ use serde_json::{Value, json};
 use super::{MeetingView, Pop};
 use crate::palette::Palette;
 use crate::ui::icon;
+use gpui_kit::component::slider::Slider;
 
 pub const BAR_H: f32 = 44.;
 
@@ -73,7 +74,6 @@ impl MeetingView {
     fn player(&self, p: &Palette, row: Div, film: &Arc<Film>, cx: &mut Context<Self>) -> Div {
         let (at, length) = (film.position(), film.info.length);
         let playing = film.playing();
-        let loud = film.volume() > 0.;
         row.child(
             button(p, "film-play", if playing { "pause" } else { "play" })
                 .on_click(cx.listener(|this, _, _, cx| this.film_toggle(cx))),
@@ -82,14 +82,7 @@ impl MeetingView {
         .child(text(p, clock(at)))
         .child(timeline(p, at, length))
         .child(text(p, if length > 0. { clock(length) } else { "--:--".into() }))
-        .child(button(p, "film-mute", if loud { "volume" } else { "volume-off" }).on_click(cx.listener(
-            move |this, _, _, cx| {
-                if let Some(film) = this.call.as_ref().and_then(|c| c.film()) {
-                    film.set_volume(if loud { 0. } else { 1. });
-                }
-                cx.notify();
-            },
-        )))
+        .child(self.volume(p, cx))
         .child(text(p, format!("{}p · {} fps", film.size.1, self.theater.fps)))
         .child(button(p, "film-other", "film").on_click(cx.listener(|this, _, _, cx| this.pick_film(cx))))
         .child(button(p, "film-stop", "stop").on_click(cx.listener(|this, _, _, cx| this.stop_film(cx))))
@@ -129,7 +122,7 @@ impl MeetingView {
         } else {
             format!("{} fps", self.theater.fps)
         };
-        row.child(text(p, size)).child(
+        row.child(self.volume(p, cx)).child(text(p, size)).child(
             div()
                 .id("film-quality")
                 .flex_none()
@@ -143,6 +136,30 @@ impl MeetingView {
                 .on_click(cx.listener(|this, _, window, cx| this.open_pop(Pop::Quality, window, cx)))
                 .child(quality),
         )
+    }
+
+    /// The films' volume: a mute button and a slider, apart from voices.
+    fn volume(&self, p: &Palette, cx: &mut Context<Self>) -> Div {
+        let level = self.film_volume.read(cx).value().start();
+        let glyph = if level > 0. { "volume" } else { "volume-off" };
+        div()
+            .flex_none()
+            .flex()
+            .items_center()
+            .gap(px(4.))
+            .child(button(p, "film-mute", glyph).on_click(cx.listener(move |this, _, window, cx| {
+                let back = if this.theater.unmuted > 0. { this.theater.unmuted } else { 1. };
+                let next = if level > 0. { 0. } else { back };
+                if level > 0. {
+                    this.theater.unmuted = level;
+                }
+                this.film_volume.update(cx, |s, cx| s.set_value(next, window, cx));
+                if let Some(call) = &this.call {
+                    call.set_film_volume(next);
+                }
+                cx.notify();
+            })))
+            .child(div().w(px(84.)).px(px(6.)).child(Slider::new(&self.film_volume)))
     }
 
     // ———— the host's film ————

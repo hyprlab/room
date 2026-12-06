@@ -1,126 +1,146 @@
-//! A film's sound on this computer's speakers (film.rs), so its host hears
-//! what everyone hears. The meeting's own audio goes through WebRTC's
-//! device module, which plays only what arrives from others; this plays
-//! the film beside it, through cpal, at the host's own volume. Its rate is
-//! the speakers' own, so nothing is resampled on the way; the film's sound
-//! is decoded at that rate for everyone. A second of sound at most waits.
+//! The host's own film on their own speakers (film.rs). WebRTC plays only
+//! what arrives from others, so the film's sound is added to its playout
+//! mixer as a source of its own (vendor/webrtc-sys, `add_playout_source`):
+//! it plays on the meeting's speaker, beside everyone's voices, and echo
+//! cancellation hears it as it hears them, so an open microphone doesn't
+//! send it back. 48 kHz stereo; a quarter of a second at most waits, so the
+//! sound keeps up with the picture.
 
+use std::borrow::Cow;
 use std::collections::VecDeque;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
-use std::sync::mpsc;
+use std::sync::atomic::{AtomicI32, AtomicU32, Ordering};
+use std::time::Instant;
 
-use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
-use cpal::{FromSample, SampleFormat, SizedSample, StreamConfig};
+use livekit::webrtc::audio_frame::AudioFrame;
+use livekit::webrtc::native::audio_mixer::{self, AudioMixerSource};
 use parking_lot::Mutex;
 
-const FALLBACK_RATE: u32 = 48_000;
+pub const RATE: u32 = 48_000;
+/// An ssrc for each monitor, apart from any a remote stream has.
+static NEXT: AtomicI32 = AtomicI32::new(0x524F_0000);
+
+struct Shared {
+    queue: Mutex<VecDeque<i16>>,
+    volume: AtomicU32,
+    checked: Mutex<Instant>,
+}
 
 #[derive(Clone)]
 pub struct Monitor {
-    /// Samples a second, of each of two channels.
-    pub rate: u32,
-    queue: Arc<Mutex<VecDeque<i16>>>,
-    volume: Arc<AtomicU32>,
-    stop: Arc<AtomicBool>,
+    shared: Arc<Shared>,
+    ssrc: i32,
+}
+
+/// What the mixer asks of: 10 ms at its rate, at the monitor's volume.
+struct Source {
+    shared: Arc<Shared>,
+    ssrc: i32,
+}
+
+impl AudioMixerSource for Source {
+    fn ssrc(&self) -> i32 {
+        self.ssrc
+    }
+
+    fn preferred_sample_rate(&self) -> u32 {
+        RATE
+    }
+
+    fn get_audio_frame_with_info(&self, rate: u32) -> Option<AudioFrame<'_>> {
+        let per = (rate / 100) as usize;
+        let have = (RATE / 100) as usize;
+        let mut queue = self.shared.queue.lock();
+        if queue.is_empty() {
+            return None;
+        }
+        let count = (have * 2).min(queue.len());
+        let taken: Vec<i16> = queue.drain(..count).collect();
+        drop(queue);
+        let gain = f32::from_bits(self.shared.volume.load(Ordering::Relaxed));
+        let at = |frame: usize, side: usize| taken.get(frame * 2 + side).copied().unwrap_or(0) as f32 * gain;
+        // 48 kHz is what the mixer asks for; another rate is picked from it.
+        let data = (0..per).flat_map(|i| {
+            let frame = i * have / per;
+            [at(frame, 0), at(frame, 1)].map(|v| v.clamp(-32768., 32767.) as i16)
+        });
+        Some(AudioFrame {
+            data: Cow::Owned(data.collect()),
+            sample_rate: rate,
+            num_channels: 2,
+            samples_per_channel: per as u32,
+        })
+    }
 }
 
 impl Monitor {
-    /// Opens the speakers on a thread of its own; silent where there are none.
     pub fn start() -> Monitor {
-        let queue: Arc<Mutex<VecDeque<i16>>> = Arc::default();
-        let volume = Arc::new(AtomicU32::new(1f32.to_bits()));
-        let stop = Arc::new(AtomicBool::new(false));
-        let (told, rate) = mpsc::channel();
-        let (q, v, s) = (queue.clone(), volume.clone(), stop.clone());
-        let _ = std::thread::Builder::new().name("room-film-monitor".into()).spawn(move || play(q, v, s, told));
-        let rate = rate.recv().unwrap_or(FALLBACK_RATE);
-        Monitor { rate, queue, volume, stop }
+        let shared = Arc::new(Shared {
+            queue: Mutex::default(),
+            volume: AtomicU32::new(1f32.to_bits()),
+            checked: Mutex::new(Instant::now()),
+        });
+        let ssrc = NEXT.fetch_add(1, Ordering::Relaxed);
+        audio_mixer::add_playout_source(Source { shared: shared.clone(), ssrc });
+        audio_mixer::ensure_playout();
+        Monitor { shared, ssrc }
     }
 
+    /// Interleaved stereo at 48 kHz.
     pub fn push(&self, samples: &[i16]) {
-        let mut queue = self.queue.lock();
+        let mut queue = self.shared.queue.lock();
         queue.extend(samples);
-        let most = self.rate as usize * 2;
+        let most = RATE as usize / 2;
         if queue.len() > most {
             let extra = queue.len() - most;
             queue.drain(..extra);
         }
+        drop(queue);
+        // WebRTC stops the speaker when the last remote sound goes.
+        let mut checked = self.shared.checked.lock();
+        if checked.elapsed().as_secs() >= 1 {
+            *checked = Instant::now();
+            audio_mixer::ensure_playout();
+        }
     }
 
     pub fn clear(&self) {
-        self.queue.lock().clear();
+        self.shared.queue.lock().clear();
     }
 
     pub fn set_volume(&self, volume: f32) {
-        self.volume.store(volume.clamp(0., 1.).to_bits(), Ordering::Relaxed);
+        self.shared.volume.store(volume.clamp(0., 1.).to_bits(), Ordering::Relaxed);
     }
 
     pub fn volume(&self) -> f32 {
-        f32::from_bits(self.volume.load(Ordering::Relaxed))
+        f32::from_bits(self.shared.volume.load(Ordering::Relaxed))
     }
 
-    /// Stops the speakers' stream; every clone shares it.
+    /// Takes it out of the playout; every clone shares it.
     pub fn close(&self) {
-        self.stop.store(true, Ordering::Relaxed);
+        audio_mixer::remove_playout_source(self.ssrc);
+        self.clear();
     }
 }
 
-fn play(queue: Arc<Mutex<VecDeque<i16>>>, volume: Arc<AtomicU32>, stop: Arc<AtomicBool>, told: mpsc::Sender<u32>) {
-    let Some(device) = cpal::default_host().default_output_device() else {
-        let _ = told.send(FALLBACK_RATE);
-        return;
-    };
-    let Ok(supported) = device.default_output_config() else {
-        let _ = told.send(FALLBACK_RATE);
-        return;
-    };
-    let config = supported.config();
-    let _ = told.send(config.sample_rate);
-    let feed = Feeder { queue, volume, channels: config.channels as usize };
-    let stream = match supported.sample_format() {
-        SampleFormat::I16 => open::<i16>(&device, config, feed),
-        SampleFormat::U16 => open::<u16>(&device, config, feed),
-        _ => open::<f32>(&device, config, feed),
-    };
-    let Some(stream) = stream else { return };
-    if stream.play().is_err() {
-        return;
-    }
-    while !stop.load(Ordering::Relaxed) {
-        std::thread::sleep(std::time::Duration::from_millis(200));
-    }
-}
+#[cfg(test)]
+mod tests {
+    use super::*;
 
-struct Feeder {
-    queue: Arc<Mutex<VecDeque<i16>>>,
-    volume: Arc<AtomicU32>,
-    channels: usize,
-}
-
-fn open<T: SizedSample + FromSample<f32>>(
-    device: &cpal::Device,
-    config: StreamConfig,
-    feed: Feeder,
-) -> Option<cpal::Stream> {
-    let fill = move |out: &mut [T], _: &cpal::OutputCallbackInfo| {
-        let gain = f32::from_bits(feed.volume.load(Ordering::Relaxed)) / 32768.;
-        let mut queue = feed.queue.lock();
-        for frame in out.chunks_mut(feed.channels.max(1)) {
-            let (l, r) = match (queue.pop_front(), queue.pop_front()) {
-                (Some(l), Some(r)) => (l as f32 * gain, r as f32 * gain),
-                _ => (0., 0.),
-            };
-            for (i, sample) in frame.iter_mut().enumerate() {
-                let value = match (feed.channels, i) {
-                    (1, _) => (l + r) / 2.,
-                    (_, 0) => l,
-                    (_, 1) => r,
-                    _ => 0.,
-                };
-                *sample = T::from_sample(value);
-            }
-        }
-    };
-    device.build_output_stream(config, fill, |err| log::warn!("film sound: {err}"), None).ok()
+    #[test]
+    fn the_mixer_gets_ten_milliseconds_at_its_rate_and_the_volume() {
+        let shared = Arc::new(Shared {
+            queue: Mutex::new(VecDeque::from(vec![1000i16; 960 * 2])),
+            volume: AtomicU32::new(0.5f32.to_bits()),
+            checked: Mutex::new(Instant::now()),
+        });
+        let source = Source { shared: shared.clone(), ssrc: 1 };
+        let frame = source.get_audio_frame_with_info(48_000).expect("sound");
+        assert_eq!((frame.samples_per_channel, frame.data.len()), (480, 960));
+        assert!(frame.data.iter().all(|v| *v == 500));
+        assert_eq!(shared.queue.lock().len(), 960);
+        let other = source.get_audio_frame_with_info(44_100).expect("sound");
+        assert_eq!((other.samples_per_channel, other.data.len()), (441, 882));
+        assert!(source.get_audio_frame_with_info(48_000).is_none(), "nothing left is silence");
+    }
 }

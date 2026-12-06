@@ -21,6 +21,7 @@ mkdir -p "$DESKTOP/dist"
   -v "$REPO:/src:Z" \
   -v room-cargo-registry:/root/.cargo/registry \
   -v room-target-ubuntu22:/target \
+  -v room-ffmpeg:/ffmpeg \
   -e CARGO_TARGET_DIR=/target \
   -e VERSION="$VERSION" \
   "$IMAGE" sh /src/clients/desktop/packaging/linux/appdir.sh

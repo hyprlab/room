@@ -92,8 +92,8 @@ crates/room-core/           without UI
   src/call.rs               the LiveKit room: audio, camera, screen, feeds, events
   src/camera.rs             the camera, through Video4Linux
   src/screen.rs             sharing the screen, through WebRTC's capturer
-  src/film.rs               a theater's film, decoded by FFmpeg
-  src/monitor.rs            the film's sound on the host's own speakers (cpal)
+  src/film.rs               a theater's film, decoded by the FFmpeg the app carries
+  src/monitor.rs            the host's film sound, in WebRTC's own playout
   src/frames.rs             a video's newest picture, for the window
   examples/                 smoke (joins from the command line), sign-in
 clients/desktop/            the app (binary `room`)
@@ -105,6 +105,7 @@ clients/desktop/            the app (binary `room`)
   src/appimage.rs           an AppImage's desktop file and icon, written at start
   assets/                   Inter, the icons (dev/icons.py), the logo, the emoji font
   dev/                      sync, fmt, headless, icons, emoji-font, windows (the ThinkPad)
+  packaging/ffmpeg/         FFmpeg for Linux and Windows, built from source
   packaging/linux/          the AppImage, and the icon in every size (icons/hicolor)
   packaging/windows/        the installer (WiX), its build script and the icon
   packaging/macos/          the icon as .icns
@@ -127,9 +128,23 @@ clients/desktop/            the app (binary `room`)
 - **A film** is two FFmpeg processes started at the same place (`-ss`,
   `-re`): the picture as I420 into a screencast source, at the film's own
   rate up to 60 and no wider than 1920, sent in three sizes; the sound as
-  16-bit stereo into an audio source and, through cpal, to the host's
-  speakers. Pausing ends both; playing or seeking starts them again. The
-  app checks for `ffmpeg` and `ffprobe` and says where to get them.
+  16-bit stereo at 48 kHz into an audio source and into WebRTC's own
+  playout (`monitor.rs`), so the host hears it on the meeting's speaker and
+  echo cancellation hears it too. Pausing ends both; playing or seeking
+  starts them again.
+- **FFmpeg ships with the app**: `ffmpeg` and `ffprobe` beside the binary
+  (the AppImage's `usr/bin`, the installed folder on Windows), found there
+  first and on the path in a development build. `packaging/ffmpeg/build.sh`
+  builds them from the release tarballs, pinned by hash, static, under the
+  LGPL, with only what reading a film takes (the common containers and
+  their decoders, AV1 through dav1d): about 12 MB each. Linux's is built in
+  the AppImage's container, Windows' cross-compiled there with MinGW
+  (`packaging/ffmpeg/windows.sh`); each is kept in a volume and built once.
+- **The film volume** sets how loud films play, apart from voices: others'
+  through a remote track's own playout volume, the host's own through its
+  source in the playout. LiveKit's Rust SDK has neither, so `webrtc-sys` and
+  `libwebrtc` are vendored with those added (`vendor/README.md`), through
+  `[patch.crates-io]`.
 
 ## Building and testing
 
@@ -152,7 +167,8 @@ so it runs on any distribution with glibc 2.35 or newer, and lands in
 
 For screenshots without a screen, `dev/headless.sh start target/debug/room`
 runs it on Xvfb with software Vulkan (`shot FILE`, `stop`); drive it with
-xdotool. `ROOM_FAKE_CAMERA=1` adds a test camera that draws moving bands,
+xdotool. With `PORTAL=1` it runs in a D-Bus session of its own with the
+desktop portal, so a file chooser opens there too. `ROOM_FAKE_CAMERA=1` adds a test camera that draws moving bands,
 and `cargo run --example sign-in -- URL EMAIL PASSWORD` (with the same
 `XDG_CONFIG_HOME`) opens it signed in. `cargo run --example smoke -- URL
 guest CODE PASSCODE` puts a second person, with the test camera, in a
@@ -193,8 +209,9 @@ release builds it from the tag with `tools/build-windows.sh` over ssh
 - **Logs.** A Windows app has no terminal, so `ROOM_LOG=<file>` writes what
   the app and LiveKit log there (`ROOM_LOG_LEVEL`: error, warn, info,
   debug); without it nothing is logged. It works on Linux too.
-- **Testing over ssh** goes through `dev/windows.sh`: `sync`, `build` and
-  `msi`, then `run` (the built app, logging), `shot FILE`, `click X,Y`,
+- **Testing over ssh** goes through `dev/windows.sh`: `sync`, `ffmpeg`,
+  `build` and `msi`, then `run` (the built app, or an installed one,
+  logging), `shot FILE`, `click X,Y`,
   `keys enter`, `text WORDS` and `log`. An ssh session has no screen, so
   what touches the app runs in the signed-in session as a scheduled task
   (`dev/windows/`), with no console window over the app.

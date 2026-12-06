@@ -56,6 +56,8 @@ class AudioTrack : public MediaStreamTrack {
 
   void add_sink(const std::shared_ptr<NativeAudioSink>& sink) const;
   void remove_sink(const std::shared_ptr<NativeAudioSink>& sink) const;
+  // Room: a remote track's playout volume, 0 to 10 (1 as received).
+  void set_volume(double volume) const;
 
  private:
   webrtc::AudioTrackInterface* track() const {

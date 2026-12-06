@@ -95,6 +95,10 @@ pub struct Call {
     share: Mutex<Option<(Share, LocalTrackPublication)>>,
     film: Mutex<Option<Playing>>,
     screen_quality: Mutex<VideoQuality>,
+    /// Others' screens' sound (their films'), by track sid, played at the
+    /// film volume.
+    heard: Mutex<HashMap<String, RemoteAudioTrack>>,
+    film_volume: Mutex<f32>,
     speakers: Mutex<Vec<String>>,
     /// My own camera, for the self view.
     pub self_view: Arc<Feed>,
@@ -134,6 +138,8 @@ pub async fn connect(
         share: Mutex::default(),
         film: Mutex::default(),
         screen_quality: Mutex::new(VideoQuality::High),
+        heard: Mutex::default(),
+        film_volume: Mutex::new(1.),
         speakers: Mutex::default(),
         self_view,
         tx,
@@ -167,10 +173,18 @@ impl Call {
                 self.watch(publication.sid().to_string(), track, widest);
                 Some(CallEvent::People)
             }
+            RoomEvent::TrackSubscribed { track: RemoteTrack::Audio(track), publication, .. }
+                if publication.source() == TrackSource::ScreenshareAudio =>
+            {
+                self.hear(publication.sid().to_string(), track);
+                Some(CallEvent::People)
+            }
             RoomEvent::TrackUnsubscribed { publication, .. } | RoomEvent::TrackUnpublished { publication, .. } => {
-                if let Some(watched) = self.feeds.lock().remove(&publication.sid().to_string()) {
+                let sid = publication.sid().to_string();
+                if let Some(watched) = self.feeds.lock().remove(&sid) {
                     watched.task.abort();
                 }
+                self.heard.lock().remove(&sid);
                 Some(CallEvent::People)
             }
             RoomEvent::ActiveSpeakersChanged { speakers } => {
@@ -234,6 +248,14 @@ impl Call {
         if let Some(old) = self.feeds.lock().insert(sid, Watched { feed, task: task.abort_handle() }) {
             old.task.abort();
         }
+    }
+
+    /// A shared screen's sound (a film's, or a screen shared with its
+    /// sound), played by WebRTC as any other at the film volume
+    /// (vendor/webrtc-sys's `set_volume`), apart from people's voices.
+    fn hear(&self, sid: String, track: RemoteAudioTrack) {
+        track.rtc_track().set_volume(*self.film_volume.lock() as f64);
+        self.heard.lock().insert(sid, track);
     }
 
     fn feed(&self, sid: &str) -> Option<Arc<Feed>> {
@@ -474,6 +496,7 @@ impl Call {
         } else {
             None
         };
+        film.set_volume(self.film_volume());
         film.play()?;
         *self.film.lock() = Some(Playing { film, picture, sound });
         let _ = self.tx.send(CallEvent::People);
@@ -507,6 +530,22 @@ impl Call {
 
     pub fn screen_quality(&self) -> VideoQuality {
         *self.screen_quality.lock()
+    }
+
+    /// The volume of films, 0 to 1, apart from people's voices: everyone
+    /// else's, and my own on my speakers.
+    pub fn set_film_volume(&self, volume: f32) {
+        *self.film_volume.lock() = volume;
+        for track in self.heard.lock().values() {
+            track.rtc_track().set_volume(volume as f64);
+        }
+        if let Some(film) = self.film() {
+            film.set_volume(volume);
+        }
+    }
+
+    pub fn film_volume(&self) -> f32 {
+        *self.film_volume.lock()
     }
 
     // ———— messages, devices, leaving ————
@@ -560,6 +599,7 @@ impl Call {
         for (_, watched) in self.feeds.lock().drain() {
             watched.task.abort();
         }
+        self.heard.lock().clear();
     }
 }
 

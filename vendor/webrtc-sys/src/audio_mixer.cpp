@@ -16,6 +16,7 @@
 
 #include "livekit/audio_mixer.h"
 
+#include <algorithm>
 #include <iostream>
 #include <memory>
 
@@ -61,6 +62,56 @@ const int16_t* AudioMixer::data() const {
 
 std::unique_ptr<AudioMixer> create_audio_mixer() {
   return std::make_unique<AudioMixer>();
+}
+
+namespace {
+webrtc::Mutex g_playout_mutex;
+webrtc::scoped_refptr<webrtc::AudioMixer> g_playout_mixer;
+std::vector<std::shared_ptr<AudioMixerSource>> g_playout_sources;
+webrtc::AudioDeviceModule* g_playout_device = nullptr;
+}  // namespace
+
+webrtc::scoped_refptr<webrtc::AudioMixer> playout_mixer() {
+  webrtc::MutexLock lock(&g_playout_mutex);
+  if (!g_playout_mixer) {
+    g_playout_mixer = webrtc::AudioMixerImpl::Create();
+  }
+  return g_playout_mixer;
+}
+
+void add_playout_source(rust::Box<AudioMixerSourceWrapper> source) {
+  auto native_source = std::make_shared<AudioMixerSource>(std::move(source));
+  auto mixer = playout_mixer();
+  webrtc::MutexLock lock(&g_playout_mutex);
+  mixer->AddSource(native_source.get());
+  g_playout_sources.push_back(native_source);
+}
+
+void remove_playout_source(int ssrc) {
+  auto mixer = playout_mixer();
+  webrtc::MutexLock lock(&g_playout_mutex);
+  auto it = std::find_if(
+      g_playout_sources.begin(), g_playout_sources.end(),
+      [ssrc](const auto& s) { return s->Ssrc() == ssrc; });
+  if (it != g_playout_sources.end()) {
+    mixer->RemoveSource(it->get());
+    g_playout_sources.erase(it);
+  }
+}
+
+void set_playout_device(webrtc::AudioDeviceModule* adm) {
+  webrtc::MutexLock lock(&g_playout_mutex);
+  g_playout_device = adm;
+}
+
+void ensure_playout() {
+  webrtc::MutexLock lock(&g_playout_mutex);
+  if (!g_playout_device || g_playout_device->Playing()) {
+    return;
+  }
+  if (g_playout_device->InitPlayout() == 0) {
+    g_playout_device->StartPlayout();
+  }
 }
 
 AudioMixerSource::AudioMixerSource(rust::Box<AudioMixerSourceWrapper> source)

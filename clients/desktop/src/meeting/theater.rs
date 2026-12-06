@@ -66,6 +66,8 @@ pub struct Theater {
     pill: Option<(Pill, Instant)>,
     pub news: HashMap<String, News>,
     pub chat_opened: bool,
+    /// The film volume before it was muted, to come back to.
+    pub unmuted: f32,
     seed: u64,
     /// Frames a second of the screen on the stage, counted each second.
     pub fps: u64,

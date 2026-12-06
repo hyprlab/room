@@ -79,6 +79,22 @@ impl<T: AudioMixerSource> sys::AudioMixerSource for AudioMixerSourceImpl<T> {
     }
 }
 
+/// Room: plays `source` with the meeting's audio, through WebRTC's own
+/// playout (its speaker, and its echo cancellation), until removed by its
+/// ssrc. `ensure_playout` starts the speaker when nobody else's audio has.
+pub fn add_playout_source(source: impl AudioMixerSource + 'static) {
+    let source_impl = AudioMixerSourceImpl { inner: source };
+    ffi::add_playout_source(Box::new(sys::AudioMixerSourceWrapper::new(Arc::new(source_impl))));
+}
+
+pub fn remove_playout_source(ssrc: i32) {
+    ffi::remove_playout_source(ssrc);
+}
+
+pub fn ensure_playout() {
+    ffi::ensure_playout();
+}
+
 impl AudioMixer {
     pub fn new() -> Self {
         let sys_handle = ffi::create_audio_mixer();

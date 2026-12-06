@@ -20,3 +20,5 @@ tests/browser/visual-diffs/
 # The desktop app's build output: Cargo's, and the packages.
 target/
 clients/desktop/dist/
+# FFmpeg for the Windows installer, built by packaging/ffmpeg/windows.sh.
+clients/desktop/packaging/windows/ffmpeg/

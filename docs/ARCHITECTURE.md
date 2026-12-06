@@ -35,6 +35,7 @@ room/
   templates/       base and card layouts, the app shell, auth, setup, error, partials
 tools/             release and repository tooling, and the checks (check.sh)
 crates/room-core/  the desktop app's core: the API, a meeting's protocol, media
+vendor/            LiveKit's WebRTC crates with Room's changes (vendor/README.md)
 clients/desktop/   the desktop app (Rust, GPUI), docs/DESKTOP.md
 tests/             pytest; tests/browser drives the app in Chromium
 ```

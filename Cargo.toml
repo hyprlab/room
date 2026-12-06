@@ -11,6 +11,12 @@ edition = "2024"
 license = "AGPL-3.0-or-later"
 publish = false
 
+# LiveKit's WebRTC crates with Room's changes: a remote track's volume, and
+# local sound in WebRTC's own playout (vendor/README.md).
+[patch.crates-io]
+webrtc-sys = { path = "vendor/webrtc-sys" }
+libwebrtc = { path = "vendor/libwebrtc" }
+
 [profile.release]
 lto = "thin"
 codegen-units = 1

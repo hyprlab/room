@@ -1,10 +1,12 @@
 //! Theater: a video file played from this computer into the meeting, as the
-//! web app's m-film.js plays one. FFmpeg decodes it, so it must be installed
-//! (`available`): ffprobe tells the picture's size, frame rate and length;
+//! web app's m-film.js plays one. FFmpeg decodes it: the app carries its own
+//! ffmpeg and ffprobe beside its executable (packaging/ffmpeg/build.sh), and
+//! a build without them uses the system's. ffprobe tells the picture's size,
+//! frame rate and length;
 //! one ffmpeg reads the picture at the film's own pace (-re) as I420 into a
-//! screencast source, another the sound as 16-bit stereo into an audio
-//! source and to this computer's speakers (monitor.rs), so the host hears
-//! what everyone hears at a volume of their own. Pausing stops both; playing
+//! screencast source, another the sound as 16-bit stereo at 48 kHz into an
+//! audio source and into WebRTC's own playout (monitor.rs), so the host
+//! hears what everyone hears at a volume of their own. Pausing stops both; playing
 //! again or seeking starts them at the new place.
 
 use std::borrow::Cow;
@@ -25,14 +27,13 @@ use parking_lot::Mutex;
 use serde_json::Value;
 
 use crate::frames::Feed;
-use crate::monitor::Monitor;
+use crate::monitor::{Monitor, RATE};
 
 /// The widest picture sent: a 4K file goes out at 1920 wide.
 const WIDEST: u32 = 1920;
 /// The widest picture the host's own window keeps of it.
 const SHOWN: u32 = 1280;
-pub const NO_FFMPEG: &str =
-    "Playing a video file needs FFmpeg, from ffmpeg.org or your system's packages. Or play it from Room in a browser.";
+pub const NO_FFMPEG: &str = "This copy of Room can't play video files: its video player is missing. Install Room again, or play the file from Room in a browser.";
 
 /// What ffprobe says of a file.
 #[derive(Clone, Debug)]
@@ -55,12 +56,21 @@ fn quiet(cmd: &mut Command) -> &mut Command {
     cmd.stdin(Stdio::null()).stderr(Stdio::null())
 }
 
+/// ffmpeg or ffprobe: the app's own, beside its executable (the AppImage's
+/// usr/bin, the installed folder on Windows), else the system's.
+fn tool(name: &str) -> Command {
+    let file = format!("{name}{}", std::env::consts::EXE_SUFFIX);
+    let beside = std::env::current_exe().ok().and_then(|exe| Some(exe.parent()?.join(&file)));
+    let mut cmd = Command::new(beside.filter(|p| p.is_file()).unwrap_or_else(|| file.into()));
+    quiet(&mut cmd);
+    cmd
+}
+
 /// Whether ffmpeg and ffprobe run here.
 pub fn available() -> bool {
-    ["ffmpeg", "ffprobe"].iter().all(|tool| {
-        let mut cmd = Command::new(tool);
-        quiet(&mut cmd).arg("-version").stdout(Stdio::null()).status().is_ok_and(|s| s.success())
-    })
+    ["ffmpeg", "ffprobe"]
+        .iter()
+        .all(|name| tool(name).arg("-version").stdout(Stdio::null()).status().is_ok_and(|s| s.success()))
 }
 
 fn rate(text: Option<&str>) -> Option<f64> {
@@ -70,9 +80,8 @@ fn rate(text: Option<&str>) -> Option<f64> {
 }
 
 pub fn probe(path: &Path) -> Result<Info, String> {
-    let mut cmd = Command::new("ffprobe");
-    quiet(&mut cmd)
-        .args(["-v", "error", "-show_entries", "stream=codec_type,width,height,avg_frame_rate,r_frame_rate"])
+    let mut cmd = tool("ffprobe");
+    cmd.args(["-v", "error", "-show_entries", "stream=codec_type,width,height,avg_frame_rate,r_frame_rate"])
         .args(["-show_entries", "format=duration", "-of", "json"])
         .arg(path);
     let out = cmd.output().map_err(|_| NO_FFMPEG.to_owned())?;
@@ -139,7 +148,7 @@ impl Film {
             size,
             path: path.to_owned(),
             video: NativeVideoSource::new(resolution, true),
-            audio: NativeAudioSource::new(AudioSourceOptions::default(), monitor.rate, 2, 100),
+            audio: NativeAudioSource::new(AudioSourceOptions::default(), RATE, 2, 100),
             picture: Feed::new(),
             monitor,
             clock: Mutex::new(Clock { from: 0., since: None }),
@@ -215,9 +224,8 @@ impl Film {
     }
 
     fn ffmpeg(&self, at: f64, output: &[&str]) -> Result<(Child, ChildStdout), String> {
-        let mut cmd = Command::new("ffmpeg");
-        quiet(&mut cmd)
-            .args(["-nostdin", "-v", "error", "-ss", &format!("{at:.3}"), "-re", "-i"])
+        let mut cmd = tool("ffmpeg");
+        cmd.args(["-nostdin", "-v", "error", "-ss", &format!("{at:.3}"), "-re", "-i"])
             .arg(&self.path)
             .args(output)
             .arg("-")
@@ -243,9 +251,9 @@ impl Film {
     }
 
     fn spawn_sound(&self, at: f64, stop: Arc<AtomicBool>) -> Result<Child, String> {
-        let rate = self.monitor.rate.to_string();
+        let rate = RATE.to_string();
         let (child, out) = self.ffmpeg(at, &["-map", "0:a:0", "-ac", "2", "-ar", &rate, "-f", "s16le"])?;
-        let (source, monitor, rate) = (self.audio.clone(), self.monitor.clone(), self.monitor.rate);
+        let (source, monitor, rate) = (self.audio.clone(), self.monitor.clone(), RATE);
         std::thread::Builder::new()
             .name("room-film-sound".into())
             .spawn(move || sounds(out, rate, source, monitor, stop))

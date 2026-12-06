@@ -141,7 +141,8 @@ The server and the desktop app are one release with one version:
 machine with Rust (`BUILD_HOST`), after `tools/check.sh desktop` passes
 there; it publishes nothing. `tools/build-windows.sh` builds the Windows
 installer from the tag on the Windows machine (`WIN_HOST`, the ThinkPad at
-`jason@10.0.1.35`); it too publishes nothing. Each release's AppImage and
+`jason@10.0.1.35`), with the FFmpeg it carries built from the tag on the
+Linux machine (`BUILD_HOST`, saginaw by default); it too publishes nothing. Each release's AppImage and
 MSI are attached to the GitHub release, and `tools/upload-downloads.sh`
 uploads both to the app's downloads site, the Flatout in
 `jason@10.7.1.4:~/flatout-room` (its API token is `.token` there), on the

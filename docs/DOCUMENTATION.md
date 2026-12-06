@@ -71,8 +71,10 @@ sent for slower connections. Reactions rain down the picture with the name
 of whoever sent them. In full screen the bars fade while the mouse is
 still.
 
-In the desktop app, playing a file needs [FFmpeg](https://ffmpeg.org)
-installed (`ffmpeg` and `ffprobe` on the path); watching needs nothing.
+The desktop app plays files too, with nothing else to install: it carries
+its own [FFmpeg](https://ffmpeg.org). Its film volume and the host's own
+volume work as in the browser, and echo cancellation still hears the film,
+so someone talking over it with speakers on doesn't send it back.
 
 ## HTTPS and certificates
 

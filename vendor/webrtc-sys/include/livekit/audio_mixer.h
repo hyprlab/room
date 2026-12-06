@@ -18,6 +18,7 @@
 
 #include <memory>
 
+#include "api/audio/audio_device.h"
 #include "api/audio/audio_mixer.h"
 #include "api/scoped_refptr.h"
 #include "modules/audio_mixer/audio_mixer_impl.h"
@@ -84,5 +85,17 @@ class AudioMixer {
 };
 
 std::unique_ptr<AudioMixer> create_audio_mixer();
+
+// Room: the mixer WebRTC plays remote audio through (the factory gives it to
+// the media engine), so a sound of this computer's own, such as a theater's
+// film for its host, plays with the meeting's audio, on its speaker, and
+// echo cancellation hears it as it hears everything played.
+webrtc::scoped_refptr<webrtc::AudioMixer> playout_mixer();
+void add_playout_source(rust::Box<AudioMixerSourceWrapper> source);
+void remove_playout_source(int ssrc);
+// Starts the speaker when nothing else has (WebRTC starts it only for
+// remote audio, and stops it when the last goes).
+void ensure_playout();
+void set_playout_device(webrtc::AudioDeviceModule* adm);
 
 }  // namespace livekit_ffi

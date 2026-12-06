@@ -22,6 +22,7 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use gpui_kit::component::input::InputState;
+use gpui_kit::component::slider::{SliderEvent, SliderState};
 use gpui_kit::{
     AnyWindowHandle, App, AppContext, Bounds, Context, Entity, FocusHandle, Global, Pixels, Point, RenderImage,
     Subscription, TitlebarOptions, Window, WindowBounds, WindowDecorations, WindowOptions, px, size,
@@ -126,6 +127,8 @@ pub struct MeetingView {
     pub reactions: HashMap<String, (String, Instant)>,
     /// A theater's rain of reactions and its films' news (theater.rs).
     pub theater: theater::Theater,
+    /// The films' volume, apart from voices: others' and my own.
+    pub film_volume: Entity<SliderState>,
     pub notices: Vec<(String, Instant)>,
     /// The host asked me to unmute ("unmute") or start my video ("video").
     pub asked: Option<String>,
@@ -199,6 +202,14 @@ impl Drop for MeetingView {
 impl MeetingView {
     fn new(target: Target, _: &mut Window, cx: &mut Context<Self>) -> Self {
         let choices = Choices::local(&prefs(cx));
+        let film_volume = cx.new(|_| SliderState::new().min(0.).max(1.).step(0.05).default_value(1.));
+        let volume_sub = cx.subscribe(&film_volume, |this: &mut Self, _, event: &SliderEvent, cx| {
+            let SliderEvent::Change(value) = event else { return };
+            if let Some(call) = &this.call {
+                call.set_film_volume(value.start());
+            }
+            cx.notify();
+        });
         let mut view = Self {
             target,
             config: None,
@@ -224,6 +235,7 @@ impl MeetingView {
             waiting: Vec::new(),
             reactions: HashMap::new(),
             theater: theater::Theater::default(),
+            film_volume,
             notices: Vec::new(),
             asked: None,
             last_speaker: None,
@@ -232,7 +244,7 @@ impl MeetingView {
             choices,
             images: HashMap::new(),
             focus: cx.focus_handle(),
-            _subs: Vec::new(),
+            _subs: vec![volume_sub],
         };
         view.load(cx);
         view.tick(cx);

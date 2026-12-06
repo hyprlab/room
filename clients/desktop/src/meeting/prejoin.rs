@@ -128,12 +128,12 @@ impl MeetingView {
                 primary(
                     p,
                     "join-now",
-                    if joining {
-                        "Joining…"
-                    } else if config.owner {
-                        "Start meeting"
-                    } else {
-                        "Join"
+                    match (joining, config.owner, config.theater) {
+                        (true, ..) => "Joining…",
+                        (false, true, true) => "Open the theater",
+                        (false, true, false) => "Start meeting",
+                        (false, false, true) => "Join the theater",
+                        (false, false, false) => "Join",
                     },
                     joining,
                 )

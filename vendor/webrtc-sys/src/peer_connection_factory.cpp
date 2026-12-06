@@ -36,6 +36,7 @@
 #include "api/audio/audio_device.h"
 #include "api/audio_options.h"
 #include "livekit/adm_proxy.h"
+#include "livekit/audio_mixer.h"
 #include "livekit/audio_track.h"
 #include "livekit/peer_connection.h"
 #include "livekit/rtc_error.h"
@@ -185,6 +186,9 @@ PeerConnectionFactory::PeerConnectionFactory(
       std::make_shared<AudioDeviceController>(rtc_runtime_, adm_proxy_);
 
   dependencies.adm = adm_proxy_;
+  // Room: a mixer of our own, so local sound can join the playout.
+  dependencies.audio_mixer = playout_mixer();
+  set_playout_device(adm_proxy_.get());
 
   auto video_encoder_factory =
       std::make_unique<livekit_ffi::VideoEncoderFactory>();
@@ -211,6 +215,7 @@ PeerConnectionFactory::~PeerConnectionFactory() {
 
   peer_factory_ = nullptr;
   audio_device_ = nullptr;
+  set_playout_device(nullptr);
   rtc_runtime_->worker_thread()->BlockingCall(
       [this] { adm_proxy_ = nullptr; });
 }

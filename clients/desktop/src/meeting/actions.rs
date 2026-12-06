@@ -132,12 +132,16 @@ impl MeetingView {
     fn publish_start(&mut self, call: Arc<Call>, cx: &mut Context<Self>) {
         let (mic, camera) = (self.want_mic, if self.want_cam { self.preview.take() } else { None });
         self.preview = None;
-        let mic_device = prefs(cx).microphone;
+        let (mic_device, speaker) = (prefs(cx).microphone, prefs(cx).speaker);
         let c = self.choices.clone();
         cx.spawn(async move |this, cx| {
             let result = io(async move {
                 if let Some(id) = mic_device {
                     let _ = call.use_microphone(&id);
+                }
+                // The speaker chosen in the menu or Settings, as the microphone.
+                if let Some(id) = speaker {
+                    let _ = call.use_speaker(&id);
                 }
                 call.set_processing(c.noise_suppression, c.echo_cancellation, c.auto_gain);
                 if let Some(camera) = camera {

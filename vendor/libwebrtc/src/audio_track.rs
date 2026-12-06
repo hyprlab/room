@@ -26,6 +26,12 @@ pub struct RtcAudioTrack {
 
 impl RtcAudioTrack {
     media_stream_track!();
+
+    /// Room: a remote track's playout volume, 0 to 10 (1 as received),
+    /// through the audio device module, so echo cancellation hears it.
+    pub fn set_volume(&self, volume: f64) {
+        self.handle.set_volume(volume);
+    }
 }
 
 impl Debug for RtcAudioTrack {

@@ -35,6 +35,11 @@ pub mod ffi {
 
         fn create_audio_mixer() -> UniquePtr<AudioMixer>;
 
+        // Room: sounds of this computer's own, played with the meeting's.
+        fn add_playout_source(src: Box<AudioMixerSourceWrapper>);
+        fn remove_playout_source(ssrc: i32);
+        fn ensure_playout();
+
         type NativeAudioFrame;
 
         unsafe fn update_frame(
