@@ -162,6 +162,7 @@ impl MeetingView {
             .border_color(p.line)
             .text_color(p.ink)
             .child(info)
+            .when(self.is_theater(), |d| d.child(chip("film", "Theater", p.accent)))
             .when(self.meta.recording(), |d| d.child(chip("record", "Recording", p.live)))
             .when(self.meta.on("locked"), |d| d.child(chip("lock", "Locked", p.ink)))
             .child(div().text_size(px(13.)).text_color(p.faint).child(self.timer()))
@@ -212,7 +213,7 @@ impl MeetingView {
         let count = self.people.len().to_string();
         let waiting = (!self.waiting.is_empty() && self.is_host()).then(|| self.waiting.len().to_string());
         let unread = (self.unread > 0).then(|| self.unread.to_string());
-        let sharing = self.call.as_ref().is_some_and(|c| c.sharing());
+        let sharing = self.call.as_ref().is_some_and(|c| c.sharing() || c.film().is_some());
         let share_ink = if sharing { p.live } else { gpui_kit::rgb(0x3FB950).into() };
         let middle = div()
             .flex_1()
@@ -241,11 +242,15 @@ impl MeetingView {
                     p,
                     "btn-share",
                     if sharing { "share-stop" } else { "share" },
-                    if sharing { "Stop share" } else { "Share screen" },
+                    match (sharing, self.is_theater()) {
+                        (true, _) => "Stop share",
+                        (false, true) => "Share",
+                        (false, false) => "Share screen",
+                    },
                     share_ink,
                     None,
                 )
-                .on_click(cx.listener(|this, _, _, cx| this.toggle_share(cx))),
+                .on_click(cx.listener(|this, _, window, cx| this.share_clicked(window, cx))),
             )
             .child(unbuilt(tbtn(p, "btn-record", "record", "Record", p.ink, None)))
             .child(

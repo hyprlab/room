@@ -57,6 +57,11 @@ and macOS will from the same code.
     speaks or is spotlighted, the rest above), and a shared screen large
     with the cameras beside it. Tiles show the name, a muted microphone, a
     raised hand, feedback and reactions, and outline whoever is speaking;
+  - a theater (`meeting/theater.rs`, `film_bar.rs`): the screen always,
+    a marquee before the show, the film with where it is, its quality
+    (Auto, 720p, 360p) and reactions raining down; the host plays a file
+    (room-core's `film.rs`) with play, pause, a jump back, their own
+    volume, another file and stop;
   - the toolbar: Mute and Video with their device menus, Security (hosts),
     Participants, Chat, Share screen, Reactions (emoji, raise hand,
     feedback), More (copy the invite link, hide self view, hide non-video
@@ -87,6 +92,8 @@ crates/room-core/           without UI
   src/call.rs               the LiveKit room: audio, camera, screen, feeds, events
   src/camera.rs             the camera, through Video4Linux
   src/screen.rs             sharing the screen, through WebRTC's capturer
+  src/film.rs               a theater's film, decoded by FFmpeg
+  src/monitor.rs            the film's sound on the host's own speakers (cpal)
   src/frames.rs             a video's newest picture, for the window
   examples/                 smoke (joins from the command line), sign-in
 clients/desktop/            the app (binary `room`)
@@ -112,9 +119,17 @@ clients/desktop/            the app (binary `room`)
   the page for nothing (`Call::want_cameras`).
 - **Pictures** are converted to BGRA on LiveKit's threads, scaled to the
   largest size a tile is drawn, and only the newest is kept; the window
-  takes new ones 30 times a second and drops the old (`meeting/mod.rs`).
+  takes new ones 30 times a second (60 in a theater) and drops the old
+  (`meeting/mod.rs`).
 - **Sharing** on Wayland asks the desktop which screen or window to share
-  (xdg-desktop-portal, PipeWire); on X11 it shares the first screen.
+  (xdg-desktop-portal, PipeWire); on X11 it shares the first screen. In a
+  theater it goes at up to 60 frames a second, and the window draws 60.
+- **A film** is two FFmpeg processes started at the same place (`-ss`,
+  `-re`): the picture as I420 into a screencast source, at the film's own
+  rate up to 60 and no wider than 1920, sent in three sizes; the sound as
+  16-bit stereo into an audio source and, through cpal, to the host's
+  speakers. Pausing ends both; playing or seeking starts them again. The
+  app checks for `ffmpeg` and `ffprobe` and says where to get them.
 
 ## Building and testing
 

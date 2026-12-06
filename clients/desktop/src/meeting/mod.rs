@@ -9,11 +9,13 @@ mod actions;
 mod bar;
 mod choices;
 mod events;
+mod film_bar;
 mod menus;
 mod panels;
 mod prejoin;
 mod render;
 mod stage;
+mod theater;
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -83,6 +85,10 @@ pub enum Pop {
     View,
     Info,
     Person(String),
+    /// In a theater: a video file or a screen.
+    Share,
+    /// The quality of someone else's film or screen.
+    Quality,
 }
 
 /// A picture on screen, and which frame of its feed it is.
@@ -118,6 +124,8 @@ pub struct MeetingView {
     pub waiting: Vec<Waiting>,
     /// Emoji shown on someone's tile, and since when.
     pub reactions: HashMap<String, (String, Instant)>,
+    /// A theater's rain of reactions and its films' news (theater.rs).
+    pub theater: theater::Theater,
     pub notices: Vec<(String, Instant)>,
     /// The host asked me to unmute ("unmute") or start my video ("video").
     pub asked: Option<String>,
@@ -215,6 +223,7 @@ impl MeetingView {
             unread: 0,
             waiting: Vec::new(),
             reactions: HashMap::new(),
+            theater: theater::Theater::default(),
             notices: Vec::new(),
             asked: None,
             last_speaker: None,
@@ -289,21 +298,29 @@ impl MeetingView {
         self.preview = None;
     }
 
-    /// Every frame time: new pictures from the feeds; every second, the
-    /// timer and what has run its course (notices, reactions).
+    /// Every frame time (30 a second, 60 in a theater): new pictures from
+    /// the feeds and the rain; every second, the timer and what has run its
+    /// course (notices, reactions), and where my film is.
     fn tick(&mut self, cx: &mut Context<Self>) {
         cx.spawn(async move |this, cx| {
-            let mut n = 0u32;
+            let mut last = Instant::now();
+            let mut fast = false;
             loop {
-                cx.background_executor().timer(std::time::Duration::from_millis(33)).await;
-                n = n.wrapping_add(1);
-                let second = n.is_multiple_of(30);
+                let ms = if fast { 16 } else { 33 };
+                cx.background_executor().timer(std::time::Duration::from_millis(ms)).await;
+                let second = last.elapsed().as_secs() >= 1;
+                if second {
+                    last = Instant::now();
+                }
                 let Ok(()) = this.update(cx, |this, cx| {
+                    fast = this.is_theater();
                     let fresh = this.refresh_images(cx);
+                    let moving = fast && this.theater.step();
                     if second {
                         this.expire();
+                        this.each_second();
                     }
-                    if fresh || second {
+                    if fresh || moving || second {
                         cx.notify();
                     }
                 }) else {
@@ -312,6 +329,15 @@ impl MeetingView {
             }
         })
         .detach();
+    }
+
+    fn each_second(&mut self) {
+        if !self.is_theater() {
+            return;
+        }
+        let count = self.sharer().and_then(|s| s.screen.as_ref()).map_or(0, |f| f.count());
+        self.theater.count_frames(count);
+        self.tell_film();
     }
 
     fn expire(&mut self) {

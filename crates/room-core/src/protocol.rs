@@ -153,6 +153,8 @@ impl ServerMsg {
 
 /// The emoji the reactions menu offers, as the web app's.
 pub const REACTIONS: [&str; 6] = ["👏", "👍", "❤️", "😂", "😮", "🎉"];
+/// A theater's reactions besides those, as the web app's m-reactions.js.
+pub const THEATER_REACTIONS: [&str; 4] = ["🔥", "😭", "😱", "🍿"];
 
 /// Feedback a person can show on their tile: value, emoji, words.
 pub const FEEDBACK: [(&str, &str, &str); 5] = [

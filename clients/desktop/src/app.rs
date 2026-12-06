@@ -114,8 +114,13 @@ impl RoomApp {
                 }
                 self.dialog = Some(Dialog::Join(self.join_dialog(typed.clone(), cx)));
             }
-            PortalEvent::Schedule(account) => {
-                let dialog = cx.new(|cx| ScheduleDialog::new(account.clone(), cx));
+            PortalEvent::Schedule(account) | PortalEvent::ScheduleTheater(account) => {
+                let theater = matches!(ev, PortalEvent::ScheduleTheater(_));
+                let dialog = cx.new(|cx| {
+                    let mut dialog = ScheduleDialog::new(account.clone(), cx);
+                    dialog.theater = theater;
+                    dialog
+                });
                 self._subs.push(cx.subscribe(&dialog, |this, _, ev: &ScheduleEvent, cx| {
                     this.dialog = None;
                     if let (ScheduleEvent::Saved, Screen::Portal(portal)) = (ev, &this.screen) {

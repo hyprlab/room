@@ -31,6 +31,8 @@ pub struct ScheduleDialog {
     inputs: Option<Inputs>,
     anytime: bool,
     waiting_room: bool,
+    /// A theater (options.py's THEATER): for watching something together.
+    pub theater: bool,
     busy: bool,
     error: Option<String>,
 }
@@ -45,7 +47,7 @@ fn time_of(text: &str) -> Option<NaiveTime> {
 
 impl ScheduleDialog {
     pub fn new(account: Account, _: &mut Context<Self>) -> Self {
-        Self { account, inputs: None, anytime: false, waiting_room: false, busy: false, error: None }
+        Self { account, inputs: None, anytime: false, waiting_room: false, theater: false, busy: false, error: None }
     }
 
     fn inputs(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -57,7 +59,8 @@ impl ScheduleDialog {
         let make = |value: String, window: &mut Window, cx: &mut Context<Self>| {
             cx.new(|cx| InputState::new(window, cx).default_value(value))
         };
-        let topic = make(format!("{}'s Meeting", self.account.me.name), window, cx);
+        let kind = if self.theater { "Theater" } else { "Meeting" };
+        let topic = make(format!("{}'s {kind}", self.account.me.name), window, cx);
         self.inputs = Some(Inputs {
             date: make(next.format("%Y-%m-%d").to_string(), window, cx),
             time: make(next.format("%-I:%M %p").to_string(), window, cx),
@@ -67,6 +70,20 @@ impl ScheduleDialog {
         });
     }
 
+    /// A theater, or a meeting again; a topic left as it came follows.
+    fn toggle_theater(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.theater = !self.theater;
+        let name = &self.account.me.name;
+        let (was, now) = if self.theater { ("Meeting", "Theater") } else { ("Theater", "Meeting") };
+        if let Some(inputs) = &self.inputs
+            && inputs.topic.read(cx).value().trim() == format!("{name}'s {was}")
+        {
+            let topic = format!("{name}'s {now}");
+            inputs.topic.update(cx, |i, cx| i.set_value(topic, window, cx));
+        }
+        cx.notify();
+    }
+
     fn fields(&self, cx: &Context<Self>) -> Result<serde_json::Value, String> {
         let inputs = self.inputs.as_ref().ok_or("")?;
         let read = |i: &Entity<InputState>| i.read(cx).value().trim().to_owned();
@@ -74,6 +91,7 @@ impl ScheduleDialog {
             "topic": read(&inputs.topic),
             "passcode": read(&inputs.passcode),
             "anytime": self.anytime,
+            "theater": self.theater,
             "options": {"waiting_room": self.waiting_room},
         });
         if !self.anytime {
@@ -138,7 +156,7 @@ impl Render for ScheduleDialog {
         let close = move |_: &mut Window, cx: &mut gpui_kit::App| {
             let _ = weak.update(cx, |_, cx| cx.emit(ScheduleEvent::Close));
         };
-        let (anytime, waiting) = (self.anytime, self.waiting_room);
+        let (anytime, waiting, theater) = (self.anytime, self.waiting_room, self.theater);
         let when = div()
             .flex()
             .gap(px(12.))
@@ -150,6 +168,13 @@ impl Render for ScheduleDialog {
             .flex_col()
             .gap(px(14.))
             .child(field(&p, "Topic", &inputs.topic))
+            .child(switch(
+                &p,
+                "theater",
+                "Theater: for watching a video together, with chat and reactions",
+                theater,
+                cx.listener(|this, _, window, cx| this.toggle_theater(window, cx)),
+            ))
             .child(switch(
                 &p,
                 "anytime",
@@ -180,7 +205,8 @@ impl Render for ScheduleDialog {
                         .on_click(cx.listener(|this, _, _, cx| this.save(cx))),
                 ),
             );
-        crate::modal::dialog(&p, "Schedule a meeting", 520., close, body)
+        let title = if theater { "Schedule a theater" } else { "Schedule a meeting" };
+        crate::modal::dialog(&p, title, 520., close, body)
     }
 }
 

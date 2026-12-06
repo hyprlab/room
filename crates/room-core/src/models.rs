@@ -48,6 +48,8 @@ pub struct Meeting {
     pub url: String,
     #[serde(default)]
     pub live: bool,
+    #[serde(default)]
+    pub theater: bool,
     /// When this occurrence starts, in the Home and Upcoming lists.
     pub at: Option<String>,
 }
@@ -118,6 +120,10 @@ pub struct MeetingConfig {
     pub host_video: bool,
     pub participant_video: bool,
     pub mute_on_entry: bool,
+    /// A theater: for watching something together (a server from before
+    /// theaters has none).
+    #[serde(default)]
+    pub theater: bool,
     #[serde(default)]
     pub prefs: Value,
 }

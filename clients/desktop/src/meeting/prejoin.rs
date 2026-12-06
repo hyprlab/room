@@ -107,7 +107,13 @@ impl MeetingView {
             .flex()
             .flex_col()
             .gap(px(14.))
-            .child(div().text_size(px(11.)).font_weight(FontWeight::BOLD).text_color(p.faint).child("READY TO JOIN?"))
+            .child(div().text_size(px(11.)).font_weight(FontWeight::BOLD).text_color(p.faint).child(
+                if self.config.as_ref().is_some_and(|c| c.theater) {
+                    "THEATER · READY TO JOIN?"
+                } else {
+                    "READY TO JOIN?"
+                },
+            ))
             .child(div().text_size(px(24.)).font_weight(FontWeight::EXTRA_BOLD).child(config.topic.clone()))
             .child(
                 div()

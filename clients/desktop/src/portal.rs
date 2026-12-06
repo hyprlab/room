@@ -53,6 +53,7 @@ pub enum PortalEvent {
     SignedOut(String),
     Join(Option<String>),
     Schedule(Account),
+    ScheduleTheater(Account),
     Settings(Account),
 }
 
@@ -222,9 +223,18 @@ impl Portal {
 
     /// A new meeting, started now.
     pub fn new_meeting(&mut self, cx: &mut Context<Self>) {
+        self.start_new(false, cx);
+    }
+
+    pub fn new_theater(&mut self, cx: &mut Context<Self>) {
+        self.start_new(true, cx);
+    }
+
+    fn start_new(&mut self, theater: bool, cx: &mut Context<Self>) {
         let server = self.account.server.clone();
         cx.spawn(async move |this, cx| {
-            let made = io(async move { server.create_meeting(&json!({"instant": true})).await }).await;
+            let made =
+                io(async move { server.create_meeting(&json!({"instant": true, "theater": theater})).await }).await;
             let _ = this.update(cx, |this, cx| match made {
                 Ok(meeting) => this.start(&meeting, cx),
                 Err(err) => this.say(err.to_string(), cx),

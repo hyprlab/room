@@ -42,13 +42,18 @@ impl MeetingView {
                 if self.is_host() && !was_host {
                     self.load_waiting(cx);
                 }
+                self.dress_theater();
             }
             CallEvent::Server(msg) => self.on_server(msg, cx),
             CallEvent::Peer { topic, from, data } if topic == "reaction" => {
-                if let Some(emoji) = data.get("emoji").and_then(Value::as_str) {
+                if let Some(emoji) = data.get("emoji").and_then(Value::as_str).filter(|e| e.len() <= 16) {
+                    if self.is_theater() {
+                        self.rain(&from, emoji);
+                    }
                     self.reactions.insert(from, (emoji.to_owned(), std::time::Instant::now()));
                 }
             }
+            CallEvent::Peer { topic, from, data } if topic == "film" => self.film_news(from, &data),
             CallEvent::Peer { .. } => {}
             CallEvent::Reconnecting(true) => self.say("Reconnecting…", cx),
             CallEvent::Reconnecting(false) => self.say("Connected again.", cx),
@@ -177,6 +182,9 @@ impl MeetingView {
     /// Who is drawn now, and who of them large.
     pub fn on_stage(&self) -> (Vec<String>, Vec<String>) {
         let tiles = self.tiles();
+        if self.is_theater() {
+            return (self.theater_strip(), Vec::new());
+        }
         if self.sharer().is_some() {
             return (tiles.iter().take(6).map(|p| p.identity.clone()).collect(), Vec::new());
         }

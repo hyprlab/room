@@ -89,8 +89,9 @@ impl MeetingView {
     }
 
     fn react_menu(&self, p: &Palette, cx: &mut Context<Self>) -> Div {
-        let emoji = crate::assets::emoji_fallback(div()).flex().gap(px(4.)).children(
-            room_core::protocol::REACTIONS.iter().enumerate().map(|(i, e)| {
+        let extra: &[&'static str] = if self.is_theater() { &room_core::protocol::THEATER_REACTIONS } else { &[] };
+        let emoji = crate::assets::emoji_fallback(div()).flex().flex_wrap().gap(px(4.)).children(
+            room_core::protocol::REACTIONS.iter().chain(extra).enumerate().map(|(i, e)| {
                 div()
                     .id(key("react", i))
                     .size(px(42.))
@@ -130,6 +131,41 @@ impl MeetingView {
                 }),
             ))
             .child(crate::assets::emoji_fallback(div()).children(feedback))
+    }
+
+    fn share_menu(&self, p: &Palette, cx: &mut Context<Self>) -> Div {
+        menu_panel(p, 280.)
+            .child(menu_item(p, "share-film", Some("film"), "Play a video file", false).on_click(cx.listener(
+                |this, _, _, cx| {
+                    this.close_pop(cx);
+                    this.pick_film(cx);
+                },
+            )))
+            .child(menu_item(p, "share-screen", Some("share"), "Share screen", false).on_click(cx.listener(
+                |this, _, _, cx| {
+                    this.close_pop(cx);
+                    this.toggle_share(cx);
+                },
+            )))
+    }
+
+    /// The copy of someone's film or screen to receive, as the web app's.
+    fn quality_menu(&self, p: &Palette, cx: &mut Context<Self>) -> Div {
+        use room_core::call::Quality;
+        let current = self.call.as_ref().map(|c| c.screen_quality());
+        let choices = [(Quality::High, "Auto"), (Quality::Medium, "720p"), (Quality::Low, "360p")];
+        let mut menu = menu_panel(p, 220.).child(menu_heading(p, "Picture quality"));
+        for (i, (quality, words)) in choices.into_iter().enumerate() {
+            menu = menu.child(menu_choice(p, key("quality", i), words, current == Some(quality)).on_click(
+                cx.listener(move |this, _, _, cx| {
+                    if let Some(call) = &this.call {
+                        call.set_screen_quality(quality);
+                    }
+                    this.close_pop(cx);
+                }),
+            ));
+        }
+        menu
     }
 
     fn more_menu(&self, p: &Palette, cx: &mut Context<Self>) -> Div {
@@ -311,6 +347,8 @@ impl MeetingView {
             Pop::View => (self.view_menu(p, cx), Anchor::TopRight),
             Pop::Info => (self.info_menu(p, cx), Anchor::TopLeft),
             Pop::Person(id) => (self.person_menu(p, id, cx), Anchor::TopRight),
+            Pop::Share => (self.share_menu(p, cx), Anchor::BottomCenter),
+            Pop::Quality => (self.quality_menu(p, cx), Anchor::BottomRight),
         };
         let size = window.viewport_size();
         let layer = div()

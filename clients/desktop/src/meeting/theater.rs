@@ -1,0 +1,343 @@
+//! Theater, as the web app has it (m-theater.js, m-rain.js): a meeting for
+//! watching something together. The stage is a screen, always: before the
+//! show a marquee, with the host's buttons to play a video file or share a
+//! screen; during it the film or the screen with its controls beneath
+//! (film_bar.rs); under those the people who are on: a camera, an open
+//! microphone, or a host. Reactions rain down the screen, with a pill at
+//! the top naming who sent each, one name at a time.
+
+use std::collections::{HashMap, VecDeque};
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
+
+use gpui_kit::prelude::*;
+use gpui_kit::{AnyElement, Context, Div, FontWeight, ImageSource, ObjectFit, SharedString, div, img, px};
+use room_core::call::Person;
+use serde_json::Value;
+
+use super::{MeetingView, Panel};
+use crate::palette::Palette;
+use crate::ui::{avatar, ghost, icon, primary};
+
+const BURST: usize = 9;
+const MOST: usize = 150;
+const QUEUE: usize = 12;
+const PILL_SECONDS: f32 = 2.4;
+const STRIP_H: f32 = 84.;
+const GAP: f32 = 8.;
+
+/// An emoji falling down the screen.
+struct Fall {
+    emoji: String,
+    x: f32,
+    size: f32,
+    drift: f32,
+    life: f32,
+    delay: f32,
+    born: Instant,
+}
+
+/// Who reacted, as the pill at the top shows it: "You" for me, with my face.
+struct Pill {
+    label: String,
+    name: String,
+    emoji: String,
+}
+
+/// Where a host's film is, as their player last said (topic "film").
+pub struct News {
+    pub at: f64,
+    pub length: f64,
+    pub playing: bool,
+    pub ended: bool,
+    pub heard: Instant,
+}
+
+impl News {
+    pub fn now(&self) -> f64 {
+        let at = self.at + if self.playing { self.heard.elapsed().as_secs_f64() } else { 0. };
+        if self.length > 0. { at.min(self.length) } else { at }
+    }
+}
+
+#[derive(Default)]
+pub struct Theater {
+    falls: Vec<Fall>,
+    queue: VecDeque<Pill>,
+    pill: Option<(Pill, Instant)>,
+    pub news: HashMap<String, News>,
+    pub chat_opened: bool,
+    seed: u64,
+    /// Frames a second of the screen on the stage, counted each second.
+    pub fps: u64,
+    counted: u64,
+}
+
+impl Theater {
+    fn random(&mut self) -> f32 {
+        if self.seed == 0 {
+            self.seed = SystemTime::now().duration_since(UNIX_EPOCH).map_or(7, |d| d.as_nanos() as u64) | 1;
+        }
+        self.seed ^= self.seed << 13;
+        self.seed ^= self.seed >> 7;
+        self.seed ^= self.seed << 17;
+        (self.seed % 10_000) as f32 / 10_000.
+    }
+
+    fn between(&mut self, low: f32, high: f32) -> f32 {
+        low + self.random() * (high - low)
+    }
+
+    pub fn rain(&mut self, label: String, name: String, emoji: &str) {
+        for _ in 0..BURST {
+            if self.falls.len() >= MOST {
+                break;
+            }
+            let fall = Fall {
+                emoji: emoji.to_owned(),
+                x: self.between(0.02, 0.95),
+                size: self.between(20., 42.),
+                drift: self.between(-70., 70.),
+                life: self.between(2.6, 4.4),
+                delay: self.between(0., 0.7),
+                born: Instant::now(),
+            };
+            self.falls.push(fall);
+        }
+        if self.queue.len() < QUEUE {
+            self.queue.push_back(Pill { label, name, emoji: emoji.to_owned() });
+        }
+    }
+
+    /// What has fallen goes; the next pill comes. True while anything moves.
+    pub fn step(&mut self) -> bool {
+        self.falls.retain(|f| f.born.elapsed().as_secs_f32() < f.delay + f.life);
+        if self.pill.as_ref().is_some_and(|(_, at)| at.elapsed().as_secs_f32() > PILL_SECONDS + 0.5) {
+            self.pill = None;
+        }
+        if self.pill.is_none() {
+            self.pill = self.queue.pop_front().map(|pill| (pill, Instant::now()));
+        }
+        !self.falls.is_empty() || self.pill.is_some()
+    }
+
+    /// The frames that arrived in the last second, from the feed's count.
+    pub fn count_frames(&mut self, count: u64) {
+        self.fps = count.saturating_sub(self.counted);
+        self.counted = count;
+    }
+
+    fn falling(&self, w: f32, h: f32) -> Vec<AnyElement> {
+        self.falls
+            .iter()
+            .filter_map(|f| {
+                let t = (f.born.elapsed().as_secs_f32() - f.delay) / f.life;
+                if !(0. ..=1.).contains(&t) {
+                    return None;
+                }
+                let fade = if t < 0.08 {
+                    t / 0.08
+                } else if t > 0.85 {
+                    (1. - t) / 0.15
+                } else {
+                    1.
+                };
+                let y = -64. + t.powf(1.35) * (h + 64.);
+                let element = crate::assets::emoji_fallback(div())
+                    .absolute()
+                    .left(px(f.x * w + f.drift * t))
+                    .top(px(y))
+                    .text_size(px(f.size))
+                    .opacity(fade)
+                    .child(SharedString::from(f.emoji.clone()));
+                Some(element.into_any_element())
+            })
+            .collect()
+    }
+
+    fn pill_view(&self) -> Option<Div> {
+        let (pill, at) = self.pill.as_ref()?;
+        let t = at.elapsed().as_secs_f32();
+        let shown = if t < 0.3 {
+            t / 0.3
+        } else if t > PILL_SECONDS {
+            1. - ((t - PILL_SECONDS) / 0.3).min(1.)
+        } else {
+            1.
+        };
+        Some(
+            div().absolute().top(px(-60. + 72. * shown)).left_0().right_0().flex().justify_center().child(
+                crate::assets::emoji_fallback(div())
+                    .flex()
+                    .items_center()
+                    .gap(px(8.))
+                    .pl(px(5.))
+                    .pr(px(12.))
+                    .py(px(5.))
+                    .rounded_full()
+                    .bg(gpui_kit::black().opacity(0.72))
+                    .text_color(gpui_kit::white())
+                    .text_size(px(13.))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(avatar(&pill.name, 26.))
+                    .child(pill.label.clone())
+                    .child(div().text_size(px(18.)).child(pill.emoji.clone())),
+            ),
+        )
+    }
+}
+
+impl MeetingView {
+    pub fn is_theater(&self) -> bool {
+        self.meta.on("theater")
+    }
+
+    /// Someone's reaction, raining down; mine too.
+    pub fn rain(&mut self, from: &str, emoji: &str) {
+        let name = self.people.iter().find(|p| p.identity == from).map(|p| p.name.clone()).unwrap_or_default();
+        let label = if from == self.me { "You".to_owned() } else { name.clone() };
+        self.theater.rain(label, name, emoji);
+    }
+
+    pub fn film_news(&mut self, from: String, data: &Value) {
+        let Some(at) = data.get("at").and_then(Value::as_f64) else { return };
+        let flag = |k: &str| data.get(k).and_then(Value::as_bool).unwrap_or(false);
+        let length = data.get("length").and_then(Value::as_f64).unwrap_or(0.);
+        let news = News { at, length, playing: flag("playing"), ended: flag("ended"), heard: Instant::now() };
+        self.theater.news.insert(from, news);
+    }
+
+    /// On joining a theater, Chat opens beside the screen, once.
+    pub fn dress_theater(&mut self) {
+        if self.is_theater() && !self.theater.chat_opened && self.panel.is_none() {
+            self.panel = Some(Panel::Chat);
+            self.unread = 0;
+        }
+        self.theater.chat_opened |= self.is_theater();
+    }
+
+    /// Who shows under the screen: a camera, an open microphone, a host.
+    fn on_stage_people(&self) -> Vec<&Person> {
+        let hosts = |id: &str| matches!(self.meta.role(id), "host" | "cohost");
+        self.tiles().into_iter().filter(|t| t.camera.is_some() || t.mic_on || hosts(&t.identity)).take(10).collect()
+    }
+
+    pub fn theater_strip(&self) -> Vec<String> {
+        self.on_stage_people().into_iter().map(|p| p.identity.clone()).collect()
+    }
+
+    pub fn theater_stage(&self, p: &Palette, w: f32, h: f32, cx: &mut Context<Self>) -> Div {
+        let people = self.on_stage_people();
+        let strip_h = if people.is_empty() { 0. } else { STRIP_H + GAP };
+        let sharer = self.sharer();
+        let bar_h = if sharer.is_some() { super::film_bar::BAR_H } else { 0. };
+        let screen_h = h - strip_h - bar_h;
+        let screen: AnyElement = match sharer.and_then(|s| self.image(&format!("{}:screen", s.identity))) {
+            Some(image) => {
+                img(ImageSource::Render(image)).size_full().object_fit(ObjectFit::Contain).into_any_element()
+            }
+            None if sharer.is_some() => self.waiting_for_picture(p),
+            None => self.marquee(p, cx),
+        };
+        let strip = div()
+            .h(px(STRIP_H))
+            .flex()
+            .justify_center()
+            .gap(px(GAP))
+            .children(people.into_iter().map(|t| self.tile(p, t, STRIP_H * 16. / 9., STRIP_H)));
+        div()
+            .size_full()
+            .flex()
+            .flex_col()
+            .child(
+                div()
+                    .h(px(screen_h))
+                    .w_full()
+                    .relative()
+                    .rounded(px(10.))
+                    .overflow_hidden()
+                    .bg(gpui_kit::black())
+                    .child(screen)
+                    .children(self.theater.falling(w, screen_h))
+                    .children(self.theater.pill_view()),
+            )
+            .children(sharer.map(|s| self.film_bar(p, s, cx)))
+            .when(strip_h > 0., |d| d.child(div().mt(px(GAP)).child(strip)))
+    }
+
+    fn waiting_for_picture(&self, p: &Palette) -> AnyElement {
+        div()
+            .size_full()
+            .flex()
+            .items_center()
+            .justify_center()
+            .text_color(p.faint)
+            .child("Loading the picture…")
+            .into_any_element()
+    }
+
+    fn marquee(&self, p: &Palette, cx: &mut Context<Self>) -> AnyElement {
+        let host = self.is_host();
+        let text = if !host {
+            "The show starts when the host plays something. Chat and react in the meantime."
+        } else {
+            "Play a video file from this computer: it streams at its own quality and frame rate, up to 60 frames a second. Or share a screen."
+        };
+        let actions = host.then(|| {
+            div()
+                .mt(px(10.))
+                .flex()
+                .gap(px(10.))
+                .child(
+                    primary(p, "marquee-film", "Play a video file", false)
+                        .on_click(cx.listener(|this, _, _, cx| this.pick_film(cx))),
+                )
+                .child(
+                    ghost(p, "marquee-share", "Share a screen")
+                        .on_click(cx.listener(|this, _, _, cx| this.toggle_share(cx))),
+                )
+        });
+        div()
+            .size_full()
+            .flex()
+            .items_center()
+            .justify_center()
+            .p(px(24.))
+            .bg(gpui_kit::rgb(0x07090B))
+            .child(
+                div()
+                    .max_w(px(540.))
+                    .flex()
+                    .flex_col()
+                    .items_center()
+                    .gap(px(10.))
+                    .child(
+                        div()
+                            .size(px(64.))
+                            .rounded(px(18.))
+                            .bg(p.accent)
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .child(icon("film", 32., p.accent_ink)),
+                    )
+                    .child(
+                        div()
+                            .mt(px(6.))
+                            .text_size(px(11.))
+                            .font_weight(FontWeight::BOLD)
+                            .text_color(p.faint)
+                            .child("THEATER"),
+                    )
+                    .child(
+                        div()
+                            .text_size(px(30.))
+                            .font_weight(FontWeight::BOLD)
+                            .text_color(p.ink)
+                            .child(self.meta.topic.clone()),
+                    )
+                    .child(div().text_size(px(14.5)).text_color(p.muted).text_center().child(text))
+                    .children(actions),
+            )
+            .into_any_element()
+    }
+}
