@@ -7,8 +7,11 @@ pub mod accounts;
 pub mod api;
 pub mod call;
 pub mod camera;
+#[cfg(windows)]
+mod camera_mf;
 pub mod cookies;
 pub mod frames;
+pub mod logfile;
 pub mod models;
 pub mod protocol;
 pub mod rt;

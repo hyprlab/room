@@ -181,11 +181,10 @@ Anything an admin changes while the app runs is a row in `settings`, and the
 stored value wins. A compose file can move between machines without carrying
 one machine's choices with it.
 
-**Preferences on the account.** Theme, default view and infinite scroll are
-columns on `User`, so they follow the person to another browser. A new account
-starts dark, and so do the signed-out pages; System and Light are a choice in
-Settings. The theme is applied by an inline script in `<head>` before first
-paint, or the page flashes the wrong one.
+**Preferences on the account.** The timezone and the meeting preferences are
+columns on `User`, so they follow the person to another browser. There is no
+theme to choose: Room is dark only, on the web and in the desktop app. The
+`theme` column stays, unused, as columns are never dropped.
 
 **The first account is the admin.** No seeded account, no default password.
 While the instance has no users every request goes to `/setup`.

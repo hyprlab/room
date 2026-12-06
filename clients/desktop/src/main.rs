@@ -30,6 +30,7 @@ use gpui_kit::{AppContext, Bounds, TitlebarOptions, WindowBounds, WindowDecorati
 use room_core::accounts::Saved;
 
 fn main() {
+    room_core::logfile::start();
     // Its icon in the desktop's list of apps, for an AppImage, which no
     // package installs.
     #[cfg(target_os = "linux")]
@@ -39,7 +40,6 @@ fn main() {
         cx.set_app_identity("org.hyprlab.Room", "Room");
         assets::load_fonts(cx);
         let saved = Saved::load();
-        cx.set_global(palette::ThemePref(saved.prefs.theme.clone()));
         cx.set_global(store::Store(saved));
         // The app draws its own title bar and window controls (chrome.rs).
         let options = WindowOptions {
@@ -52,7 +52,6 @@ fn main() {
         };
         gpui_kit::open_window(options, cx, |window, cx| {
             palette::apply(window, cx);
-            window.observe_window_appearance(palette::apply).detach();
             cx.new(|cx| app::RoomApp::new(window, cx))
         })
         .expect("the window opens");

@@ -1,15 +1,13 @@
-//! Appearance and Keyboard shortcuts, as the web app's sections
-//! (appearance.html, shortcuts.html), and About, as Flaq's: the app's mark,
-//! its version and license, the server it is signed in to, and what is new.
+//! Keyboard shortcuts, as the web app's section (shortcuts.html), and
+//! About, as Flaq's: the app's mark, its version and license, the server it
+//! is signed in to, and what is new.
 
 use gpui_kit::prelude::*;
-use gpui_kit::{Context, Div, ElementId, FontWeight, SharedString, div, px};
-use serde_json::json;
+use gpui_kit::{Context, Div, FontWeight, div, px};
 
 use super::SettingsPage;
-use crate::palette::{Palette, set_preference};
-use crate::store::{prefs, update};
-use crate::ui::{ghost, hint, label, mark};
+use crate::palette::Palette;
+use crate::ui::{ghost, hint, mark};
 
 /// The shortcuts the app has, as the web app lists them.
 const SHORTCUTS: [(&str, &str); 7] = [
@@ -23,57 +21,6 @@ const SHORTCUTS: [(&str, &str); 7] = [
 ];
 
 impl SettingsPage {
-    pub fn appearance_pane(&self, p: &Palette, cx: &mut Context<Self>) -> Div {
-        let theme =
-            self.data.as_ref().map(|d| d.account.theme.clone()).filter(|t| !t.is_empty()).unwrap_or(prefs(cx).theme);
-        let chip = |key: &'static str, words: &'static str| {
-            let on = theme == key;
-            let swatch = match key {
-                "light" => gpui_kit::rgb(0xF6F6F6).into(),
-                "dark" => gpui_kit::rgb(0x212830).into(),
-                _ => p.field,
-            };
-            div()
-                .id(ElementId::Name(SharedString::from(format!("theme-{key}"))))
-                .flex()
-                .items_center()
-                .gap(px(10.))
-                .px(px(14.))
-                .py(px(10.))
-                .rounded(px(10.))
-                .border_1()
-                .border_color(if on { p.accent } else { p.line_strong })
-                .when(on, |d| d.bg(p.selected))
-                .cursor_pointer()
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_size(px(14.))
-                .on_click(cx.listener(move |this, _, window, cx| {
-                    update(cx, |s| s.prefs.theme = key.into());
-                    set_preference(key, window, cx);
-                    if let Some(data) = &mut this.data {
-                        data.account.theme = key.into();
-                        this.post("/settings".into(), json!({"theme": key}), cx, |_, _, _| {});
-                    }
-                    cx.notify();
-                }))
-                .child(div().size(px(16.)).rounded_full().bg(swatch).border_1().border_color(p.line_strong))
-                .child(words)
-        };
-        div()
-            .flex()
-            .flex_col()
-            .child(label(p, "Theme").mb(px(10.)))
-            .child(
-                div()
-                    .flex()
-                    .gap(px(10.))
-                    .child(chip("system", "System"))
-                    .child(chip("light", "Light"))
-                    .child(chip("dark", "Dark")),
-            )
-            .child(div().mt(px(14.)).child(hint(p, "The meeting window is always dark, so video stands out.")))
-    }
-
     pub fn shortcuts_pane(&self, p: &Palette) -> Div {
         let key = |k: &str| {
             div()

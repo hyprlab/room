@@ -1,0 +1,5 @@
+# LiveKit's WebRTC is prebuilt against the static C runtime on Windows, so
+# the app links it too; with the default dynamic one the link fails (/MT
+# against /MD). Only Windows builds read this.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

@@ -15,7 +15,6 @@ from .validation import check, clean_name, json_body, password_problem, refuse
 
 bp = Blueprint("account", __name__)
 
-THEMES = ("system", "light", "dark")
 AVATAR_TYPES = {"image/png": "png", "image/jpeg": "jpg", "image/webp": "webp"}
 MAX_AVATAR = 4 * 1024 * 1024
 
@@ -93,8 +92,6 @@ def settings():
     data = json_body()
     if "name" in data:
         current_user.name = clean_name(data.get("name"))
-    if data.get("theme") in THEMES:
-        current_user.theme = data["theme"]
     if "timezone" in data:
         if data["timezone"] not in timezones():
             refuse("Choose a timezone from the list.")

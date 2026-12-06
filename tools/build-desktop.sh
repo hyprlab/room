@@ -15,10 +15,7 @@ VERSION="${1:?usage: tools/build-desktop.sh X.Y.Z}"
 TAG="v$VERSION"
 APPIMAGE="Room-$VERSION-x86_64.AppImage"
 git rev-parse -q --verify "refs/tags/$TAG" >/dev/null || { echo "There is no tag $TAG." >&2; exit 1; }
-# What the desktop build takes from the tag: the Rust workspace, the
-# changelog its About section shows, and the
-# server's __version__ file that check.sh finds the package by.
-PARTS=(Cargo.toml Cargo.lock rustfmt.toml crates clients/desktop tools/check.sh room/__init__.py)
+source tools/desktop-parts.sh
 OUT=clients/desktop/dist
 # One target directory across releases, so each check builds only what changed.
 BUILD='PATH="$HOME/.cargo/bin:$PATH" CARGO_TARGET_DIR="$HOME/.cache/room-release-target" tools/check.sh desktop && clients/desktop/packaging/linux/build-appimage.sh'

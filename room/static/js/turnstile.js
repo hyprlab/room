@@ -93,7 +93,7 @@ function renderChallenge(turnstile, siteKey, secretKey) {
   document.getElementById("ts-challenge").hidden = false;
   tsWidget = turnstile.render("#ts-widget", {
     sitekey: siteKey,
-    theme: document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light",
+    theme: "dark",
     callback: function (token) { saveKeys(siteKey, secretKey, token); },
     "error-callback": function (code) {
       failed(turnstileWidgetError(code));

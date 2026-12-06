@@ -14,6 +14,7 @@ All notable changes to Room are documented here. The format follows
 - A meeting can have no set time: it is always available, with one link, and opens whenever someone joins; create one from Schedule on Home, and find it under Meetings, Always available
 - Desktop app: admins run the server from Settings, under Server: an overview of the server with the meetings running (join or end them), sign-up and meeting limits, users, and Turnstile
 - A link to the website ending in `#settings-security` (or another section) opens Settings there
+- Desktop app: Room for Windows, as an installer for one user that needs no administrator, with the camera, microphone, speaker and screen sharing
 - Forgot your password? on the sign-in page, on the web and in the desktop app, emails a link that sets a new one, once an admin sets a mail server in Settings, Email
 
 ### Changed
@@ -21,7 +22,8 @@ All notable changes to Room are documented here. The format follows
 - Desktop app: signing in shows the form alone, then plays the web app's way in, a tunnel of video tiles toward the light
 - Desktop app: a new app icon, which an AppImage now also gives the desktop's app list and its windows, from its first start, including where GNOME had already looked over the icon theme
 - Desktop app: Settings takes the whole window, with a back arrow, and has every section the web app's has, saved to the account; meetings in the app follow the Audio & video preferences
-- Desktop app: the foot of the sidebar shows your picture, name and email in a box with Settings and Sign out, and stays in place in Settings, its gear lit; light or dark is chosen in Settings, Appearance
+- Desktop app: the foot of the sidebar shows your picture, name and email in a box with Settings and Sign out, and stays in place in Settings, its gear lit
+- Room has one theme, dark: the light theme, the sun and moon switch in the sidebar and Settings, Appearance are gone, on the web and in the desktop app
 
 ### Fixed
 - Joining a meeting no longer fails now and then with a server error when someone connects at the same moment as another change to the meeting

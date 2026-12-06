@@ -119,9 +119,6 @@
 .viewswitch-btn:hover { color: var(--ink); }
 .viewswitch-btn.is-active { background: var(--surface); color: var(--ink); box-shadow: var(--shadow-1); }
 
-html[data-theme="light"] .icon-sun { display: none; }
-html[data-theme="dark"] .icon-moon { display: none; }
-
 /* ————— Dropdown menu ————— */
 .menu { position: relative; }
 .menubtn {

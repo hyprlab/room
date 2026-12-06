@@ -58,7 +58,7 @@ change instead. The same test pins it.
 and joins the snapshot when it ships.
 
 **The visual comparison** checks screenshots of every page and settings
-section, at four widths in both themes, against `tests/browser/baselines/`.
+section, at four widths, against `tests/browser/baselines/`.
 When a change is meant to change the look, run
 `UPDATE_BASELINES=1 .venv/bin/python -m pytest tests/browser/test_visual.py`,
 look at the new screenshots, and commit them with the change. A change of

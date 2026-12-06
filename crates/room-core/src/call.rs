@@ -136,7 +136,8 @@ async fn pump(call: Arc<Call>, mut events: UnboundedReceiver<RoomEvent>) {
 impl Call {
     fn handle(self: &Arc<Self>, event: RoomEvent) -> Option<CallEvent> {
         match event {
-            RoomEvent::TrackSubscribed { track: RemoteTrack::Video(track), publication, .. } => {
+            RoomEvent::TrackSubscribed { track: RemoteTrack::Video(track), publication, participant } => {
+                log::info!("video {} of {}: subscribed", publication.sid(), participant.identity());
                 let widest = if publication.source() == TrackSource::Screenshare { SCREEN_WIDTH } else { TILE_WIDTH };
                 self.watch(publication.sid().to_string(), track, widest);
                 Some(CallEvent::People)
@@ -191,11 +192,19 @@ impl Call {
         let out = feed.clone();
         let task = tokio::spawn(async move {
             let mut stream = NativeVideoStream::new(track.rtc_track());
+            let mut first = true;
             while let Some(frame) = stream.next().await {
-                if let Some(mut i420) = as_i420(frame.buffer.as_ref()) {
-                    out.put_i420(&mut i420, widest, false);
+                let buffer = frame.buffer.as_ref();
+                if first {
+                    log::info!("video {}: first picture, {}x{}", track.sid(), buffer.width(), buffer.height());
+                    first = false;
+                }
+                match as_i420(buffer) {
+                    Some(mut i420) => out.put_i420(&mut i420, widest, false),
+                    None => log::warn!("video {}: a picture in a format Room doesn't read", track.sid()),
                 }
             }
+            log::info!("video {}: ended", track.sid());
         });
         if let Some(old) = self.feeds.lock().insert(sid, Watched { feed, task: task.abort_handle() }) {
             old.task.abort();
@@ -273,6 +282,7 @@ impl Call {
                 if publication.source() != TrackSource::Camera {
                     continue;
                 }
+                log::info!("camera {} of {}: wanted {want:?}", publication.sid(), p.identity());
                 publication.set_enabled(want.is_some());
                 let large = want.copied().unwrap_or(false);
                 publication.set_video_quality(if large { VideoQuality::High } else { VideoQuality::Low });

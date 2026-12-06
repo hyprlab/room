@@ -5,7 +5,8 @@ native window, drawn with [GPUI](https://gpui.rs) (Zed's GPU-accelerated
 interface framework) rather than a browser. It speaks to the server through
 the same calls as the web app ([API.md](API.md)) and to LiveKit through
 LiveKit's own Rust SDK, so a meeting can hold web and desktop people at once.
-Linux comes first, as an AppImage; other systems follow from the same code.
+Linux comes first, as an AppImage; Windows follows, as an installer (MSI),
+and macOS will from the same code.
 
 ## What it does
 
@@ -31,8 +32,8 @@ Linux comes first, as an AppImage; other systems follow from the same code.
   the sidebar was, a back arrow (or Escape, or the gear) to return. Preferences: Account
   (picture, name, timezone, personal room and host key, password), Meetings
   (how new meetings start out), Audio & video (this computer's camera,
-  microphone and speaker, then the account's preferences), Appearance,
-  Keyboard shortcuts. Server, for admins only (the server sends it to no
+  microphone and speaker, then the account's preferences), Keyboard
+  shortcuts. Server, for admins only (the server sends it to no
   one else and checks every change again): Overview (the web app's
   dashboard: the numbers, and the meetings running, to join or end),
   General (sign-up, people per meeting, the background work), Users (add,
@@ -96,9 +97,11 @@ clients/desktop/            the app (binary `room`)
   src/warp.rs               the way in after a sign-in
   src/appimage.rs           an AppImage's desktop file and icon, written at start
   assets/                   Inter, the icons (dev/icons.py), the logo, the emoji font
-  dev/                      sync, fmt, headless, icons, emoji-font
+  dev/                      sync, fmt, headless, icons, emoji-font, windows (the ThinkPad)
   packaging/linux/          the AppImage, and the icon in every size (icons/hicolor)
-  packaging/windows/, macos/  the icon as .ico and .icns, for those builds
+  packaging/windows/        the installer (WiX), its build script and the icon
+  packaging/macos/          the icon as .icns
+  build.rs                  room.exe's icon and version details, on Windows
 ```
 
 - **Audio** is WebRTC's own device module (`PlatformAudio`), PulseAudio or
@@ -139,3 +142,44 @@ and `cargo run --example sign-in -- URL EMAIL PASSWORD` (with the same
 `XDG_CONFIG_HOME`) opens it signed in. `cargo run --example smoke -- URL
 guest CODE PASSCODE` puts a second person, with the test camera, in a
 meeting.
+
+## Windows
+
+The app builds on Windows with Rust's MSVC toolchain (the Visual Studio
+Build Tools' C++ workload) and, for the installer, the WiX 5 tool (`dotnet
+tool install --global wix --version 5.0.2`, on .NET 8). Here that is the
+ThinkPad (`jason@10.0.1.35`, its copy of the tree in `C:\room`). On it, from
+the root:
+
+```
+cargo run -p room-desktop
+powershell -ExecutionPolicy Bypass -File clients\desktop\packaging\windows\build-msi.ps1
+```
+
+The second leaves `clients/desktop/dist/Room-<version>-x86_64.msi`. A
+release builds it from the tag with `tools/build-windows.sh` over ssh
+([RELEASING.md](RELEASING.md#desktop-app)).
+
+- **The installer** (`room.wxs`) installs for the one user, with no
+  administrator, to `%LOCALAPPDATA%\Programs\Room`, with a Start menu entry
+  carrying the app's identity (`org.hyprlab.Room`, which its taskbar button
+  uses), and opens the app once it is in. Its version is the release's
+  numbers only, so same-version upgrades are allowed for the betas.
+- **The C runtime is linked statically** (`.cargo/config.toml`): LiveKit's
+  WebRTC is prebuilt that way, and the link fails otherwise.
+- **The window** keeps Room's own buttons; Windows draws the corners and
+  works them as its caption buttons, so snapping and dragging behave as in
+  any Windows app (`chrome.rs`).
+- **The camera** is read through Media Foundation (`camera_mf.rs`), at the
+  largest size up to 1280 wide the camera gives itself, converted to NV12 by
+  Windows and then to I420. Audio and screen sharing are WebRTC's own
+  Windows modules, as on Linux. `cargo run --example cameras` lists the
+  cameras and reads the first for three seconds, without a window.
+- **Logs.** A Windows app has no terminal, so `ROOM_LOG=<file>` writes what
+  the app and LiveKit log there (`ROOM_LOG_LEVEL`: error, warn, info,
+  debug); without it nothing is logged. It works on Linux too.
+- **Testing over ssh** goes through `dev/windows.sh`: `sync`, `build` and
+  `msi`, then `run` (the built app, logging), `shot FILE`, `click X,Y`,
+  `keys enter`, `text WORDS` and `log`. An ssh session has no screen, so
+  what touches the app runs in the signed-in session as a scheduled task
+  (`dev/windows/`), with no console window over the app.

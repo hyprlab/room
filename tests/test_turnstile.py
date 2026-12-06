@@ -243,7 +243,7 @@ def test_the_environment_alone_turns_it_on(client, csrf, admin, app):
     app.config["TURNSTILE_SECRET_KEY"] = "env-secret"
     client.post("/logout", headers={"X-CSRF": csrf})
     html = client.get("/login").data.decode()
-    assert '<div class="cf-turnstile" data-sitekey="env-site" data-theme="auto"></div>' in html
+    assert '<div class="cf-turnstile" data-sitekey="env-site" data-theme="dark"></div>' in html
     assert '<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>' in html
 
 

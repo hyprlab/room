@@ -35,8 +35,6 @@ pub struct SavedServer {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Prefs {
-    /// "dark" (the default), "light" or "system".
-    pub theme: String,
     pub camera: Option<String>,
     pub microphone: Option<String>,
     pub speaker: Option<String>,
@@ -52,7 +50,6 @@ pub struct Prefs {
 impl Default for Prefs {
     fn default() -> Self {
         Self {
-            theme: "dark".into(),
             camera: None,
             microphone: None,
             speaker: None,

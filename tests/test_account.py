@@ -17,9 +17,8 @@ def test_settings_answers_ok_and_an_empty_body_changes_nothing(app, post, admin)
     before = me(app)
     assert post("/settings").get_json() == {"ok": True}
     after = me(app)
-    assert (after.name, after.theme, after.timezone, after.prefs_json, after.defaults_json) == (
+    assert (after.name, after.timezone, after.prefs_json, after.defaults_json) == (
         before.name,
-        before.theme,
         before.timezone,
         before.prefs_json,
         before.defaults_json,
@@ -49,20 +48,11 @@ def test_a_cleared_name_shows_the_email(client, post, admin):
     assert 'id="user-email" hidden>' in html
 
 
-@pytest.mark.parametrize(
-    "theme, stored",
-    [
-        ("dark", "dark"),
-        ("light", "light"),
-        ("system", "system"),
-        ("blue", "dark"),
-        (None, "dark"),
-    ],
-)
-def test_theme(app, client, post, admin, theme, stored):
-    post("/settings", {"theme": theme})
-    assert me(app).theme == stored
-    assert f'data-theme-pref="{stored}"' in client.get("/").data.decode()
+def test_there_is_no_theme_to_choose(app, client, post, admin):
+    post("/settings", {"theme": "light"})
+    assert me(app).theme == "dark"
+    page = client.get("/").data.decode()
+    assert "data-theme" not in page and 'data-pane="appearance"' not in page
 
 
 def test_timezone(app, client, post, admin):
@@ -103,7 +93,7 @@ def test_meeting_defaults_are_merged_and_live_only_keys_dropped(app, client, pos
 
 def test_settings_sections_are_listed(client, admin):
     html = client.get("/").data.decode()
-    for section in ("account", "meetings", "av", "appearance", "shortcuts", "admin", "security", "about"):
+    for section in ("account", "meetings", "av", "shortcuts", "admin", "security", "email", "about"):
         assert f'data-pane="{section}"' in html
 
 
