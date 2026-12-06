@@ -1,8 +1,10 @@
 """Writes the web app's icons (room/icons.py) as SVG files for the desktop
 app, with the stroke the web app's stylesheet gives them (base.css), so both
-draw the same glyphs. Run after changing an icon:
+draw the same glyphs. Icons drawn here alone, such as the window buttons,
+are left as they are. Run after changing an icon, with the project's
+Python, which has Flask (room/icons.py is imported through the package):
 
-    python3 clients/desktop/dev/icons.py
+    .venv/bin/python clients/desktop/dev/icons.py
 """
 
 import sys
@@ -22,8 +24,11 @@ HEAD = (
 
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
+    # Only what this wrote before, by its header: the window buttons
+    # (window-*.svg) are drawn by hand for the desktop app and stay.
     for old in OUT.glob("*.svg"):
-        old.unlink()
+        if old.read_text().startswith(HEAD):
+            old.unlink()
     for name, body in sorted(PATHS.items()):
         (OUT / f"{name}.svg").write_text(HEAD + body.replace("currentColor", "black") + "</svg>\n")
     print(f"{len(PATHS)} icons in {OUT.relative_to(ROOT)}")
