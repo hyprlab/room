@@ -87,15 +87,13 @@ the same version ([Desktop app](#desktop-app)). Then publish:
 
 ```sh
 BUILD_HOST=jason@10.0.1.23 tools/build-desktop.sh X.Y.0-beta.K
+WIN_HOST=jason@10.0.1.35 tools/build-windows.sh X.Y.0-beta.K
 git push origin main beta vX.Y.0-beta.K
 tools/release-notes.sh X.Y.0-beta.K > /tmp/notes.md
 gh release create vX.Y.0-beta.K --prerelease --title "vX.Y.0-beta.K" --notes-file /tmp/notes.md \
-    clients/desktop/dist/Room-X.Y.0-beta.K-x86_64.AppImage
+    clients/desktop/dist/Room-X.Y.0-beta.K-x86_64.AppImage clients/desktop/dist/Room-X.Y.0-beta.K-x86_64.msi
 tools/publish-image.sh X.Y.0-beta.K
-scp -q clients/desktop/dist/Room-X.Y.0-beta.K-x86_64.AppImage jason@10.7.1.4:/tmp/
-ssh jason@10.7.1.4 'curl -fsS -H "Authorization: Bearer $(cat ~/flatout-room/.token)" \
-    -F file=@/tmp/Room-X.Y.0-beta.K-x86_64.AppImage -F channel=beta \
-    http://127.0.0.1:8109/api/v1/packages && rm /tmp/Room-X.Y.0-beta.K-x86_64.AppImage'
+tools/upload-downloads.sh X.Y.0-beta.K beta
 git checkout main
 ```
 
@@ -118,15 +116,13 @@ the checks, commits `chore(release): X.Y.Z`, tags it, and stops. Then publish:
 
 ```sh
 BUILD_HOST=jason@10.0.1.23 tools/build-desktop.sh X.Y.Z
+WIN_HOST=jason@10.0.1.35 tools/build-windows.sh X.Y.Z
 git push origin main vX.Y.Z
 tools/release-notes.sh X.Y.Z > /tmp/notes.md
 gh release create vX.Y.Z --title "vX.Y.Z" --notes-file /tmp/notes.md \
-    clients/desktop/dist/Room-X.Y.Z-x86_64.AppImage
+    clients/desktop/dist/Room-X.Y.Z-x86_64.AppImage clients/desktop/dist/Room-X.Y.Z-x86_64.msi
 tools/publish-image.sh X.Y.Z
-scp -q clients/desktop/dist/Room-X.Y.Z-x86_64.AppImage jason@10.7.1.4:/tmp/
-ssh jason@10.7.1.4 'curl -fsS -H "Authorization: Bearer $(cat ~/flatout-room/.token)" \
-    -F file=@/tmp/Room-X.Y.Z-x86_64.AppImage -F channel=stable \
-    http://127.0.0.1:8109/api/v1/packages && rm /tmp/Room-X.Y.Z-x86_64.AppImage'
+tools/upload-downloads.sh X.Y.Z stable
 docker compose pull && docker compose up -d     # the maintainer's own instance
 ```
 
@@ -143,14 +139,17 @@ The server and the desktop app are one release with one version:
 `tools/cargo-version.sh`, and the tests hold it equal to `__version__`.
 `tools/build-desktop.sh` builds the AppImage from the tag on a Linux
 machine with Rust (`BUILD_HOST`), after `tools/check.sh desktop` passes
-there; it publishes nothing. Each release's AppImage is attached to the
-GitHub release and uploaded to the app's downloads site, the Flatout in
+there; it publishes nothing. `tools/build-windows.sh` builds the Windows
+installer from the tag on the Windows machine (`WIN_HOST`, the ThinkPad at
+`jason@10.0.1.35`); it too publishes nothing. Each release's AppImage and
+MSI are attached to the GitHub release, and `tools/upload-downloads.sh`
+uploads both to the app's downloads site, the Flatout in
 `jason@10.7.1.4:~/flatout-room` (its API token is `.token` there), on the
-release's channel. Flatout names it `Room-x86_64.AppImage`, the address
-the site's Download buttons link to. `tools/build-windows.sh` builds the
-Windows installer from the tag on the Windows machine (`WIN_HOST`, the
-ThinkPad at `jason@10.0.1.35`); it too publishes nothing. Changelog lines
-for the app start "Desktop app:". See [DESKTOP.md](DESKTOP.md).
+release's channel, the MSI with the release's version given, since Windows
+Installer keeps only its numbers. Flatout names them `Room-x86_64.AppImage`
+and `Room-x86_64.msi`, the addresses the site's Download buttons link to.
+Changelog lines for the app start "Desktop app:". See
+[DESKTOP.md](DESKTOP.md).
 
 ## Urgent patches
 

@@ -97,7 +97,7 @@ clients/desktop/            the app (binary `room`)
   src/warp.rs               the way in after a sign-in
   src/appimage.rs           an AppImage's desktop file and icon, written at start
   assets/                   Inter, the icons (dev/icons.py), the logo, the emoji font
-  dev/                      sync, fmt, headless, icons, emoji-font
+  dev/                      sync, fmt, headless, icons, emoji-font, windows (the ThinkPad)
   packaging/linux/          the AppImage, and the icon in every size (icons/hicolor)
   packaging/windows/        the installer (WiX), its build script and the icon
   packaging/macos/          the icon as .icns
@@ -170,8 +170,16 @@ release builds it from the tag with `tools/build-windows.sh` over ssh
 - **The window** keeps Room's own buttons; Windows draws the corners and
   works them as its caption buttons, so snapping and dragging behave as in
   any Windows app (`chrome.rs`).
-- **No camera yet.** The camera is read through Video4Linux, which only
-  Linux has; on Windows the camera list is empty, so you join with audio,
-  screen sharing and others' video. Media Foundation capture is the next
-  step. Audio and sharing go through WebRTC's own Windows modules; they
-  have not yet been tried in a meeting there.
+- **The camera** is read through Media Foundation (`camera_mf.rs`), at the
+  largest size up to 1280 wide the camera gives itself, converted to NV12 by
+  Windows and then to I420. Audio and screen sharing are WebRTC's own
+  Windows modules, as on Linux. `cargo run --example cameras` lists the
+  cameras and reads the first for three seconds, without a window.
+- **Logs.** A Windows app has no terminal, so `ROOM_LOG=<file>` writes what
+  the app and LiveKit log there (`ROOM_LOG_LEVEL`: error, warn, info,
+  debug); without it nothing is logged. It works on Linux too.
+- **Testing over ssh** goes through `dev/windows.sh`: `sync`, `build` and
+  `msi`, then `run` (the built app, logging), `shot FILE`, `click X,Y`,
+  `keys enter`, `text WORDS` and `log`. An ssh session has no screen, so
+  what touches the app runs in the signed-in session as a scheduled task
+  (`dev/windows/`), with no console window over the app.
