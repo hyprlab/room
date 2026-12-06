@@ -29,6 +29,7 @@ All notable changes to Room are documented here. The format follows
 ### Fixed
 - Joining a meeting no longer fails now and then with a server error when someone connects at the same moment as another change to the meeting
 - Desktop app: meetings play on the speaker chosen in the app from the start, not only once it is chosen again in the meeting
+- Desktop app: starting or joining a meeting on a server reached over HTTPS no longer closes the app
 
 ## [1.1.0] — 2026-11-24
 
