@@ -261,6 +261,11 @@ pub fn error_line(p: &Palette, text: impl Into<SharedString>) -> Div {
         .child(text.into())
 }
 
+/// A line saying something went as asked, on the accent's wash.
+pub fn notice_line(p: &Palette, text: impl Into<SharedString>) -> Div {
+    div().px(px(12.)).py(px(9.)).rounded(px(9.)).bg(p.wash).text_size(px(13.5)).child(text.into())
+}
+
 /// A card as the web app's: surface, outline, round corners.
 pub fn card(p: &Palette) -> Div {
     div().rounded(px(14.)).bg(p.surface).border_1().border_color(p.line)

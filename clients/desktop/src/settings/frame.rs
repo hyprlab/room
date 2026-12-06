@@ -12,7 +12,7 @@ use crate::chrome::{WindowBar, inner_radius};
 use crate::modal::on_escape;
 use crate::palette::{Palette, palette};
 use crate::portal::SIDEBAR_W;
-use crate::ui::{error_line, icon_button, label, marked, nav_row, tip};
+use crate::ui::{error_line, icon_button, label, marked, nav_row, notice_line, tip};
 
 /// The bars along the top, the rail's and the pane's, one height.
 const BAR_H: f32 = 60.;
@@ -101,10 +101,7 @@ impl Render for SettingsPage {
             .border_b_1()
             .border_color(p.line)
             .child(div().flex_1().text_size(px(17.)).font_weight(FontWeight::BOLD).child(self.section.title()));
-        let notice = self
-            .notice
-            .clone()
-            .map(|n| div().mb(px(12.)).px(px(12.)).py(px(9.)).rounded(px(9.)).bg(p.wash).text_size(px(13.5)).child(n));
+        let notice = self.notice.clone().map(|n| notice_line(&p, n).mb(px(12.)));
         let pane = self.pane(&p, window, cx);
         let body = div().id("settings-pane").flex_1().min_h_0().overflow_y_scroll().px(px(36.)).py(px(28.)).child(
             div()
