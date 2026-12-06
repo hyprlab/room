@@ -9,7 +9,7 @@ and out, and the portal's lists (Home, Meetings, Recordings) as JSON.
 from flask import Blueprint, current_app, jsonify, request
 from flask_login import current_user, login_required, login_user, logout_user
 
-from . import auth, main, turnstile
+from . import auth, mail, main, turnstile
 from .join import client_config, meeting_by_code
 from .meeting_models import MeetingSession
 from .meetings import as_json, personal_room
@@ -51,6 +51,7 @@ def hello():
         csrf=csrf_token(),
         me=_signed_in(),
         registration=auth.registration_open(),
+        resets=mail.offers_resets(),
         setup=needs_setup(),
     )
 
@@ -166,5 +167,5 @@ def meeting(code):
     return jsonify(client_config(found))
 
 
-# The settings window's answer joins this blueprint.
-from . import api_settings  # noqa: E402, F401
+# The settings window's answer and asking for a new password join this blueprint.
+from . import api_settings, forgot  # noqa: E402, F401

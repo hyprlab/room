@@ -1,0 +1,15 @@
+{# Asking for a link that sets a new password (forgot.py). #}
+{% extends "auth/form.html" %}
+{% block title %}Forgot your password — {{ app_name }}{% endblock %}
+{% block fields %}
+      <p class="hint">Enter your account's email, and a link to set a new password is sent to it.</p>
+      <label class="field">
+        <span class="field-label">Email</span>
+        <input name="username" type="email" required autofocus autocomplete="username" spellcheck="false"
+               maxlength="80" placeholder="you@example.com" value="{{ request.form.get('username', '') }}">
+      </label>
+{% endblock %}
+{% block submit %}Email me a link{% endblock %}
+{% block alt %}
+    <p class="auth-alt">Remembered it? <a href="{{ url_for('auth.login') }}">Sign in</a></p>
+{% endblock %}

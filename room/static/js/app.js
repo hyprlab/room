@@ -14,6 +14,7 @@ import "./settings.js";
 import "./preferences.js";
 import "./admin.js";
 import "./turnstile.js";
+import "./mail.js";
 import "./menus.js";
 import "./timezones.js";
 import "./portal.js";

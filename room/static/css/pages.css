@@ -14,6 +14,7 @@
 .auth-tag { font-size: 14px; color: var(--muted); }
 .auth-form { display: flex; flex-direction: column; gap: 15px; }
 .auth-form .cf-turnstile { display: flex; justify-content: center; }
+.signin-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 13.5px; }
 .auth-alt { text-align: center; margin-top: 20px; font-size: 13.5px; color: var(--muted); }
 .auth-alt a { font-weight: 650; color: var(--ink); text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 2px; text-underline-offset: 3px; }
 .flash {

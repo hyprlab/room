@@ -12,10 +12,13 @@
         <span class="field-label">Password</span>
         <input name="password" type="password" required autocomplete="current-password">
       </label>
-      <label class="check">
-        <input type="checkbox" name="remember" checked>
-        <span>Keep me signed in</span>
-      </label>
+      <div class="signin-row">
+        <label class="check">
+          <input type="checkbox" name="remember" checked>
+          <span>Keep me signed in</span>
+        </label>
+        {% if email_resets %}<a class="link" href="{{ url_for('forgot.forgot') }}">Forgot your password?</a>{% endif %}
+      </div>
 {% endblock %}
 {% block submit %}Sign in{% endblock %}
 {% block alt %}

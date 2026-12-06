@@ -6,6 +6,7 @@ touches the developer's var/ and the tests run in any order.
 
 import pytest
 
+from .conftest_mail import mailing, outbox  # noqa: F401  (fixtures for the tests that send mail)
 from .conftest_tokens import token_for  # noqa: F401  (tests import it from here)
 from .fakes import FakeLiveKit, Person
 

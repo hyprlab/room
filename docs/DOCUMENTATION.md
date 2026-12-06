@@ -188,6 +188,22 @@ For testing, Cloudflare publishes
 that always pass: site key `1x00000000000000000000AA`, secret
 `1x0000000000000000000000000000000AA`.
 
+## Email
+
+Room sends email for one thing: a link that sets a forgotten password. It
+is off until an admin sets a mail server in Settings > Email (on the web, or
+in the desktop app under Server): its address and port, how to reach it
+(STARTTLS, usually port 587; TLS, usually 465; or none, for a relay on the
+same network), the address mail comes from, and a username and password if
+it asks for them. **Send a test message** sends one to you.
+
+With one set, the sign-in page (and the desktop app's) shows **Forgot your
+password?**. The link it emails works once, within an hour, and setting the
+new password signs the account out everywhere. Links point at the address
+the settings were saved from, so save them from the address people use. An
+empty server turns email off. A message that can't be sent is logged
+(`docker logs room`), with what the mail server said.
+
 ## Channels
 
 `IMAGE_TAG=beta` follows the beta channel: previews of the next minor

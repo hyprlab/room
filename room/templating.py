@@ -10,7 +10,7 @@ from pathlib import Path
 
 from flask import Flask, current_app, url_for
 
-from . import about_docs, auth, icons, meetings, turnstile
+from . import about_docs, auth, icons, mail, meetings, turnstile
 from .models import utcnow
 from .security import csrf_token
 
@@ -101,6 +101,7 @@ def init_app(app: Flask, version: str) -> None:
             "csrf_token": csrf_token,
             "turnstile_site_key": (turnstile.config() or {}).get("site_key", ""),
             "allow_registration": auth.registration_open(),
+            "email_resets": mail.offers_resets(),
             "app_name": app.config["APP_NAME"],
             "app_tagline": app.config["APP_TAGLINE"],
             "source_url": app.config["SOURCE_URL"],

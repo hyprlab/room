@@ -23,6 +23,7 @@ Only the latest stable release receives security fixes.
 | Cross-site scripting | Jinja autoescaping; user text rendered with `textContent` in JavaScript; foreign HTML through an allowlist sanitizer |
 | Clickjacking | `X-Frame-Options: DENY` |
 | Password guessing | Salted hashes (Werkzeug's scrypt/pbkdf2); a throttle of eight failures per account and address per fifteen minutes; optional Cloudflare Turnstile, turned on in Settings > Security only after a challenge passes with the new keys |
+| Stolen reset links | A link to set a forgotten password works once and for an hour: it is signed with the secret key and carries a stamp of the password. Its address is the one the admin saved the mail server from, never the one a request came in on. Asking for a link answers the same whether or not the account exists, and is throttled per address |
 | Open redirects | The post-sign-in `next` must be a same-site path |
 | Session theft | `HttpOnly` and `SameSite=Lax` cookies; `Secure` with `SESSION_COOKIE_SECURE=1`; sign-in ids carry a stamp of the password, so changing or resetting it ends every other session and remember-me cookie of the account |
 | Reading other accounts' data | Every record route checks ownership and answers 404, not 403 |
@@ -32,8 +33,11 @@ Only the latest stable release receives security fixes.
 
 ## Out of scope
 
-- The app sends no email, so there is no self-service password reset; an
-  admin resets passwords in Settings, or with `flask reset-password`.
+- Without a mail server set in Settings > Email there is no self-service
+  password reset; an admin resets passwords in Settings, or with
+  `flask reset-password`.
+- The SMTP password is stored in the database unencrypted, like the Turnstile
+  secret; it is never sent to a browser or an app.
 - There is no two-factor authentication yet.
 - TLS is the reverse proxy's job.
 - The in-memory sign-in throttle resets when the container restarts.

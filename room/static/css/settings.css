@@ -116,6 +116,8 @@
 .ts-challenge { display: flex; flex-direction: column; gap: 10px; width: 100%; }
 #ts-widget { min-height: 65px; }
 .ts-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.mail-grid { margin: 0 0 14px; }
+.mail-foot { margin-top: 16px; }
 /* The command on a line of its own that never wraps, so the paragraph is as tall
    whatever monospace font the system draws it in. */
 .ts-recovery { margin-top: 26px; padding-top: 16px; border-top: 1px solid var(--line); }
