@@ -5,7 +5,7 @@
 <section class="panel-card" data-meeting="{{ meeting.id }}">
   <div class="panel-card-head">
     <div>
-      <p class="setting-label">{{ {"scheduled": "Scheduled meeting", "instant": "Instant meeting", "anytime": "Always available", "personal": "Personal room"}[meeting.kind] }}{% if meeting.live_session %} <span class="chip">Live</span>{% endif %}</p>
+      <p class="setting-label">{{ {"scheduled": "Scheduled", "instant": "Instant", "anytime": "Always available", "personal": "Personal room"}[meeting.kind] }}{% if meeting.kind in ("scheduled", "instant") %} {{ "theater" if meeting.options.theater else "meeting" }}{% elif meeting.options.theater %} · Theater{% endif %}{% if meeting.live_session %} <span class="chip">Live</span>{% endif %}</p>
       <h3 class="panel-card-title">{{ meeting.topic }}</h3>
     </div>
     <a class="btn btn--primary" href="{{ url_for('join.page', code=meeting.code) }}">{{ "Join" if meeting.live_session else "Start" }}</a>

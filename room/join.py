@@ -59,6 +59,7 @@ def client_config(meeting: Meeting) -> dict:
         "hostVideo": meeting.options["host_video"],
         "participantVideo": meeting.options["participant_video"],
         "muteOnEntry": meeting.options["mute_on_entry"],
+        "theater": meeting.options["theater"],
     }
 
 

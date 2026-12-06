@@ -121,6 +121,7 @@ LiveKit ──webhooks──> app /api/livekit/webhook    joined, left, room clo
 - **Messages.** The server talks to browsers with LiveKit data messages on
   topic `room` (`sessions.send`): chat, polls, asks, moves to breakout rooms.
   Browsers talk to each other directly on their own topics: reactions,
+  where a theater's film is (`film`),
   captions, whiteboard and annotation strokes. Chat goes through the server
   so the chat setting holds and the session keeps a record.
 - **One room per session.** Each run of a meeting gets a fresh LiveKit room

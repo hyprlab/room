@@ -5,9 +5,10 @@ import { copyText } from "./clipboard.js";
 import { toast, toastError } from "./toast.js";
 
 function startMeeting(btn) {
-  var personal = btn.getAttribute("data-new-meeting") === "personal";
+  var kind = btn.getAttribute("data-new-meeting");
+  var personal = kind === "personal";
   btn.disabled = true;
-  api(personal ? "/meetings/personal" : "/meetings", personal ? {} : { instant: true })
+  api(personal ? "/meetings/personal" : "/meetings", personal ? {} : { instant: true, theater: kind === "theater" })
     .then(function (data) { location.href = data.meeting.url; })
     .catch(function (err) { btn.disabled = false; toastError(err); });
 }

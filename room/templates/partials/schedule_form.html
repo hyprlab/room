@@ -6,7 +6,7 @@
     <h3 id="schedule-title">Schedule a meeting</h3>
     {{ close_button() }}
   </div>
-  <form id="schedule-form" class="modal-body modal-body--scroll" data-defaults="{{ my_defaults|tojson|forceescape }}">
+  <form id="schedule-form" class="modal-body modal-body--scroll" data-defaults="{{ my_defaults|tojson|forceescape }}" data-theater="{{ theater_options|tojson|forceescape }}">
     <input type="hidden" id="sf-id">
     <label class="field">
       <span class="field-label">Topic</span>
@@ -15,6 +15,10 @@
     <label class="field">
       <span class="field-label">Description</span>
       <textarea id="sf-agenda" rows="2" maxlength="5000"></textarea>
+    </label>
+    <label class="check">
+      <input type="checkbox" data-option="theater" id="sf-theater">
+      <span>Theater: for watching a video together, the picture large and smooth, with chat and reactions beside it</span>
     </label>
     <label class="check" id="sf-anytime-row">
       <input type="checkbox" id="sf-anytime">

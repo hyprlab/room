@@ -136,10 +136,18 @@ export function setCam(on) {
     .then(function () { media.camOn = on; emit("media"); });
 }
 
+// A screen is sharp at 15 frames a second; in a theater it is something to
+// watch, so it goes at up to 60, smooth before sharp.
 export function setScreen(on, withAudio) {
+  var smooth = !!state("theater");
   var options = { audio: !!withAudio, selfBrowserSurface: "exclude", surfaceSwitching: "include", systemAudio: "include",
-                  resolution: { width: 1920, height: 1080, frameRate: 15 }, contentHint: "detail" };
-  return M.room.localParticipant.setScreenShareEnabled(on, options, publishOptions())
+                  resolution: { width: 1920, height: 1080, frameRate: smooth ? 60 : 15 }, contentHint: smooth ? "motion" : "detail" };
+  var publish = publishOptions();
+  if (smooth) {
+    publish.screenShareEncoding = { maxBitrate: 8e6, maxFramerate: 60, priority: "high" };
+    publish.degradationPreference = "maintain-framerate";
+  }
+  return M.room.localParticipant.setScreenShareEnabled(on, options, publish)
     .then(function () { emit("media"); });
 }
 

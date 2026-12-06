@@ -10,7 +10,7 @@ from flask import Blueprint, abort, current_app, jsonify, request, send_from_dir
 from flask_login import current_user, login_required, login_user
 
 from .models import db, dumps, new_host_key
-from .options import PREFS, clean, prefs_with_defaults, saved_options, with_defaults
+from .options import PREFS, THEATER, clean, default_options, prefs_with_defaults, with_defaults
 from .validation import check, clean_name, json_body, password_problem, refuse
 
 bp = Blueprint("account", __name__)
@@ -79,6 +79,7 @@ def pane_context() -> dict:
         "pref_labels": PREF_LABELS,
         "my_defaults": with_defaults(current_user.meeting_defaults),
         "my_prefs": prefs_with_defaults(current_user.prefs),
+        "theater_options": THEATER,
     }
 
 
@@ -99,7 +100,7 @@ def settings():
     if isinstance(data.get("prefs"), dict):
         _merge("prefs_json", current_user.prefs, clean(PREFS, data["prefs"]))
     if isinstance(data.get("defaults"), dict):
-        _merge("defaults_json", current_user.meeting_defaults, saved_options(data["defaults"]))
+        _merge("defaults_json", current_user.meeting_defaults, default_options(data["defaults"]))
     db.session.commit()
     return jsonify(ok=True)
 

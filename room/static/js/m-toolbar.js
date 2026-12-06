@@ -13,7 +13,7 @@ var micBtn = $("btn-mic"), camBtn = $("btn-cam"), shareBtn = $("btn-share");
 // LiveKit reports the sources I may publish as protocol numbers.
 var SOURCE_NUMBER = { camera: 1, microphone: 2, screen_share: 3, screen_share_audio: 4 };
 
-function allowed(source) {
+export function allowed(source) {
   var rights = M.room && M.room.localParticipant.permissions;
   if (!rights) return true;
   var list = rights.canPublishSources || [];
@@ -88,7 +88,11 @@ export function toggleShare(withAudio) {
 
 micBtn.addEventListener("click", toggleMic);
 camBtn.addEventListener("click", toggleCam);
-shareBtn.addEventListener("click", function () { toggleShare(false); });
+// In a theater, Share offers a video file as well as a screen.
+shareBtn.addEventListener("click", function () {
+  if (state("theater") && !isOn("screen")) emit("share-menu", shareBtn);
+  else toggleShare(false);
+});
 $("btn-people").addEventListener("click", function () { togglePanel("people"); });
 $("btn-chat").addEventListener("click", function () { togglePanel("chat"); });
 $("btn-record").addEventListener("click", function () { emit("record-toggle"); });

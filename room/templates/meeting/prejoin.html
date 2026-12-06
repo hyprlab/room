@@ -22,7 +22,7 @@
 
     <form class="pj-side" id="pj-form" novalidate>
       <div class="brand pj-brand">{% include "partials/logo.html" %}</div>
-      <p class="pj-kicker">Meeting ID {{ meeting.pretty_code }}</p>
+      <p class="pj-kicker">{% if config.theater %}Theater · {% endif %}Meeting ID {{ meeting.pretty_code }}</p>
       <h1 class="pj-topic">{{ meeting.topic }}</h1>
       <p class="pj-host">Hosted by {{ meeting.host.display_name }}</p>
 
@@ -36,7 +36,7 @@
       </label>
       <p class="form-error" id="pj-error" hidden></p>
       <button class="btn btn--primary btn--block pj-join" id="pj-join" type="submit">
-        <span class="btn-label">{{ "Start meeting" if config.owner else "Join meeting" }}</span>
+        <span class="btn-label">{{ ("Open the theater" if config.owner else "Join the theater") if config.theater else ("Start meeting" if config.owner else "Join meeting") }}</span>
         <span class="btn-busy" hidden>Joining…</span>
       </button>
       <label class="check pj-remember">

@@ -10,7 +10,7 @@ from flask_login import current_user, login_required
 
 from .meeting_models import Meeting, new_code, new_passcode
 from .models import db, utcnow
-from .options import saved_options
+from .options import THEATER, saved_options
 from .validation import json_body, refuse
 
 bp = Blueprint("meetings", __name__)
@@ -55,6 +55,11 @@ def own(meeting_id: int) -> Meeting:
     if not allowed and not current_user.is_admin:
         abort(404)
     return meeting
+
+
+def kind_name(meeting: Meeting) -> str:
+    """What people call it: a Theater, for watching something together, or a Meeting."""
+    return "Theater" if meeting.options.get("theater") else "Meeting"
 
 
 def join_url(meeting: Meeting, with_passcode: bool = True) -> str:
@@ -132,6 +137,7 @@ def as_json(meeting: Meeting) -> dict:
         "options": meeting.options,
         "url": join_url(meeting),
         "live": meeting.live_session is not None,
+        "theater": bool(meeting.options.get("theater")),
     }
 
 
@@ -169,9 +175,11 @@ def _has_start(meeting: Meeting) -> None:
 
 
 def _fields(meeting: Meeting, data: dict) -> None:
+    if isinstance(data.get("options"), dict):
+        meeting.options = {**meeting.options, **saved_options(data["options"])}
     if "topic" in data:
         topic = " ".join(str(data["topic"] or "").split())[:200]
-        meeting.topic = topic or f"{current_user.display_name}'s Meeting"
+        meeting.topic = topic or f"{current_user.display_name}'s {kind_name(meeting)}"
     if "agenda" in data:
         meeting.agenda = str(data["agenda"] or "")[:5000]
     if "timezone" in data:
@@ -197,8 +205,6 @@ def _security(meeting: Meeting, data: dict) -> None:
     if "altHosts" in data:
         emails = [e.strip().lower() for e in str(data["altHosts"] or "").split(",") if e.strip()]
         meeting.alt_hosts = ",".join(emails)[:2000]
-    if isinstance(data.get("options"), dict):
-        meeting.options = {**meeting.options, **saved_options(data["options"])}
 
 
 # ———— routes ————
@@ -217,6 +223,8 @@ def create():
         timezone=current_user.timezone,
     )
     meeting.options = current_user.meeting_defaults
+    if data.get("theater"):
+        meeting.options = {**meeting.options, **THEATER}
     _fields(meeting, _kind(meeting, {"topic": "", **data}))
     _has_start(meeting)
     db.session.add(meeting)

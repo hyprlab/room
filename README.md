@@ -32,6 +32,9 @@ join.
 - **Talking**: chat to everyone, the hosts or one person, with files, replies,
   reactions and saving; emoji reactions, raised hands and yes, no, slower,
   faster and away
+- **Theater**: a meeting for watching a video together. The host plays a
+  file from their computer at its own quality and frame rate, up to 60 a
+  second, with chat beside it and reactions raining down over the picture
 - **Polls**, **breakout rooms** (automatic, manual or by choice, with
   broadcasts, help requests, a timer and a countdown) and **live captions**
   with a saved transcript
