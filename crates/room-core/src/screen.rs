@@ -1,7 +1,7 @@
 //! Sharing the screen: WebRTC's desktop capturer, which on Wayland asks the
 //! desktop (xdg-desktop-portal) which screen or window to share, and on X11
 //! takes the first screen. Frames go to a screencast video source at up to
-//! 15 a second, as the web app shares.
+//! 15 a second, as the web app shares; in a theater at up to 60.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -36,16 +36,17 @@ impl Drop for Share {
     }
 }
 
-pub fn start() -> Share {
+pub fn start(fps: u32) -> Share {
     let _runtime = crate::rt::runtime().enter();
     let source = NativeVideoSource::new(VideoResolution { width: 1920, height: 1080 }, true);
     let (stop, ended) = (Arc::new(AtomicBool::new(false)), Arc::new(AtomicBool::new(false)));
     let (s, st, en) = (source.clone(), stop.clone(), ended.clone());
-    let _ = std::thread::Builder::new().name("room-screen".into()).spawn(move || run(s, st, en));
+    let every = Duration::from_millis(1000 / fps.clamp(1, 60) as u64);
+    let _ = std::thread::Builder::new().name("room-screen".into()).spawn(move || run(s, st, en, every));
     Share { source, stop, ended }
 }
 
-fn run(source: NativeVideoSource, stop: Arc<AtomicBool>, ended: Arc<AtomicBool>) {
+fn run(source: NativeVideoSource, stop: Arc<AtomicBool>, ended: Arc<AtomicBool>, every: Duration) {
     let wayland = std::env::var("WAYLAND_DISPLAY").is_ok_and(|v| !v.is_empty());
     #[cfg(target_os = "linux")]
     let kind = if wayland { DesktopCaptureSourceType::Generic } else { DesktopCaptureSourceType::Screen };
@@ -67,7 +68,7 @@ fn run(source: NativeVideoSource, stop: Arc<AtomicBool>, ended: Arc<AtomicBool>)
     });
     while !stop.load(Ordering::Relaxed) && !ended.load(Ordering::Relaxed) {
         capturer.capture_frame();
-        std::thread::sleep(Duration::from_millis(66));
+        std::thread::sleep(every);
     }
 }
 

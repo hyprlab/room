@@ -1,7 +1,10 @@
 /* The shared screen on the stage: someone else's is drawn large with their
  * name over it; mine is not (a screen showing itself recedes forever), so I
- * get a note and a Stop button instead. The whiteboard, when open, takes
- * the same place (m-board.js). */
+ * get a note and a Stop button instead. A film a host plays in a theater is
+ * a shared screen too, named "film:<title>"; the host's own plays in its
+ * player (m-film.js). The whiteboard, when open, takes the same place
+ * (m-board.js). */
+import { Track } from "livekit-client";
 import { M, on, el, displayName } from "./m-core.js";
 import { setScreen } from "./m-media.js";
 
@@ -39,16 +42,27 @@ on("share-shown", function (active) {
   clear();
   shown = active;
   if (active.p.identity === M.me) {
+    if (M.film) return;
     mineNote();
     frame.appendChild(mine);
     return;
   }
   active.track.attach(video);
-  label.textContent = displayName(active.p) + "'s screen";
+  var title = filmTitle(active.p);
+  label.textContent = title ? "Now showing: " + title : displayName(active.p) + "'s screen";
+  label.classList.toggle("share-label--film", !!title);
   frame.append(video, label);
 });
+
+// The title of the film someone is playing, or "" when theirs is a screen.
+export function filmTitle(p) {
+  var pub = p && p.getTrackPublication(Track.Source.ScreenShare);
+  var name = (pub && pub.trackName) || "";
+  return name.indexOf("film:") === 0 ? name.slice(5) || "A video" : "";
+}
 
 on("gone", clear);
 
 export function sharedVideo() { return shown && shown.p.identity !== M.me ? video : null; }
+export function shownShare() { return shown; }
 export function sharer() { return shown ? shown.p : null; }

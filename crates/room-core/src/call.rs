@@ -10,9 +10,13 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
 use futures_util::StreamExt;
-use livekit::options::{TrackPublishOptions, VideoEncoding};
+use livekit::options::{AudioEncoding, TrackPublishOptions, VideoCodec, VideoEncoding, VideoPreset};
 use livekit::prelude::*;
 use livekit::track::VideoQuality;
+/// How sharp a copy of a video to receive.
+pub use livekit::track::VideoQuality as Quality;
+use livekit::webrtc::audio_source::RtcAudioSource;
+use livekit::webrtc::rtp_parameters::DegradationPreference;
 use livekit::webrtc::video_frame::native::VideoFrameBufferExt;
 use livekit::webrtc::video_frame::{I420Buffer, VideoBuffer};
 use livekit::webrtc::video_source::RtcVideoSource;
@@ -24,6 +28,7 @@ use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 use tokio::task::AbortHandle;
 
 use crate::camera::Camera;
+use crate::film::Film;
 use crate::frames::{Feed, SCREEN_WIDTH, TILE_WIDTH};
 use crate::protocol::{Attrs, Meta, ServerMsg};
 use crate::screen::Share;
@@ -38,6 +43,10 @@ pub struct Person {
     pub mic_on: bool,
     pub camera: Option<Arc<Feed>>,
     pub screen: Option<Arc<Feed>>,
+    /// In a theater, the title of the film they play as their screen.
+    pub film: Option<String>,
+    /// The largest picture of their screen, as its sender sends it.
+    pub screen_size: (u32, u32),
     pub speaking: bool,
     /// 0 (lost) to 3 (excellent).
     pub quality: u8,
@@ -65,6 +74,13 @@ pub enum CallEvent {
     Gone(String),
 }
 
+/// A film going out: its picture and, when it has one, its sound.
+struct Playing {
+    film: Arc<Film>,
+    picture: LocalTrackPublication,
+    sound: Option<LocalTrackPublication>,
+}
+
 struct Watched {
     feed: Arc<Feed>,
     task: AbortHandle,
@@ -77,6 +93,12 @@ pub struct Call {
     mic: Mutex<Option<LocalTrackPublication>>,
     camera: Mutex<Option<(Camera, LocalTrackPublication)>>,
     share: Mutex<Option<(Share, LocalTrackPublication)>>,
+    film: Mutex<Option<Playing>>,
+    screen_quality: Mutex<VideoQuality>,
+    /// Others' screens' sound (their films'), by track sid, played at the
+    /// film volume.
+    heard: Mutex<HashMap<String, RemoteAudioTrack>>,
+    film_volume: Mutex<f32>,
     speakers: Mutex<Vec<String>>,
     /// My own camera, for the self view.
     pub self_view: Arc<Feed>,
@@ -114,6 +136,10 @@ pub async fn connect(
         mic: Mutex::default(),
         camera: Mutex::default(),
         share: Mutex::default(),
+        film: Mutex::default(),
+        screen_quality: Mutex::new(VideoQuality::High),
+        heard: Mutex::default(),
+        film_volume: Mutex::new(1.),
         speakers: Mutex::default(),
         self_view,
         tx,
@@ -138,14 +164,27 @@ impl Call {
         match event {
             RoomEvent::TrackSubscribed { track: RemoteTrack::Video(track), publication, participant } => {
                 log::info!("video {} of {}: subscribed", publication.sid(), participant.identity());
-                let widest = if publication.source() == TrackSource::Screenshare { SCREEN_WIDTH } else { TILE_WIDTH };
+                let screen = publication.source() == TrackSource::Screenshare;
+                let widest = if screen { SCREEN_WIDTH } else { TILE_WIDTH };
+                if screen {
+                    let _runtime = crate::rt::runtime().enter();
+                    publication.set_video_quality(*self.screen_quality.lock());
+                }
                 self.watch(publication.sid().to_string(), track, widest);
                 Some(CallEvent::People)
             }
+            RoomEvent::TrackSubscribed { track: RemoteTrack::Audio(track), publication, .. }
+                if publication.source() == TrackSource::ScreenshareAudio =>
+            {
+                self.hear(publication.sid().to_string(), track);
+                Some(CallEvent::People)
+            }
             RoomEvent::TrackUnsubscribed { publication, .. } | RoomEvent::TrackUnpublished { publication, .. } => {
-                if let Some(watched) = self.feeds.lock().remove(&publication.sid().to_string()) {
+                let sid = publication.sid().to_string();
+                if let Some(watched) = self.feeds.lock().remove(&sid) {
                     watched.task.abort();
                 }
+                self.heard.lock().remove(&sid);
                 Some(CallEvent::People)
             }
             RoomEvent::ActiveSpeakersChanged { speakers } => {
@@ -211,6 +250,14 @@ impl Call {
         }
     }
 
+    /// A shared screen's sound (a film's, or a screen shared with its
+    /// sound), played by WebRTC as any other at the film volume
+    /// (vendor/webrtc-sys's `set_volume`), apart from people's voices.
+    fn hear(&self, sid: String, track: RemoteAudioTrack) {
+        track.rtc_track().set_volume(*self.film_volume.lock() as f64);
+        self.heard.lock().insert(sid, track);
+    }
+
     fn feed(&self, sid: &str) -> Option<Arc<Feed>> {
         self.feeds.lock().get(sid).map(|w| w.feed.clone())
     }
@@ -226,13 +273,16 @@ impl Call {
         let me = local.identity().to_string();
         let mic_on = self.mic.lock().as_ref().is_some_and(|p| !p.is_muted());
         let camera_on = self.camera.lock().as_ref().is_some_and(|(_, p)| !p.is_muted());
+        let film = self.film();
         let mut list = vec![Person {
             name: local.name(),
             attrs: Attrs::from_map(&local.attributes()),
             local: true,
             mic_on,
             camera: camera_on.then(|| self.self_view.clone()),
-            screen: None,
+            screen: film.as_ref().map(|f| f.picture.clone()),
+            screen_size: film.as_ref().map_or((0, 0), |f| f.size),
+            film: film.map(|f| f.title.clone()),
             speaking: speaking.contains(&me),
             quality: quality(local.connection_quality()),
             joined_at: 0,
@@ -247,13 +297,18 @@ impl Call {
 
     fn remote(&self, p: &RemoteParticipant, speaking: &[String]) -> Person {
         let identity = p.identity().to_string();
-        let (mut mic_on, mut camera, mut screen) = (false, None, None);
+        let (mut mic_on, mut camera, mut screen, mut film, mut screen_size) = (false, None, None, None, (0, 0));
         for (sid, publication) in p.track_publications() {
             let live = !publication.is_muted();
             match publication.source() {
                 TrackSource::Microphone => mic_on = live,
                 TrackSource::Camera if live => camera = self.feed(sid.as_str()),
-                TrackSource::Screenshare => screen = self.feed(sid.as_str()),
+                TrackSource::Screenshare => {
+                    screen = self.feed(sid.as_str());
+                    film = film_title(&publication.name());
+                    let size = publication.dimension();
+                    screen_size = (size.0, size.1);
+                }
                 _ => {}
             }
         }
@@ -264,6 +319,8 @@ impl Call {
             mic_on,
             camera,
             screen,
+            film,
+            screen_size,
             speaking: speaking.contains(&identity),
             quality: quality(p.connection_quality()),
             joined_at: p.joined_at(),
@@ -358,14 +415,20 @@ impl Call {
         self.share.lock().is_some()
     }
 
-    pub async fn start_share(self: &Arc<Self>) -> Result<(), String> {
-        let share = crate::screen::start();
+    /// A screen, sharp at 15 frames a second; in a theater (`smooth`), at
+    /// up to 60, as something to watch.
+    pub async fn start_share(self: &Arc<Self>, smooth: bool) -> Result<(), String> {
+        self.stop_film().await;
+        let fps = if smooth { 60 } else { 15 };
+        let share = crate::screen::start(fps);
         let ended = share.ended.clone();
         let track = LocalVideoTrack::create_video_track("screen", RtcVideoSource::Native(share.source()));
+        let max_bitrate = if smooth { 8_000_000 } else { 2_500_000 };
         let options = TrackPublishOptions {
             source: TrackSource::Screenshare,
             simulcast: false,
-            video_encoding: Some(VideoEncoding { max_bitrate: 2_500_000, max_framerate: 15.0 }),
+            video_encoding: Some(VideoEncoding { max_bitrate, max_framerate: fps as f64 }),
+            degradation_preference: smooth.then_some(DegradationPreference::MaintainFramerate),
             ..Default::default()
         };
         let local = self.room.local_participant();
@@ -393,6 +456,96 @@ impl Call {
             let _ = self.room.local_participant().unpublish_track(&publication.sid()).await;
         }
         let _ = self.tx.send(CallEvent::People);
+    }
+
+    // ———— a theater's film ————
+
+    pub fn film(&self) -> Option<Arc<Film>> {
+        self.film.lock().as_ref().map(|p| p.film.clone())
+    }
+
+    /// Plays a film for everyone, in place of a shared screen: its picture
+    /// at its own frame rate in three sizes, its sound in stereo.
+    pub async fn play_film(&self, film: Arc<Film>) -> Result<(), String> {
+        self.stop_share().await;
+        self.stop_film().await;
+        let local = self.room.local_participant();
+        let name = format!("film:{}", film.title);
+        let (w, h) = film.size;
+        let picture = LocalVideoTrack::create_video_track(&name, RtcVideoSource::Native(film.video.clone()));
+        let options = TrackPublishOptions {
+            source: TrackSource::Screenshare,
+            simulcast: true,
+            simulcast_layers: Some(film_layers(w.min(h))),
+            video_codec: VideoCodec::VP8,
+            video_encoding: Some(VideoEncoding { max_bitrate: film_bitrate(w, h), max_framerate: 60.0 }),
+            degradation_preference: Some(DegradationPreference::MaintainFramerate),
+            ..Default::default()
+        };
+        let picture = local.publish_track(LocalTrack::Video(picture), options).await.map_err(said)?;
+        let sound = if film.info.sound {
+            let track = LocalAudioTrack::create_audio_track(&name, RtcAudioSource::Native(film.audio.clone()));
+            let options = TrackPublishOptions {
+                source: TrackSource::ScreenshareAudio,
+                dtx: false,
+                red: false,
+                audio_encoding: Some(AudioEncoding { max_bitrate: 128_000 }),
+                ..Default::default()
+            };
+            Some(local.publish_track(LocalTrack::Audio(track), options).await.map_err(said)?)
+        } else {
+            None
+        };
+        film.set_volume(self.film_volume());
+        film.play()?;
+        *self.film.lock() = Some(Playing { film, picture, sound });
+        let _ = self.tx.send(CallEvent::People);
+        Ok(())
+    }
+
+    pub async fn stop_film(&self) {
+        let taken = self.film.lock().take();
+        let Some(playing) = taken else { return };
+        playing.film.pause();
+        let local = self.room.local_participant();
+        for publication in std::iter::once(playing.picture).chain(playing.sound) {
+            let _ = local.unpublish_track(&publication.sid()).await;
+        }
+        let _ = self.tx.send(CallEvent::People);
+    }
+
+    /// The largest copy of others' screens to receive: High, or a smaller
+    /// one on a slow connection, as the web app's quality menu chooses.
+    pub fn set_screen_quality(&self, quality: VideoQuality) {
+        *self.screen_quality.lock() = quality;
+        let _runtime = crate::rt::runtime().enter();
+        for p in self.room.remote_participants().values() {
+            for publication in p.track_publications().values() {
+                if publication.source() == TrackSource::Screenshare {
+                    publication.set_video_quality(quality);
+                }
+            }
+        }
+    }
+
+    pub fn screen_quality(&self) -> VideoQuality {
+        *self.screen_quality.lock()
+    }
+
+    /// The volume of films, 0 to 1, apart from people's voices: everyone
+    /// else's, and my own on my speakers.
+    pub fn set_film_volume(&self, volume: f32) {
+        *self.film_volume.lock() = volume;
+        for track in self.heard.lock().values() {
+            track.rtc_track().set_volume(volume as f64);
+        }
+        if let Some(film) = self.film() {
+            film.set_volume(volume);
+        }
+    }
+
+    pub fn film_volume(&self) -> f32 {
+        *self.film_volume.lock()
     }
 
     // ———— messages, devices, leaving ————
@@ -440,12 +593,44 @@ impl Call {
 
     pub async fn leave(&self) {
         self.stop_share().await;
+        self.stop_film().await;
         self.camera.lock().take();
         let _ = self.room.close().await;
         for (_, watched) in self.feeds.lock().drain() {
             watched.task.abort();
         }
+        self.heard.lock().clear();
     }
+}
+
+/// The title of a film from its track's name ("film:<title>"), as the web
+/// app names it; None for a screen.
+pub fn film_title(name: &str) -> Option<String> {
+    let title = name.strip_prefix("film:")?;
+    Some(if title.is_empty() { "A video".to_owned() } else { title.to_owned() })
+}
+
+/// The top copy's bitrate: about 0.08 bits a pixel at 60 frames a second,
+/// as the web app's "High".
+pub fn film_bitrate(w: u32, h: u32) -> u64 {
+    ((w as f64 * h as f64 * 60. * 0.08) as u64).clamp(1_500_000, 25_000_000)
+}
+
+/// The smaller copies for slower connections, by the picture's short side.
+fn film_layers(short: u32) -> Vec<VideoPreset> {
+    let preset = |width, height, max_bitrate, max_framerate| VideoPreset {
+        encoding: VideoEncoding { max_bitrate, max_framerate },
+        width,
+        height,
+    };
+    let mut found = Vec::new();
+    if short > 400 {
+        found.push(preset(640, 360, 900_000, 30.));
+    }
+    if short > 800 {
+        found.push(preset(1280, 720, 3_000_000, 60.));
+    }
+    found
 }
 
 /// A decoded frame as I420, whatever buffer the decoder gave.
@@ -475,5 +660,24 @@ fn gone_word(reason: livekit::DisconnectReason) -> &'static str {
         livekit::DisconnectReason::DuplicateIdentity => "elsewhere",
         livekit::DisconnectReason::ClientInitiated => "left",
         _ => "lost",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{film_bitrate, film_title};
+
+    #[test]
+    fn a_film_is_a_screen_named_film() {
+        assert_eq!(film_title("film:The Movie").as_deref(), Some("The Movie"));
+        assert_eq!(film_title("film:").as_deref(), Some("A video"));
+        assert_eq!(film_title("screen"), None);
+    }
+
+    #[test]
+    fn a_film_is_sent_at_a_rate_its_size_needs() {
+        assert_eq!(film_bitrate(1920, 1080), 9_953_280);
+        assert_eq!(film_bitrate(320, 180), 1_500_000);
+        assert_eq!(film_bitrate(7680, 4320), 25_000_000);
     }
 }

@@ -4,6 +4,8 @@
 //!
 //!   ROOM_FAKE_CAMERA=1 cargo run --example smoke -- URL host EMAIL PASSWORD [SECONDS]
 //!   ROOM_FAKE_CAMERA=1 cargo run --example smoke -- URL guest CODE PASSCODE [SECONDS]
+//!
+//! With ROOM_FILM=FILE the host opens a theater and plays that file in it.
 
 use std::time::Duration;
 
@@ -25,7 +27,11 @@ async fn run(url: String, mode: String, a: String, b: String, seconds: u64) {
     println!("hello: {:?}", server.hello().await.map(|h| h.name));
     let (code, passcode, name) = if mode == "host" {
         println!("signed in as {:?}", server.sign_in(&a, &b).await.map(|m| m.name));
-        let meeting = server.create_meeting(&json!({"instant": true, "topic": "Desktop smoke"})).await.unwrap();
+        let theater = std::env::var_os("ROOM_FILM").is_some();
+        let meeting = server
+            .create_meeting(&json!({"instant": true, "topic": "Desktop smoke", "theater": theater}))
+            .await
+            .unwrap();
         println!("meeting {} passcode {}", meeting.code, meeting.passcode);
         (meeting.code, meeting.passcode, "Desktop host".to_owned())
     } else {
@@ -45,6 +51,11 @@ async fn run(url: String, mode: String, a: String, b: String, seconds: u64) {
     let camera = room_core::camera::start(None, feed.clone(), true, true).unwrap();
     call.publish_camera(camera).await.unwrap();
     println!("mic: {:?}", call.set_mic(true).await);
+    if let Some(path) = std::env::var_os("ROOM_FILM") {
+        let film = room_core::film::Film::open(std::path::Path::new(&path)).unwrap();
+        println!("film: {:?} sent at {:?}", film.info, film.size);
+        println!("playing: {:?}", call.play_film(film).await);
+    }
     let end = tokio::time::Instant::now() + Duration::from_secs(seconds);
     loop {
         tokio::select! {
@@ -63,8 +74,12 @@ async fn run(url: String, mode: String, a: String, b: String, seconds: u64) {
             }
         }
     }
+    if let Some(film) = call.film() {
+        println!("film at {:.1}s, playing {}, frames {}", film.position(), film.playing(), film.picture.count());
+    }
     for p in call.people() {
-        println!("end: {} camera frames={}", p.name, p.camera.as_ref().map(|f| f.count()).unwrap_or(0));
+        let (camera, screen) = (p.camera.as_ref().map(|f| f.count()), p.screen.as_ref().map(|f| f.count()));
+        println!("end: {} camera frames={} screen frames={}", p.name, camera.unwrap_or(0), screen.unwrap_or(0));
     }
     let _ = server.act(&code, "leave", json!({})).await;
     call.leave().await;

@@ -43,10 +43,18 @@ OPTIONS = {
     "max_participants": (50, int),
     "waiting_message": ("", str),
     "on_sign_in": (False, bool),
+    "theater": (False, bool),
 }
 
 #: The options that only exist while a session runs; never saved on a meeting.
 LIVE_ONLY = ("locked", "suspended")
+
+#: What a meeting is rather than how it runs: never an account's default.
+PER_MEETING = ("theater",)
+
+#: A theater starts as an audience: muted, cameras off, and only hosts show
+#: something on the screen. The host can change each, there and in the room.
+THEATER = {"theater": True, "mute_on_entry": True, "participant_video": False, "share": "host"}
 
 #: In-meeting preferences: key: (default, allowed)
 PREFS = {
@@ -109,5 +117,10 @@ def prefs_with_defaults(stored: dict) -> dict:
 
 
 def saved_options(data: dict) -> dict:
-    """Options as a meeting or an account keeps them: checked, live-only dropped."""
+    """Options as a meeting keeps them: checked, live-only dropped."""
     return {k: v for k, v in clean(OPTIONS, data).items() if k not in LIVE_ONLY}
+
+
+def default_options(data: dict) -> dict:
+    """Options as an account keeps them for new meetings."""
+    return {k: v for k, v in saved_options(data).items() if k not in PER_MEETING}

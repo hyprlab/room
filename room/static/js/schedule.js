@@ -72,14 +72,20 @@ function timed() {
   var on = !$("sf-anytime-row").hidden && !$("sf-anytime").checked;
   $("sf-start").required = on;
   form.querySelectorAll("[data-timed]").forEach(function (el) { el.hidden = !on; });
-  $("schedule-title").textContent = $("sf-id").value ? "Edit meeting"
-    : $("sf-anytime").checked ? "Create a meeting" : "Schedule a meeting";
+  var what = $("sf-theater").checked ? "theater" : "meeting";
+  $("sf-topic").placeholder = $("sf-topic").placeholder.replace(/(Meeting|Theater)$/, what === "theater" ? "Theater" : "Meeting");
+  $("schedule-title").textContent = $("sf-id").value ? "Edit " + what
+    : ($("sf-anytime").checked ? "Create a " : "Schedule a ") + what;
 }
 
-function blank() {
+function blank(theater) {
   var defaults = JSON.parse(form.getAttribute("data-defaults") || "{}");
+  if (theater) Object.assign(defaults, theaterOptions());
   return { timezone: browserZone($("sf-timezone").value), passcode: randomPasscode(), options: defaults };
 }
+
+// A theater starts as an audience (options.THEATER); ticking it sets those.
+function theaterOptions() { return JSON.parse(form.getAttribute("data-theater") || "{}"); }
 
 function collect() {
   var options = {};
@@ -101,10 +107,14 @@ if (form) {
   });
 
   $("sf-anytime").addEventListener("change", timed);
+  $("sf-theater").addEventListener("change", function () {
+    if ($("sf-theater").checked) setOptions(theaterOptions());
+    timed();
+  });
 
   document.addEventListener("click", function (e) {
-    if (e.target.closest("[data-create-meeting]")) {
-      pending = Object.assign(blank(), { kind: "anytime" });
+    if (e.target.closest("[data-create-meeting]") || e.target.closest("[data-schedule-theater]")) {
+      pending = e.target.closest("[data-schedule-theater]") ? blank(true) : Object.assign(blank(), { kind: "anytime" });
       openDialog("schedule-modal");
       return;
     }
@@ -123,7 +133,8 @@ if (form) {
     var data = collect();
     api(id ? "/meetings/" + id : "/meetings", data).then(function () {
       document.getElementById("schedule-modal").close();
-      reloadWith(id ? "Meeting saved" : data.anytime ? "Meeting created" : "Meeting scheduled");
+      var what = data.options.theater ? "Theater" : "Meeting";
+      reloadWith(what + (id ? " saved" : data.anytime ? " created" : " scheduled"));
     }).catch(function (err) {
       formError($("sf-error"), err.message);
     }).finally(function () { setBusy(btn, false); });

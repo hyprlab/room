@@ -1,6 +1,7 @@
 //! Home, as the web app's (home.html) and Zoom's: four large buttons (New
-//! meeting, Join, Schedule, Copy my room link), and beside them the time,
-//! the meetings of the next seven days and those always available.
+//! meeting, Join, Schedule, Copy my room link) and a wide one (New theater),
+//! and beside them the time, the meetings of the next seven days and those
+//! always available.
 
 use chrono::Local;
 use gpui_kit::prelude::*;
@@ -52,6 +53,64 @@ impl Portal {
             }))
     }
 
+    /// New theater: the width of two tiles, a meeting for watching a video
+    /// together, started now; or scheduled.
+    fn theater_tile(&self, p: &Palette, cx: &mut Context<Self>) -> Div {
+        div()
+            .w_full()
+            .rounded(px(14.))
+            .bg(p.surface)
+            .border_1()
+            .border_color(p.line)
+            .child(
+                div()
+                    .id("tile-theater")
+                    .p(px(18.))
+                    .pb(px(8.))
+                    .flex()
+                    .items_center()
+                    .gap(px(16.))
+                    .cursor_pointer()
+                    .on_click(cx.listener(|this, _, _, cx| this.new_theater(cx)))
+                    .child(
+                        div()
+                            .size(px(46.))
+                            .flex_none()
+                            .rounded(px(12.))
+                            .bg(p.field)
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .child(icon("film", 21., p.ink)),
+                    )
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .flex()
+                            .flex_col()
+                            .gap(px(3.))
+                            .child(div().text_size(px(16.)).font_weight(FontWeight::BOLD).child("New theater"))
+                            .child(div().text_size(px(13.)).text_color(p.muted).child(
+                                "Watch a video together: the picture large and smooth, chat and reactions beside it",
+                            )),
+                    ),
+            )
+            .child(
+                div()
+                    .id("schedule-theater")
+                    .px(px(18.))
+                    .pb(px(14.))
+                    .cursor_pointer()
+                    .text_size(px(12.5))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(p.muted)
+                    .hover(|s| s.text_color(p.ink))
+                    .on_click(cx.listener(|this, _, _, cx| cx.emit(PortalEvent::ScheduleTheater(this.account.clone()))))
+                    .child("Schedule a theater"),
+            )
+    }
+
     fn tiles(&self, p: &Palette, cx: &mut Context<Self>) -> Div {
         let personal = self.home.as_ref().map(|h| h.personal.clone());
         let copy = personal.clone();
@@ -80,6 +139,7 @@ impl Portal {
                     }
                 },
             )))
+            .child(self.theater_tile(p, cx))
             .children(personal.map(|room| {
                 let started = room.clone();
                 div()
@@ -165,7 +225,11 @@ impl Portal {
                     .flex()
                     .flex_col()
                     .child(div().truncate().text_size(px(15.)).font_weight(FontWeight::SEMIBOLD).child(m.topic.clone()))
-                    .child(div().text_size(px(12.5)).text_color(p.faint).child(format!("ID {}", m.pretty))),
+                    .child(div().text_size(px(12.5)).text_color(p.faint).child(format!(
+                        "ID {}{}",
+                        m.pretty,
+                        if m.theater { " · Theater" } else { "" }
+                    ))),
             )
             .child(
                 clickable(div().id(id("start")), p.hover)

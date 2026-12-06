@@ -46,6 +46,36 @@ that are always available on the same link, a personal meeting room with
 its own permanent ID, recordings, and reports of who attended. Admins
 also get the dashboard of live meetings and user management.
 
+## Theaters
+
+A theater is a meeting for watching something together. Start one from
+Home, New theater, or tick "Theater" in the schedule form. It opens with the
+picture large, chat beside it, and under it only the people who are on:
+those with a camera or an open microphone, and the hosts. Everyone joins
+muted with their camera off and only hosts can show something; the host
+changes any of that in Security, as in any meeting.
+
+The host plays a video file from their own computer: Play a video file
+before the show, or Share, Play a video file. The file plays in the host's
+browser and goes out as it plays, at its own frame rate up to 60 a second;
+nothing is uploaded. Chrome, Edge and Firefox can do this, with any file the
+browser plays (MP4 with H.264 and WebM play everywhere). The host's player
+pauses, plays and seeks for everyone; its volume is the host's own. Its
+quality, Maximum, High or Standard, sets how much it may send: about 10
+Mbit/s for 1080p at High. A screen shared in a theater goes at up to 60
+frames a second too, smooth rather than sharp.
+
+Everyone else sees where the film is, sets its volume apart from people's
+voices, and picks the picture's quality: Auto, or one of the smaller copies
+sent for slower connections. Reactions rain down the picture with the name
+of whoever sent them. In full screen the bars fade while the mouse is
+still.
+
+The desktop app plays files too, with nothing else to install: it carries
+its own [FFmpeg](https://ffmpeg.org). Its film volume and the host's own
+volume work as in the browser, and echo cancellation still hears the film,
+so someone talking over it with speakers on doesn't send it back.
+
 ## HTTPS and certificates
 
 With no other settings, Caddy signs a certificate itself. Each browser warns
@@ -117,7 +147,10 @@ publishing and 50 viewers each watching a 25-person gallery forwarded
 | Speaker view | about 1.5 Mbit/s | the same |
 
 The hosting computer needs the sum: about 200 Mbit/s out when 50 people all
-watch a full gallery, a quarter of that in speaker view. That is easy on a
+watch a full gallery, a quarter of that in speaker view. A theater's film
+goes to everyone at the quality their window and connection take: at High,
+1080p is about 10 Mbit/s each, so 20 people watching in full need about
+200 Mbit/s. That is easy on a
 LAN; over the internet, the hosting connection's upload decides how many
 people can watch a full gallery at once.
 

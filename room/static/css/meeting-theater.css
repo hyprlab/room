@@ -1,0 +1,105 @@
+/* Theater (m-theater.js): the screen always on the stage, a marquee before
+   the show, the controls over the picture (m-watch.js, m-player.js), the
+   people who are on beneath it, reactions raining down (m-rain.js), and
+   full screen with the bars out of the way. */
+
+.mtg-theater { color: var(--accent); }
+
+/* ————— The stage: the screen, then a row of faces ————— */
+.stage.is-theater { flex-direction: column; }
+.stage.is-theater .stage-share { flex: 1; }
+.stage.is-theater.is-sharing .stage-strip {
+  display: none; flex-direction: row; width: auto; height: auto; justify-content: safe center; flex: none;
+}
+.stage.is-theater.has-strip .stage-strip { display: flex; }
+.stage.is-theater.is-sharing .stage-strip .tile { width: 150px; height: 84px; aspect-ratio: auto; }
+.share-label--film { left: 14px; transform: none; opacity: 0; transition: opacity .2s; }
+.stage.is-theater .annotate-btn { display: none; }
+.share-frame:hover .share-label--film { opacity: 1; }
+
+/* ————— Before the show ————— */
+.marquee {
+  position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; overflow: auto;
+  background: radial-gradient(ellipse at 50% -10%, var(--wash), transparent 65%), #07090B;
+}
+.marquee-card { max-width: 540px; display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; }
+.marquee-mark {
+  display: grid; place-items: center; width: 64px; height: 64px; margin-bottom: 6px; border-radius: 18px;
+  background: var(--accent); color: var(--accent-ink); box-shadow: 0 0 48px var(--accent-glow);
+}
+.marquee-mark svg { width: 32px; height: 32px; }
+.marquee-kicker { font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--faint); }
+.marquee-title { font-size: clamp(22px, 3vw, 34px); font-weight: 760; letter-spacing: -0.02em; color: var(--ink); }
+.marquee-text { font-size: 14.5px; line-height: 1.55; color: var(--muted); }
+.marquee-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 10px; }
+.marquee-actions .btn svg { width: 18px; height: 18px; }
+
+/* ————— The controls over the picture ————— */
+.film-player { position: absolute; inset: 0; background: #000; }
+.th-bar {
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 6; display: flex; flex-direction: column; gap: 4px;
+  padding: 36px 12px 8px; background: linear-gradient(transparent, rgb(0 0 0 / .8)); color: #fff;
+  opacity: 0; transition: opacity .2s;
+}
+.share-frame:hover .th-bar, .th-bar:focus-within { opacity: 1; }
+@media (hover: none) { .th-bar { opacity: 1; } }
+.th-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.th-row[hidden] { display: none; }
+.th-spacer { flex: 1; }
+.th-btn {
+  flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; color: #fff;
+}
+.th-btn:hover { background: rgb(255 255 255 / .14); }
+.th-btn svg { width: 20px; height: 20px; }
+.th-btn--text { width: auto; padding: 0 10px; font-size: 12.5px; font-weight: 700; }
+.th-time { min-width: 40px; font-size: 12px; font-variant-numeric: tabular-nums; text-align: center; color: rgb(255 255 255 / .85); }
+.th-stats { font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; color: rgb(255 255 255 / .7); }
+.th-chip { padding: 3px 10px; border-radius: 99px; background: rgb(255 255 255 / .16); font-size: 12px; font-weight: 700; }
+.th-chip[hidden] { display: none; }
+
+.th-range {
+  appearance: none; -webkit-appearance: none; height: 4px; margin: 0; border-radius: 99px; cursor: pointer;
+  background: linear-gradient(to right, var(--accent) var(--done, 0%), rgb(255 255 255 / .28) var(--done, 0%));
+}
+.th-range::-webkit-slider-thumb { -webkit-appearance: none; width: 13px; height: 13px; border-radius: 50%; background: #fff; }
+.th-range::-moz-range-thumb { width: 13px; height: 13px; border: 0; border-radius: 50%; background: #fff; }
+.th-range:disabled { cursor: default; }
+.th-range:disabled::-webkit-slider-thumb { visibility: hidden; }
+.th-range:disabled::-moz-range-thumb { visibility: hidden; }
+.th-seek { flex: 1; min-width: 60px; }
+.th-volume { width: 88px; }
+
+/* ————— Reactions raining down ————— */
+.rain { position: absolute; inset: 0; z-index: 5; overflow: hidden; pointer-events: none; }
+.rain-drop {
+  position: absolute; top: -64px; line-height: 1; will-change: transform, opacity;
+  animation-name: rain-fall; animation-timing-function: cubic-bezier(.35, .05, .6, 1); animation-fill-mode: both;
+}
+@keyframes rain-fall {
+  0% { transform: translate(0, 0) rotate(0); opacity: 0; }
+  8%, 85% { opacity: 1; }
+  100% { transform: translate(var(--drift), var(--fall)) rotate(var(--turn)); opacity: 0; }
+}
+.rain-pill {
+  position: absolute; top: 12px; left: 50%; z-index: 7; display: flex; align-items: center; gap: 8px;
+  padding: 5px 12px 5px 5px; border-radius: 99px; background: rgb(0 0 0 / .72); color: #fff;
+  font-size: 13px; font-weight: 650; pointer-events: none;
+  transform: translate(-50%, -70px); transition: transform .3s cubic-bezier(.2, .9, .3, 1.2);
+}
+.rain-pill.is-shown { transform: translate(-50%, 0); }
+.rain-face {
+  display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%;
+  background: var(--accent) center / cover; color: var(--accent-ink); font-size: 11px; font-weight: 800;
+}
+.rain-emoji { font-size: 18px; line-height: 1; }
+@media (prefers-reduced-motion: reduce) { .rain-drop { display: none; } }
+
+/* ————— Full screen: the bars step aside while the mouse is still ————— */
+.mtg.is-cinema { transition: grid-template-rows .3s; }
+.mtg.is-cinema.is-idle { grid-template-rows: 0 minmax(0, 1fr) 0; cursor: none; }
+.mtg.is-cinema.is-idle .mtg-top, .mtg.is-cinema.is-idle .mtg-bar { overflow: hidden; opacity: 0; pointer-events: none; }
+
+@media (max-width: 760px) {
+  .stage.is-theater.is-sharing .stage-strip .tile { width: 112px; height: 64px; }
+  .th-volume, .th-stats { display: none; }
+}

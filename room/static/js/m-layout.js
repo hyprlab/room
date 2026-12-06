@@ -3,9 +3,9 @@
  * and have their video attached; LiveKit stops sending video nobody can
  * see, and sends each tile the resolution it is drawn at. */
 import { Track } from "livekit-client";
-import { M, on, emit, everyone, participant, displayName, el, phone } from "./m-core.js";
+import { M, on, emit, everyone, participant, displayName, el, phone, state, isHost } from "./m-core.js";
 import { pref } from "./m-prefs.js";
-import { tiles, tileFor, attach, detach, refresh } from "./m-tiles.js";
+import { tiles, tileFor, attach, detach, refresh, hasVideo, isMuted } from "./m-tiles.js";
 import { ordered, featured } from "./m-order.js";
 
 var stage = document.getElementById("stage");
@@ -120,18 +120,41 @@ function shareView(ids, list) {
   return shown;
 }
 
+// A theater: the screen always, whether or not anything is on it yet, and
+// beneath it only the people who are on: a camera, an open microphone, or
+// a host. The rest are the audience, watching.
+function onStage(id) {
+  var p = participant(id);
+  return !!p && (hasVideo(p) || !isMuted(p) || isHost(id));
+}
+
+function theaterView(ids, list) {
+  var shown = ids.filter(onStage).slice(0, phone() ? 5 : 10);
+  place(grid, []);
+  place(strip, shown);
+  prev.hidden = next.hidden = dots.hidden = true;
+  stage.classList.remove("is-paged");
+  stage.classList.toggle("has-strip", shown.length > 0);
+  if (list.length) showShare(list);
+  else if (!M.board) emit("share-shown", null);
+  return shown;
+}
+
 export function render() {
   queued = false;
   if (!M.room) return;
   var list = shares();
-  var sharing = list.length > 0 || !!M.board;
+  var theater = !!state("theater");
+  var sharing = theater || list.length > 0 || !!M.board;
   stage.classList.toggle("is-sharing", sharing);
+  stage.classList.toggle("is-theater", theater);
   shareBox.hidden = !sharing;
   if (!sharing) emit("share-shown", null);
   stage.dataset.view = M.view;
   document.getElementById("mtg").dataset.view = M.view;
   var ids = ordered(pageSize());
-  var shown = sharing ? shareView(ids, list) : M.view === "speaker" ? speakerView(ids) : gallery(ids);
+  var shown = theater ? theaterView(ids, list)
+    : sharing ? shareView(ids, list) : M.view === "speaker" ? speakerView(ids) : gallery(ids);
   tiles.forEach(function (tile, id) { if (shown.indexOf(id) === -1) detach(id); });
   shown.forEach(function (id) {
     var p = participant(id);

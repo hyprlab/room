@@ -35,6 +35,7 @@ room/
   templates/       base and card layouts, the app shell, auth, setup, error, partials
 tools/             release and repository tooling, and the checks (check.sh)
 crates/room-core/  the desktop app's core: the API, a meeting's protocol, media
+vendor/            LiveKit's WebRTC crates with Room's changes (vendor/README.md)
 clients/desktop/   the desktop app (Rust, GPUI), docs/DESKTOP.md
 tests/             pytest; tests/browser drives the app in Chromium
 ```
@@ -121,6 +122,7 @@ LiveKit ──webhooks──> app /api/livekit/webhook    joined, left, room clo
 - **Messages.** The server talks to browsers with LiveKit data messages on
   topic `room` (`sessions.send`): chat, polls, asks, moves to breakout rooms.
   Browsers talk to each other directly on their own topics: reactions,
+  where a theater's film is (`film`),
   captions, whiteboard and annotation strokes. Chat goes through the server
   so the chat setting holds and the session keeps a record.
 - **One room per session.** Each run of a meeting gets a fresh LiveKit room

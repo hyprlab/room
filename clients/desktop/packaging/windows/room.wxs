@@ -39,6 +39,15 @@
         <RemoveFolder Id="RemoveInstallFolder" On="uninstall" />
         <RemoveFolder Id="RemoveUserPrograms" Directory="UserPrograms" On="uninstall" />
       </Component>
+      <!-- FFmpeg, beside room.exe, which runs it to play a theater's films;
+           LGPL, with its licenses. -->
+      <Component Id="Ffmpeg" Guid="3B0B2D35-8E1A-4C2E-9F44-6A1D7C2E5B90">
+        <File Id="FfmpegExe" Source="$(Ffmpeg)\ffmpeg.exe" Name="ffmpeg.exe" />
+        <File Id="FfprobeExe" Source="$(Ffmpeg)\ffprobe.exe" Name="ffprobe.exe" />
+        <File Id="FfmpegLicense" Source="$(Ffmpeg)\LICENSE-ffmpeg.txt" Name="LICENSE-ffmpeg.txt" />
+        <File Id="Dav1dLicense" Source="$(Ffmpeg)\LICENSE-dav1d.txt" Name="LICENSE-dav1d.txt" />
+        <RegistryValue Root="HKCU" Key="Software\Hyprlab\Room" Name="Ffmpeg" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
       <Component Id="Identity">
         <RegistryKey Root="HKCU" Key="Software\Classes\AppUserModelId\org.hyprlab.Room">
           <RegistryValue Name="DisplayName" Type="string" Value="Room" KeyPath="yes" />

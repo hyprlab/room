@@ -132,12 +132,16 @@ impl MeetingView {
     fn publish_start(&mut self, call: Arc<Call>, cx: &mut Context<Self>) {
         let (mic, camera) = (self.want_mic, if self.want_cam { self.preview.take() } else { None });
         self.preview = None;
-        let mic_device = prefs(cx).microphone;
+        let (mic_device, speaker) = (prefs(cx).microphone, prefs(cx).speaker);
         let c = self.choices.clone();
         cx.spawn(async move |this, cx| {
             let result = io(async move {
                 if let Some(id) = mic_device {
                     let _ = call.use_microphone(&id);
+                }
+                // The speaker chosen in the menu or Settings, as the microphone.
+                if let Some(id) = speaker {
+                    let _ = call.use_speaker(&id);
                 }
                 call.set_processing(c.noise_suppression, c.echo_cancellation, c.auto_gain);
                 if let Some(camera) = camera {
@@ -209,6 +213,25 @@ impl MeetingView {
         );
     }
 
+    /// Share: in a theater, a choice of a video file or a screen, unless
+    /// one is showing, which it stops.
+    pub fn share_clicked(&mut self, window: &mut gpui_kit::Window, cx: &mut Context<Self>) {
+        let showing = self.call.as_ref().is_some_and(|c| c.sharing() || c.film().is_some());
+        if self.is_theater() && !showing {
+            return self.open_pop(super::Pop::Share, window, cx);
+        }
+        if let Some(call) = self.call.clone().filter(|c| c.film().is_some()) {
+            return self.run(
+                async move {
+                    call.stop_film().await;
+                    Ok(())
+                },
+                cx,
+            );
+        }
+        self.toggle_share(cx);
+    }
+
     pub fn toggle_share(&mut self, cx: &mut Context<Self>) {
         let Some(call) = self.call.clone() else { return };
         if call.sharing() {
@@ -224,7 +247,8 @@ impl MeetingView {
         if only_host && !self.is_host() {
             return self.say("Only the host can share in this meeting.", cx);
         }
-        self.run(async move { call.start_share().await }, cx);
+        let smooth = self.is_theater();
+        self.run(async move { call.start_share(smooth).await }, cx);
     }
 
     /// Runs `job` on the network runtime; says what went wrong, if anything.
@@ -261,6 +285,10 @@ impl MeetingView {
             return self.say("The host has turned reactions off.", cx);
         }
         self.reactions.insert(self.me.clone(), (emoji.to_owned(), std::time::Instant::now()));
+        if self.is_theater() {
+            let me = self.me.clone();
+            self.rain(&me, emoji);
+        }
         if let Some(call) = self.call.clone() {
             let data = json!({"emoji": emoji});
             room_core::rt::spawn(async move { call.send_peer("reaction", &data, false).await });

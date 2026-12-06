@@ -1,10 +1,11 @@
 /* Choosing devices: the microphone, speaker and camera menus beside their
  * toolbar buttons, the sharing menu, and switching the camera on a phone. */
-import { M, emit, el, isHost, state, act } from "./m-core.js";
+import { M, on, emit, el, isHost, state, act } from "./m-core.js";
 import { togglePop, item, head, sep } from "./m-ui.js";
 import { switchDevice, isOn } from "./m-media.js";
 import { local } from "./m-prefs.js";
-import { toggleShare } from "./m-toolbar.js";
+import { toggleShare, allowed } from "./m-toolbar.js";
+import { pickFilm, canStream } from "./m-film.js";
 import { openDialog } from "./dialogs.js";
 import { toastError } from "./toast.js";
 
@@ -71,6 +72,9 @@ export function flipCamera() {
 function shareSetting(values) { act("setting", { values: values }).catch(toastError); }
 
 function shareMenu(pop) {
+  if (state("theater") && !isOn("screen") && canStream() && allowed("screen_share")) {
+    pop.appendChild(item("Play a video file", pickFilm, { icon: "film" }));
+  }
   pop.appendChild(item(isOn("screen") ? "Stop sharing" : "Share screen", function () { toggleShare(false); }, { icon: "share" }));
   if (!isOn("screen")) pop.appendChild(item("Share screen with its sound", function () { toggleShare(true); }, { icon: "volume" }));
   pop.appendChild(item("Whiteboard", function () { emit("board-toggle"); }, { icon: "whiteboard" }));
@@ -83,6 +87,8 @@ function shareMenu(pop) {
   pop.appendChild(item("One at a time", function () { shareSetting({ multi_share: false }); }, { on: !state("multi_share") }));
   pop.appendChild(item("Several at once", function () { shareSetting({ multi_share: true }); }, { on: !!state("multi_share") }));
 }
+
+on("share-menu", function (anchor) { togglePop("pop-share", anchor, shareMenu); });
 
 [["caret-mic", "pop-mic", micMenu], ["caret-cam", "pop-cam", camMenu], ["caret-share", "pop-share", shareMenu]]
   .forEach(function (spec) {

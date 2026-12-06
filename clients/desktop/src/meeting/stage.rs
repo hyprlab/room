@@ -246,6 +246,7 @@ impl MeetingView {
         let pad = 12.;
         let (iw, ih) = (w - 2. * pad, h - 2. * pad);
         let body = match (self.sharer(), self.view) {
+            _ if self.is_theater() => self.theater_stage(p, iw, ih, cx),
             (Some(sharer), _) => self.share_view(p, sharer, iw, ih),
             (None, View::Speaker) => self.speaker_view(p, iw, ih),
             (None, View::Gallery) => self.gallery(p, iw, ih),

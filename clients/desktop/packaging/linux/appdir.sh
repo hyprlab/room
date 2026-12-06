@@ -2,13 +2,19 @@
 # Inside the build container: the release binary, laid out as an AppDir,
 # then the AppImage. The libraries it links (glib, xcb, xkbcommon) are on
 # every Linux desktop; WebRTC is linked in, and opens PulseAudio (or
-# PipeWire's) and the screen-sharing portal at run time.
+# PipeWire's) and the screen-sharing portal at run time. FFmpeg, which plays
+# a theater's films, goes beside the app (../ffmpeg/build.sh, kept built in
+# the /ffmpeg volume), with its licenses.
 set -eu
 cargo build --release --locked -p room-desktop
 APPDIR=/tmp/Room.AppDir
 rm -rf "$APPDIR"
 mkdir -p "$APPDIR/usr/bin" "$APPDIR/usr/share/metainfo" "$APPDIR/usr/share/applications" "$APPDIR/usr/share/icons"
 cp /target/release/room "$APPDIR/usr/bin/room"
+sh /src/clients/desktop/packaging/ffmpeg/build.sh linux /tmp/ffmpeg
+cp /tmp/ffmpeg/ffmpeg /tmp/ffmpeg/ffprobe "$APPDIR/usr/bin/"
+mkdir -p "$APPDIR/usr/share/doc/room"
+cp /tmp/ffmpeg/LICENSE-*.txt "$APPDIR/usr/share/doc/room/"
 P=/src/clients/desktop/packaging/linux
 cp "$P/AppRun" "$APPDIR/AppRun"
 cp "$P/org.hyprlab.Room.desktop" "$APPDIR/"

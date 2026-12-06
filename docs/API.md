@@ -33,7 +33,7 @@ calls an app needs and the rules they share.
 | `GET /api/v1/recordings` | The recordings this account may watch, each with its `url` |
 | `GET /api/v1/settings` | What the settings window shows: the `account`, the meeting `defaults`, the `prefs`, their labels, the `timezones`, and for admins `admin` (registration, the server's numbers, users, Turnstile, `mail`: the mail server, its password only as `hasPassword`). Changes are posted to the web app's own routes: `/settings`, `/account/password`, `/account/host-key`, `/account/avatar` (a form with `avatar`), `/admin/...` |
 | `GET /api/v1/server` | Admins only: the dashboard, as Settings, Server, Overview shows it: the server's `version`, its `totals` (users, meetings, sessions this week, minutes, recordings and uploads in bytes) and the meetings `live` now (id, topic, code, host, started, present). `POST /dashboard/sessions/<id>/end` ends one |
-| `POST /meetings` | A new meeting: `{instant: true}` to start one now, or the schedule form's fields |
+| `POST /meetings` | A new meeting: `{instant: true}` to start one now, or the schedule form's fields; with `theater: true`, a theater. A meeting's JSON says `theater` |
 | `POST /meetings/<id>/delete` | Deletes one |
 | `GET /meetings/<id>/invitation` | The invitation, as plain text |
 

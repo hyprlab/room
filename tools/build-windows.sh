@@ -6,7 +6,9 @@
 #   WIN_HOST=user@host tools/build-windows.sh 1.2.0
 #
 # The machine needs OpenSSH, Rust with the MSVC tools and WiX 5 on its PATH
-# (docs/DESKTOP.md). It leaves clients/desktop/dist/Room-1.2.0-x86_64.msi and
+# (docs/DESKTOP.md). FFmpeg for the installer is built from the tag's
+# packaging/ffmpeg on the Linux build machine (BUILD_HOST, saginaw by
+# default). It leaves clients/desktop/dist/Room-1.2.0-x86_64.msi and
 # publishes nothing, so run it before pushing the tag.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -24,6 +26,13 @@ win() { ssh "$HOST" "powershell -NoProfile -ExecutionPolicy Bypass -Command \"$1
 
 win "Remove-Item -Recurse -Force $DIR -ErrorAction SilentlyContinue; New-Item -ItemType Directory -Force $DIR | Out-Null"
 git archive "$TAG" "${PARTS[@]}" | ssh "$HOST" "tar -xf - -C $DIR"
+# FFmpeg, from the tag's own build script.
+FF="$(mktemp -d)"
+trap 'rm -rf "$FF"' EXIT
+git archive "$TAG" clients/desktop/packaging/ffmpeg clients/desktop/packaging/linux/Containerfile | tar -xf - -C "$FF"
+sh "$FF/clients/desktop/packaging/ffmpeg/windows.sh" "$FF/out"
+win "New-Item -ItemType Directory -Force $DIR/clients/desktop/packaging/windows/ffmpeg | Out-Null"
+scp -q "$FF"/out/* "$HOST:$DIR/clients/desktop/packaging/windows/ffmpeg/"
 win "\$env:CARGO_TARGET_DIR = 'C:/room-release/target'; & $DIR/clients/desktop/packaging/windows/build-msi.ps1"
 mkdir -p $OUT
 scp -q "$HOST:$DIR/$OUT/$MSI" $OUT/

@@ -23,5 +23,15 @@ No outside contributions yet.
   its selfie segmenter model by Google, under the Apache License 2.0, in
   `static/vendor/mediapipe/`: they find the person in the camera picture for
   background blur and replacement.
+- LiveKit's Rust SDK and its WebRTC crates by LiveKit, Inc., under the
+  Apache License 2.0, in the desktop app; `webrtc-sys` and `libwebrtc` are in
+  `vendor/` with Room's small changes, marked in their source
+  (`vendor/README.md`).
+- [FFmpeg](https://ffmpeg.org) 9.1, under the GNU Lesser General Public
+  License 2.1 or later, and [dav1d](https://code.videolan.org/videolan/dav1d)
+  1.5.5 by VideoLAN, under the BSD 2-Clause License, built unchanged from
+  their release tarballs (`clients/desktop/packaging/ffmpeg/build.sh`) and
+  shipped beside the desktop app, with their licenses, to play a theater's
+  films.
 - The technology marks in the About section belong to their projects and are used
   to name them.
