@@ -1,6 +1,6 @@
 /* Settings > Account, Meetings and Audio & video: the profile, picture,
  * timezone, host key and password; the defaults for new meetings; and the
- * meeting preferences. The theme is theme.js. */
+ * meeting preferences. */
 import { api } from "./api.js";
 import { formError } from "./dom.js";
 import { reloadWith, toast, toastError } from "./toast.js";

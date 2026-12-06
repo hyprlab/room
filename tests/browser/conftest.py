@@ -172,7 +172,7 @@ def new_page(browser, server, css_usage):
     """
     contexts, errors, watched = [], [], []
 
-    def make(api: Api | None = None, viewport=None, color_scheme="light", stub_cloudflare=False, **options):
+    def make(api: Api | None = None, viewport=None, color_scheme="dark", stub_cloudflare=False, **options):
         context = browser.new_context(
             base_url=server.url, viewport=viewport or DESKTOP, color_scheme=color_scheme, **options
         )

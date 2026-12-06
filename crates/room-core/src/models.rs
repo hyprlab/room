@@ -27,8 +27,6 @@ pub struct Me {
     pub admin: bool,
     #[serde(default)]
     pub avatar: String,
-    #[serde(default)]
-    pub theme: String,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -221,8 +219,6 @@ pub struct SettingsAccount {
     pub admin: bool,
     #[serde(default)]
     pub avatar: String,
-    #[serde(default)]
-    pub theme: String,
     #[serde(default)]
     pub timezone: String,
     #[serde(default)]

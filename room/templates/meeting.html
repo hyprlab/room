@@ -1,9 +1,7 @@
 {#- The meeting window: the page a shared link opens. Everyone, signed in or
     not, goes through the same screens: pre-join, the waiting room if there is
-    one, the meeting, and the screen after it ends. It is always dark, as a
-    video window is. -#}
+    one, the meeting, and the screen after it ends. -#}
 {% extends "base.html" %}
-{% block themepref %}dark{% endblock %}
 {% block title %}{{ meeting.topic }} · {{ app_name }}{% endblock %}
 {% block sheets %}tokens base layout overlays settings meeting meeting-stage meeting-bar meeting-panels meeting-extras meeting-rooms meeting-board meeting-media{% endblock %}
 {% block entry %}meeting.js{% endblock %}

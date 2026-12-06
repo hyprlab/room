@@ -1,8 +1,8 @@
 # Design system
 
 The interface comes from Hyprfeed's "electric editorial" design: Inter
-everywhere, neutral greys in the light theme and slates of the `#212830`
-family in the dark one, and one accent color, yellow, spent sparingly. It is
+everywhere, one theme, dark, in slates of the `#212830` family, and one
+accent color, yellow, spent sparingly. It is
 hand-written in the stylesheets in `static/css/`, linked in a fixed order:
 `tokens` (the fonts and every token), `base` (the reset, type, icons and
 controls), `layout` (the shell), `records`, `overlays` (dialogs, the palette,
@@ -29,27 +29,28 @@ file's rules may override the ones before it. Icons are inline SVG, drawn by
 
 ## Tokens
 
-Set on `:root` and per theme on `html[data-theme="light"|"dark"]`.
+Set on `:root`. Room has one theme, dark; there is no light theme to keep
+in step.
 
 | Token | Use |
 | --- | --- |
 | `--accent`, `--accent-ink`, `--accent-glow` | The brand color, text on it, and its glow. The only brand values in the file. |
 | `--bg`, `--panel`, `--surface`, `--field` | The four surface levels |
-| `--ink`, `--muted`, `--faint` | Text: primary, secondary, tertiary. Each reads at 4.5:1 or better (WCAG AA) on every surface in both themes; a new shade must too |
+| `--ink`, `--muted`, `--faint` | Text: primary, secondary, tertiary. Each reads at 4.5:1 or better (WCAG AA) on every surface; a new shade must too |
 | `--line`, `--line-strong` | Rules and borders |
 | `--wash` | The accent at low opacity: hover and active backgrounds |
-| `--selected`, `--hover` | The chosen row in the sidebar, settings and search, and a row under the pointer: a grey a step darker than the panel in the light theme (the accent bar alone marks the choice), the wash in the dark |
+| `--selected`, `--hover` | The chosen row in the sidebar, settings and search, and a row under the pointer: the wash |
 | `--scrim` | Behind dialogs and the mobile sidebar |
-| `--danger` | Destructive actions and errors; lighter in the dark theme, so it reads at 4.5:1 there as well |
+| `--danger` | Destructive actions and errors, light enough to read at 4.5:1 |
 | `--radius`, `--radius-sm` | 14px for cards and panels, 10px for controls |
 | `--shadow-1`, `--shadow-2` | Resting and raised |
 | `--sidebar-w`, `--topbar-h` | Shell dimensions |
 
-To rebrand, change the accent tokens in `tokens.css`, in both themes (the dark
-theme may use a slightly different accent for contrast): `--accent`,
+To rebrand, change the accent tokens in `tokens.css`: `--accent`,
 `--accent-ink`, `--accent-glow`, and `--wash`, which is the accent at low
-opacity. Then replace the logo: `static/img/logo-light.svg` and
-`logo-dark.svg`, the inline copy in `templates/partials/logo.html` (colored by
+opacity. Then replace the logo: `static/img/logo-dark.svg`, and
+`logo-light.svg`, which only the README shows, on GitHub's light pages, the
+inline copy in `templates/partials/logo.html` (colored by
 `--logo`), the app icon `static/img/favicon.png` (and `favicon-32.png`, made
 from it), `apple-touch-icon.png`, which iOS rounds itself so it has no
 transparent corners, and `og.jpg`, the 1200 by 768 card a pasted link shows.
@@ -69,7 +70,6 @@ Long-form text uses `.prose` at 16.5px and 1.72.
 | `.iconbtn` + `--sm`, `--danger`, `.is-busy` | Square icon buttons; `.is-busy` spins the icon |
 | `.field`, `.field-label`, `.check`, `.hint`, `.form-error` | Form parts |
 | `.seg` | Segmented control over radio inputs, the chosen one in the accent |
-| `.theme-picker`, `.theme-chip` | Chip-style radio group |
 | `.chip`, `.chip--muted`, `.count`, `.count--accent`, `.title-chip` | Small labels and counters |
 | `.shell`, `.sidebar`, `.sidebar-head/-scroll/-foot` | The layout. The head and foot stay pinned; only the middle scrolls. |
 | `.navitem`, `.sidebar-label`, `.sidelist`, `.sideitem` | Sidebar rows. `.is-active` adds the `--selected` pill and a short rounded accent bar just outside its left edge. |
@@ -81,7 +81,7 @@ Long-form text uses `.prose` at 16.5px and 1.72.
 | `.settings`, `.settings-nav`, `.settings-navitem`, `.settings-head`, `.settings-pane` | The settings window: a rail of sections beside the chosen one; on phones a list that slides into each section |
 | `.sheet`, `.sheet-bar`, `.sheet-article`, `.prose` | The full-height detail view |
 | `.palette` and its parts | The Ctrl/Cmd+K search |
-| `.toast`, `.toast--error`, `.toast-action` | Confirmations under the topbar, with an optional action such as Undo in the accent: a dark pill in the light theme, a raised charcoal one in the dark, and a red one for an error in each |
+| `.toast`, `.toast--error`, `.toast-action` | Confirmations under the topbar, with an optional action such as Undo in the accent: a raised charcoal pill, or a red one for an error |
 | `.about-hero`, `.tech-stack`, `.release-list` | The About section |
 | `.auth-card`, `.auth-mark`, `.flash`, `.wizard`, `.wiz-*`, `.error-code` | Sign-in, setup and error pages |
 | `.signin`, `.signin-side`, `.signin-warp` | Sign-in and sign-up: the form beside the accent panel of listed meetings on a wide screen, and the way in that signing in plays, a WebGL tunnel of video tiles (`signin-warp.js`) |

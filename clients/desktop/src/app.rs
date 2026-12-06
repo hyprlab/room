@@ -75,7 +75,6 @@ impl RoomApp {
                             email: kept.email.clone(),
                             admin: false,
                             avatar: String::new(),
-                            theme: String::new(),
                         };
                         this.open_portal(Account { server, server_name: kept.name.clone(), me }, cx);
                     }

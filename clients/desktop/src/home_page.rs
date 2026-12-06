@@ -107,7 +107,7 @@ impl Portal {
         let now = Local::now();
         let glow = gpui_kit::linear_gradient(
             110.,
-            gpui_kit::linear_color_stop(p.accent.opacity(if p.dark { 0.16 } else { 0.30 }), 0.),
+            gpui_kit::linear_color_stop(p.accent.opacity(0.16), 0.),
             gpui_kit::linear_color_stop(p.surface, 1.),
         );
         card(p)

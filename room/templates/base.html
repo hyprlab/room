@@ -1,11 +1,10 @@
 <!doctype html>
-<html lang="en" data-theme-pref="{% block themepref %}{{ current_user.theme if current_user.is_authenticated else 'dark' }}{% endblock %}">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="csrf" content="{{ csrf_token() }}">
-  <meta name="theme-color" content="#F6F6F6" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#212830" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#212830">
   <title>{% block title %}{{ app_name }}{% endblock %}</title>
   <meta name="description" content="{{ app_tagline }}">
   {# The card a link shows when pasted into a chat or a post: an invitation mostly. #}
@@ -25,14 +24,8 @@
   <link rel="stylesheet" href="{{ static_url('css/' ~ sheet ~ '.css') }}">
   {% endfor %}
   <script>
-    // Resolve the theme before first paint, or the page flashes the wrong one.
+    // Just signed in (signin.js): fade in from the way in, from the first paint.
     (function () {
-      var pref = document.documentElement.getAttribute('data-theme-pref') || 'system';
-      var theme = pref === 'system'
-        ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
-        : pref;
-      document.documentElement.setAttribute('data-theme', theme);
-      // Just signed in (signin.js): fade in from the way in.
       try {
         if (sessionStorage.getItem('room-arrive')) {
           sessionStorage.removeItem('room-arrive');

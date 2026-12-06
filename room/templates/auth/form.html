@@ -12,7 +12,7 @@
         <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
 {% block fields %}{% endblock %}
         {% block challenge %}{% if turnstile_site_key %}
-          <div class="cf-turnstile" data-sitekey="{{ turnstile_site_key }}" data-theme="auto"></div>
+          <div class="cf-turnstile" data-sitekey="{{ turnstile_site_key }}" data-theme="dark"></div>
         {% endif %}{% endblock %}
         <button class="btn btn--primary btn--block" type="submit">{% block submit %}{% endblock %}</button>
       </form>

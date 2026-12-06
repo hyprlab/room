@@ -1,5 +1,5 @@
 """The visual baseline: every page, and every settings section, on the
-desktop and a phone, in light and dark. See visual.py for the comparison.
+desktop and a phone. See visual.py for the comparison.
 
 The data is fixed, dates included, so the pages look the same on every run.
 Masked: the version and the changelog, which change with each release, and
@@ -38,7 +38,7 @@ STEADY = """
 .about-version { width: 140px; }
 .release-list { height: 160px; overflow: hidden; }
 """
-SECTIONS = ["account", "meetings", "av", "appearance", "shortcuts", "admin", "security", "email", "about"]
+SECTIONS = ["account", "meetings", "av", "shortcuts", "admin", "security", "email", "about"]
 
 
 @pytest.fixture(scope="module")
@@ -258,15 +258,13 @@ for _prefix, _viewport in (("tablet", TABLET), ("small", SMALL)):
         open_settings(page, "admin", phone=True)
 
 
-@pytest.mark.parametrize("theme", ["light", "dark"])
 @pytest.mark.parametrize("name", list(SHOTS))
-def test_looks_unchanged(browser, shots_server, fresh_server, name, theme):
+def test_looks_unchanged(browser, shots_server, fresh_server, name):
     viewport, user, fresh, scene = SHOTS[name]
     server, sessions = (fresh_server, {}) if fresh else shots_server
     context = browser.new_context(
         base_url=server.url,
         viewport=viewport,
-        color_scheme=theme,
         reduced_motion="reduce",
         locale="en-US",
         timezone_id="UTC",
@@ -292,4 +290,4 @@ def test_looks_unchanged(browser, shots_server, fresh_server, name, theme):
     finally:
         context.close()
     assert not errors, errors
-    compare(png, f"{name}-{theme}")
+    compare(png, name)

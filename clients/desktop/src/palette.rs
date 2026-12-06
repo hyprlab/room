@@ -1,13 +1,12 @@
-//! Room's design tokens (room/static/css/tokens.css), light and dark, as a
-//! global the views read, and pushed into the component library's theme so
-//! its text boxes match. Dark is the default, as on the web.
+//! Room's design tokens (room/static/css/tokens.css), as a global the views
+//! read, and pushed into the component library's theme so its text boxes
+//! match. Room has one theme, dark, as on the web.
 
 use gpui_kit::component::theme::Theme;
 use gpui_kit::{App, Global, Hsla, Rgba, Window, WindowAppearance, px, rgb, rgba};
 
 #[derive(Clone, Copy)]
 pub struct Palette {
-    pub dark: bool,
     pub accent: Hsla,
     pub accent_ink: Hsla,
     pub danger: Hsla,
@@ -24,7 +23,7 @@ pub struct Palette {
     pub selected: Hsla,
     pub hover: Hsla,
     pub scrim: Hsla,
-    // The meeting window's own (meeting.css), the same in both themes.
+    // The meeting window's own (meeting.css).
     pub stage: Hsla,
     pub tile: Hsla,
     pub tile_line: Hsla,
@@ -44,38 +43,11 @@ fn ca(hex: u32) -> Hsla {
     color.into()
 }
 
-pub fn light() -> Palette {
+/// Room's one theme, dark (tokens.css).
+pub fn room() -> Palette {
     Palette {
-        dark: false,
-        accent: c(0xFFD60A),
-        accent_ink: c(0x171300),
-        danger: c(0xAC362E),
-        bg: c(0xF6F6F6),
-        panel: c(0xEFEFEF),
-        surface: c(0xFFFFFF),
-        field: c(0xF3F3F3),
-        ink: c(0x191919),
-        muted: c(0x555555),
-        faint: c(0x616161),
-        line: c(0xE4E4E4),
-        line_strong: c(0xD4D4D4),
-        wash: ca(0xFFD60A2B),
-        selected: c(0xE2E2E2),
-        hover: c(0xE8E8E8),
-        scrim: ca(0x19191966),
-        stage: c(0x13181E),
-        tile: c(0x1C232B),
-        tile_line: c(0x2B333D),
-        leave: c(0xD93A2F),
-        live: c(0xE5484D),
-        online: c(0x3DD68C),
-    }
-}
-
-pub fn dark() -> Palette {
-    Palette {
-        dark: true,
         accent: c(0xF7DF1E),
+        accent_ink: c(0x171300),
         danger: c(0xEC7A70),
         bg: c(0x212830),
         panel: c(0x1B2128),
@@ -90,36 +62,24 @@ pub fn dark() -> Palette {
         selected: ca(0xF7DF1E1A),
         hover: ca(0xF7DF1E1A),
         scrim: ca(0x080C1094),
-        ..light()
+        stage: c(0x13181E),
+        tile: c(0x1C232B),
+        tile_line: c(0x2B333D),
+        leave: c(0xD93A2F),
+        live: c(0xE5484D),
+        online: c(0x3DD68C),
     }
 }
-
-/// The person's choice: "dark" (the default), "light", or "system".
-pub struct ThemePref(pub String);
-
-impl Global for ThemePref {}
 
 pub fn palette(cx: &App) -> Palette {
     *cx.global::<Palette>()
 }
 
-pub fn set_preference(pref: &str, window: &mut Window, cx: &mut App) {
-    cx.set_global(ThemePref(pref.to_owned()));
-    apply(window, cx);
-}
-
-/// The person's theme, or the system's light or dark appearance.
+/// The palette, as a global, and the component library's theme to match.
 pub fn apply(window: &mut Window, cx: &mut App) {
-    let system = matches!(window.appearance(), WindowAppearance::Dark | WindowAppearance::VibrantDark);
-    let dark = match cx.try_global::<ThemePref>().map(|p| p.0.as_str()) {
-        Some("light") => false,
-        Some("system") => system,
-        _ => true,
-    };
-    let p = if dark { self::dark() } else { light() };
+    let p = room();
     cx.set_global(p);
-    let mode = if dark { WindowAppearance::Dark } else { WindowAppearance::Light };
-    Theme::change(mode, None, cx);
+    Theme::change(WindowAppearance::Dark, None, cx);
     Theme::update(cx, |t| {
         t.font_family = "Inter".into();
         t.font_size = px(15.);

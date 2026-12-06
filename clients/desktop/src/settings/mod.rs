@@ -42,7 +42,6 @@ pub enum Section {
     Account,
     Meetings,
     Media,
-    Appearance,
     Shortcuts,
     Overview,
     General,
@@ -58,7 +57,6 @@ impl Section {
             Section::Account => "Account",
             Section::Meetings => "Meetings",
             Section::Media => "Audio & video",
-            Section::Appearance => "Appearance",
             Section::Shortcuts => "Keyboard shortcuts",
             Section::Overview => "Overview",
             Section::General => "General",
@@ -74,7 +72,6 @@ impl Section {
             Section::Account => "account",
             Section::Meetings => "calendar",
             Section::Media => "video",
-            Section::Appearance => "sun",
             Section::Shortcuts => "keyboard",
             Section::Overview => "gauge",
             Section::General => "settings",
@@ -188,11 +185,7 @@ impl SettingsPage {
         if self.account.is_some() {
             list.extend([(Section::Account, "Preferences"), (Section::Meetings, "Preferences")]);
         }
-        list.extend([
-            (Section::Media, "Preferences"),
-            (Section::Appearance, "Preferences"),
-            (Section::Shortcuts, "Preferences"),
-        ]);
+        list.extend([(Section::Media, "Preferences"), (Section::Shortcuts, "Preferences")]);
         if self.is_admin() {
             list.extend(
                 [Section::Overview, Section::General, Section::Users, Section::Security, Section::Email]
@@ -268,7 +261,6 @@ impl SettingsPage {
             Section::Account => self.account_pane(p, window, cx).into_any_element(),
             Section::Meetings => self.meetings_pane(p, cx).into_any_element(),
             Section::Media => self.media_pane(p, cx).into_any_element(),
-            Section::Appearance => self.appearance_pane(p, cx).into_any_element(),
             Section::Shortcuts => self.shortcuts_pane(p).into_any_element(),
             Section::Overview => self.overview_pane(p, cx).into_any_element(),
             Section::General => self.general_pane(p, cx).into_any_element(),

@@ -7,7 +7,6 @@
  * by the import map in base.html, so a redeploy is never served from a stale
  * cache. The meeting window has its own entry, meeting.js.
  */
-import "./theme.js";
 import "./sidebar.js";
 import "./dialogs.js";
 import "./settings.js";

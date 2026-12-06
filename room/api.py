@@ -29,7 +29,6 @@ def me_json(user) -> dict:
         "email": user.username,
         "admin": user.is_admin,
         "avatar": f"/avatars/{user.avatar}" if user.avatar else "",
-        "theme": user.theme,
         "timezone": user.timezone,
     }
 

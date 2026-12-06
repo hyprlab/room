@@ -12,7 +12,6 @@ SECTIONS = [
     ("account", "Account"),
     ("meetings", "Meetings"),
     ("av", "Audio & video"),
-    ("appearance", "Appearance"),
     ("shortcuts", "Keyboard shortcuts"),
     ("admin", "Admin"),
     ("security", "Security"),

@@ -40,7 +40,7 @@ def test_turning_it_on_and_off(page):
     expect(page.locator("#toast")).to_have_text("Turnstile is on")
     assert any("render=explicit" in url for url in requested)
     calls = page.evaluate("window.__turnstileCalls")
-    assert calls[0] == ["render", "site-key-1", "dark"]  # the page's theme; accounts start dark
+    assert calls[0] == ["render", "site-key-1", "dark"]  # Room is dark only
     expect(page.locator("#ts-chip")).to_have_text("On")
     expect(page.locator("#ts-chip")).not_to_have_class(re.compile("chip--muted"))
     expect(page.locator("#ts-status-text")).to_have_text("Sign-in and sign-up show a challenge.")
@@ -120,16 +120,6 @@ def test_cloudflare_out_of_reach(page):
         "Couldn't load Cloudflare's challenge. Check the server's connection."
     )
     expect(page.locator("#ts-verify")).to_be_enabled()
-
-
-def test_the_dark_theme_gets_a_dark_widget(new_page, api):
-    api.post("/settings", {"theme": "dark"})
-    page = new_page(api, stub_cloudflare=True)
-    page.goto("/")
-    security(page)
-    turn_on(page)
-    expect(page.locator("#toast")).to_have_text("Turnstile is on")
-    assert page.evaluate("window.__turnstileCalls")[0] == ["render", "site-key-1", "dark"]
 
 
 def test_sign_in_with_the_challenge_on(page, new_page, server):

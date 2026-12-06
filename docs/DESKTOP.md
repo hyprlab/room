@@ -31,8 +31,8 @@ Linux comes first, as an AppImage; other systems follow from the same code.
   the sidebar was, a back arrow (or Escape, or the gear) to return. Preferences: Account
   (picture, name, timezone, personal room and host key, password), Meetings
   (how new meetings start out), Audio & video (this computer's camera,
-  microphone and speaker, then the account's preferences), Appearance,
-  Keyboard shortcuts. Server, for admins only (the server sends it to no
+  microphone and speaker, then the account's preferences), Keyboard
+  shortcuts. Server, for admins only (the server sends it to no
   one else and checks every change again): Overview (the web app's
   dashboard: the numbers, and the meetings running, to join or end),
   General (sign-up, people per meeting, the background work), Users (add,

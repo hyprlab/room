@@ -16,10 +16,9 @@ pub fn icon(name: &str, size: f32, color: Hsla) -> Svg {
     svg().path(SharedString::from(format!("icons/{name}.svg"))).size(px(size)).flex_none().text_color(color)
 }
 
-/// The "room" wordmark: the accent in dark mode, slate in light (--logo).
+/// The "room" wordmark, in the accent (--logo).
 pub fn logo(height: f32, p: &Palette) -> Svg {
-    let ink = if p.dark { p.accent } else { gpui_kit::rgb(0x212830).into() };
-    svg().path("img/logo.svg").w(px(height * 114. / 24.)).h(px(height)).flex_none().text_color(ink)
+    svg().path("img/logo.svg").w(px(height * 114. / 24.)).h(px(height)).flex_none().text_color(p.accent)
 }
 
 /// A row of a sidebar (the portal's, Settings'): its icon and name, filled
