@@ -30,6 +30,7 @@ use gpui_kit::{AppContext, Bounds, TitlebarOptions, WindowBounds, WindowDecorati
 use room_core::accounts::Saved;
 
 fn main() {
+    room_core::logfile::start();
     // Its icon in the desktop's list of apps, for an AppImage, which no
     // package installs.
     #[cfg(target_os = "linux")]
