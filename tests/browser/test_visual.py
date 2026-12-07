@@ -40,7 +40,7 @@ STEADY = """
 .about-version { width: 140px; }
 .release-list { height: 160px; overflow: hidden; }
 """
-SECTIONS = ["account", "meetings", "av", "shortcuts", "admin", "security", "email", "about"]
+SECTIONS = ["account", "meetings", "av", "shortcuts", "general", "users", "security", "email", "about"]
 
 
 @pytest.fixture(scope="module")
@@ -254,10 +254,10 @@ for _prefix, _viewport in (("tablet", TABLET), ("small", SMALL)):
         page.goto("/")
         page.get_by_role("button", name="Open menu").click()
 
-    @shot(f"{_prefix}-settings-admin", viewport=_viewport)
-    def _mid_admin(page):
+    @shot(f"{_prefix}-settings-users", viewport=_viewport)
+    def _mid_users(page):
         page.goto("/")
-        open_settings(page, "admin", phone=True)
+        open_settings(page, "users", phone=True)
 
 
 @pytest.mark.parametrize("name", list(SHOTS))

@@ -61,7 +61,7 @@ def test_the_setup_wizard(new_page, server):
     expect(page.locator(".context-title")).to_have_text("Home")
     expect(page.locator("#user-name")).to_have_text("Ada")
     page.get_by_role("button", name="Settings").click()
-    page.locator('.settings-navitem[data-section="admin"]').click()
+    page.locator('.settings-navitem[data-section="general"]').click()
     expect(page.locator("#reg-open")).not_to_be_checked()
     expect(page.locator("#inst-max")).to_have_value("25")
 

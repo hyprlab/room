@@ -1,4 +1,5 @@
-/* Settings > Admin: registration, instance settings and the users. */
+/* Settings, Server: General (registration, meeting size, background work)
+ * and Users. */
 import { api, get } from "./api.js";
 import { copyText } from "./clipboard.js";
 import { formError } from "./dom.js";
