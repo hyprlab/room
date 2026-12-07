@@ -1,10 +1,11 @@
-//! Settings, Server, Users, as the web app's Admin section lists them:
+//! Settings, Server, Users, as the web app's Users section lists them:
 //! adding an account, with a strong password the server makes and that is
-//! temporary or permanent, and per account resetting its password, making it
+//! temporary or permanent, emailed to them where the server sends email,
+//! and per account resetting its password, making it
 //! an admin or not, and deleting it (pressed twice). Admins only.
 
 use gpui_kit::prelude::*;
-use gpui_kit::{ClipboardItem, Context, Div, ElementId, FontWeight, SharedString, Window, div, px};
+use gpui_kit::{ClipboardItem, Context, Div, ElementId, FontWeight, SharedString, Stateful, Window, div, px};
 use room_core::models::AdminUser;
 use room_core::rt::io;
 use serde_json::json;
@@ -20,17 +21,28 @@ impl SettingsPage {
         let i = self.inputs();
         let (name, email, password) = (text(&i.new_name, cx), text(&i.new_email, cx), text(&i.new_password, cx));
         let is_admin = self.open == Some("new-admin");
+        let emailing = self.email_them && self.sends_mail();
         let body = json!({
             "name": name, "username": email, "password": password, "is_admin": is_admin, "temporary": self.temporary,
+            "send_details": emailing,
         });
         for input in [i.new_name.clone(), i.new_email.clone()] {
             input.update(cx, |i, cx| i.set_value("", window, cx));
         }
-        self.post("/admin/users".into(), body, cx, |this, _, cx| {
-            this.say("User added.", cx);
+        self.post("/admin/users".into(), body, cx, |this, answer, cx| {
+            match answer["warning"].as_str() {
+                Some(warning) => this.error = Some(warning.to_owned()),
+                None if answer["emailed"].as_bool() == Some(true) => this.say("User added and emailed.", cx),
+                None => this.say("User added.", cx),
+            }
             this.suggest_password(cx);
             this.load(cx);
         });
+    }
+
+    /// Whether the server has a mail server set, to email a new user.
+    fn sends_mail(&self) -> bool {
+        self.data.as_ref().and_then(|d| d.admin.as_ref()).and_then(|a| a.mail.as_ref()).is_some_and(|m| m.on)
     }
 
     /// Another strong password from the server, for the Add user box.
@@ -160,6 +172,22 @@ impl SettingsPage {
         block
     }
 
+    /// Email sign-in details: dimmed, with a tooltip, until a mail server
+    /// is set in Email.
+    fn email_check(&self, p: &Palette, cx: &mut Context<Self>) -> Stateful<Div> {
+        let label = "Email sign-in details";
+        if !self.sends_mail() {
+            return tip(
+                check(p, "new-email", label, false).opacity(0.45).cursor_default(),
+                "Set a mail server in Email first",
+            );
+        }
+        check(p, "new-email", label, self.email_them).on_click(cx.listener(|this, _, _, cx| {
+            this.email_them = !this.email_them;
+            cx.notify();
+        }))
+    }
+
     pub fn users_pane(&self, p: &Palette, cx: &mut Context<Self>) -> Div {
         let Some(admin) = self.data.as_ref().and_then(|d| d.admin.clone()) else { return div() };
         let new_admin = self.open == Some("new-admin");
@@ -205,6 +233,7 @@ impl SettingsPage {
                         this.open = if new_admin { None } else { Some("new-admin") };
                         cx.notify();
                     })))
+                    .child(self.email_check(p, cx))
                     .child(
                         primary(p, "add-user", "Add user", false)
                             .on_click(cx.listener(|this, _, window, cx| this.add_user(window, cx))),
@@ -217,7 +246,7 @@ impl SettingsPage {
             .child(add)
             .child(hint(
                 p,
-                "Copy the password to give it to them. A temporary password is replaced by their own at their first sign-in.",
+                "Copy the password to give it to them, or email them their sign-in details. A temporary password is replaced by their own at their first sign-in.",
             ).mt(px(10.)))
             .child(setting_label(p, format!("Everyone ({})", admin.users.len())))
             .child(div().children(admin.users.iter().map(|u| self.user_row(p, u, cx))))

@@ -36,9 +36,10 @@ if (adduserForm) {
       username: document.getElementById("au-email").value.trim(),
       password: document.getElementById("au-password").value,
       temporary: document.getElementById("au-temporary").checked,
-      is_admin: document.getElementById("au-admin").checked
-    }).then(function () {
-      reloadWith("User created");
+      is_admin: document.getElementById("au-admin").checked,
+      send_details: document.getElementById("au-send").checked
+    }).then(function (data) {
+      reloadWith(data.warning || (data.emailed ? "User created and emailed" : "User created"));
     }).catch(function (err) { formError(errEl, err.message); });
   });
   var password = document.getElementById("au-password");

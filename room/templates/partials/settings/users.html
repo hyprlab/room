@@ -13,12 +13,13 @@
           <span class="adduser-checks">
             <label class="check"><input type="checkbox" id="au-temporary" checked><span>Temporary</span></label>
             <label class="check"><input type="checkbox" id="au-admin"><span>Admin</span></label>
+            <label class="check"{% if not mail.on %} title="Set a mail server in Email first"{% endif %}><input type="checkbox" id="au-send"{% if not mail.on %} disabled{% endif %}><span>Email sign-in details</span></label>
           </span>
           <button class="btn btn--primary" type="submit">Add user</button>
         </span>
       </form>
       <p class="form-error" id="au-error" hidden></p>
-      <p class="hint adduser-hint">Copy the password to give it to them. A temporary password is replaced by their own at their first sign-in.</p>
+      <p class="hint adduser-hint">Copy the password to give it to them, or email them their sign-in details{% if not mail.on %} once a mail server is set in Email{% endif %}. A temporary password is replaced by their own at their first sign-in.</p>
       <p class="setting-label setting-label--spaced">Everyone ({{ admin_users|length }})</p>
       <ul class="manage-list">
         {% for u in admin_users %}

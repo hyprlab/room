@@ -15,6 +15,7 @@ All notable changes to Room are documented here. The format follows
 - Desktop app: Room for Windows, as an installer for one user that needs no administrator, with the camera, microphone, speaker and screen sharing
 - Theater: a meeting for watching a video together. The host plays a video file from their computer, streamed at its own quality and frame rate up to 60 frames a second, or shares a screen at up to 60; everyone chats beside it, sends reactions that rain down over the picture, talks and turns on their camera as the host allows, and chooses the picture's quality. In the web app and the desktop app, which plays files with nothing else to install
 - Adding a user in Settings fills in a strong password to copy and give them, with a button for another, and asks whether it is temporary or permanent. A temporary password asks its user to choose their own at their first sign-in, on the web and in the desktop app; the list of users marks those who have not yet
+- Adding a user can email them their sign-in details, in a laid-out message with a Sign in button, once a mail server is set in Settings, Email; on the web and in the desktop app
 - Forgot your password? on the sign-in page, on the web and in the desktop app, emails a link that sets a new one, once an admin sets a mail server in Settings, Email
 
 ### Changed

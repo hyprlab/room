@@ -52,6 +52,8 @@ def test_the_meeting_counts(page, api):
 
 def test_adding_a_user(page, api):
     admin_section(page)
+    # No mail server here, so nothing to email the details with.
+    expect(page.locator("#au-send")).to_be_disabled()
     page.fill("#au-name", "Grace")
     page.fill("#au-email", "admin@example.com")
     page.fill("#au-password", "password1")

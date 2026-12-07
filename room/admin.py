@@ -81,6 +81,9 @@ def create_user():
     check(password_problem(password))
     if User.find(username):
         refuse("An account with that email already exists.", 409)
+    emailing = bool(data.get("send_details"))
+    if emailing and not mail.offers_resets():
+        refuse("Set a mail server in Settings, Email, to email the sign-in details.")
     user = User.create(
         username,
         password,
@@ -88,7 +91,13 @@ def create_user():
         is_admin=bool(data.get("is_admin")),
         temporary=bool(data.get("temporary")),
     )
-    return jsonify(ok=True, id=user.id)
+    answer = {"ok": True, "id": user.id, "emailed": False}
+    if emailing:
+        problem = mail.credentials(user, password, current_user.display_name)
+        answer["emailed"] = problem is None
+        if problem:
+            answer["warning"] = f"{user.display_name} was added, but the email didn't go out: {problem}"
+    return jsonify(answer)
 
 
 @bp.get("/password")
