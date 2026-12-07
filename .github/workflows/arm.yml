@@ -37,12 +37,15 @@ jobs:
           app="$(ls "$PWD"/clients/desktop/dist/Room-*-aarch64.AppImage)"
           file "$app"
           (cd /tmp && "$app" --appimage-extract >/dev/null && squashfs-root/usr/bin/ffmpeg -hide_banner -version | head -1)
-          export APPIMAGE_EXTRACT_AND_RUN=1
+          export APPIMAGE_EXTRACT_AND_RUN=1 ROOM_LOG="$PWD/linux-aarch64.log" ROOM_LOG_LEVEL=info
           clients/desktop/dev/headless.sh start "$app"
           sleep 30
-          kill -0 "$(cat /tmp/room-headless/app.pid)" || { cat /tmp/room-headless/app.log; exit 1; }
+          alive=0; kill -0 "$(cat /tmp/room-headless/app.pid)" && alive=1
           clients/desktop/dev/headless.sh shot linux-aarch64.png
           clients/desktop/dev/headless.sh stop
+          cat /tmp/room-headless/app.log
+          grep -v zbus linux-aarch64.log | grep -iE "gpui|error|warn|panic" | head -40 || true
+          [ "$alive" = 1 ] || { echo "The app stopped." >&2; exit 1; }
       - uses: actions/upload-artifact@v4
         with:
           name: linux-aarch64
@@ -53,7 +56,9 @@ jobs:
         if: always()
         with:
           name: linux-aarch64-screenshot
-          path: linux-aarch64.png
+          path: |
+            linux-aarch64.png
+            linux-aarch64.log
           if-no-files-found: ignore
 
   ffmpeg-windows:
@@ -117,8 +122,12 @@ jobs:
           if ($p.ExitCode) { Get-Content msi.log -Tail 40; throw "The installer failed: $($p.ExitCode)" }
           $Dir = "$env:LOCALAPPDATA\Programs\Room"
           & "$Dir\ffmpeg.exe" -hide_banner -version | Select-Object -First 1
+          $env:ROOM_LOG = "$PWD\windows-aarch64.log"; $env:ROOM_LOG_LEVEL = "info"
           $App = Start-Process "$Dir\room.exe" -PassThru
           Start-Sleep 30
+          $App.Refresh()
+          "Window: '$($App.MainWindowTitle)' ($($App.MainWindowHandle))"
+          Get-Content windows-aarch64.log -ErrorAction SilentlyContinue | Select-String -Pattern "gpui|error|warn|panic" | Select-Object -First 40
           if ($App.HasExited) { throw "room.exe exited with $($App.ExitCode)" }
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
           $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
@@ -136,5 +145,7 @@ jobs:
         if: always()
         with:
           name: windows-aarch64-screenshot
-          path: windows-aarch64.png
+          path: |
+            windows-aarch64.png
+            windows-aarch64.log
           if-no-files-found: ignore
