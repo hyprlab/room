@@ -30,6 +30,7 @@ def me_json(user) -> dict:
         "admin": user.is_admin,
         "avatar": f"/avatars/{user.avatar}" if user.avatar else "",
         "timezone": user.timezone,
+        "temporaryPassword": user.temporary_password,
     }
 
 

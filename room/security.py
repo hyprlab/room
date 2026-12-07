@@ -4,10 +4,10 @@ the response headers."""
 import secrets
 from functools import wraps
 
-from flask import Flask, abort, request, session
+from flask import Flask, abort, redirect, request, session, url_for
 from flask_login import current_user, login_required
 
-from .errors import json_error
+from .errors import json_error, wants_json
 
 
 def csrf_token() -> str:
@@ -30,6 +30,31 @@ def check_csrf():
     if not expected or not secrets.compare_digest(sent, expected):
         return json_error("Your session expired. Reload the page and try again.", 400)
     return None
+
+
+# What an account with a temporary password may do before it chooses its
+# own: that page, or the app's call that does the same, and signing out.
+WHILE_TEMPORARY = {
+    "static",
+    "auth.choose_password",
+    "auth.logout",
+    "account.change_password",
+    "api.hello",
+    "api.sign_in",
+    "api.sign_out",
+}
+
+
+def temporary_password():
+    """Holds an account an admin gave a temporary password at the page that
+    asks for its own (auth.choose_password)."""
+    if request.endpoint in WHILE_TEMPORARY or not current_user.is_authenticated:
+        return None
+    if not current_user.temporary_password:
+        return None
+    if wants_json():
+        return json_error("Choose your own password first: this one is temporary.", 403)
+    return redirect(url_for("auth.choose_password", next=request.full_path.rstrip("?")))
 
 
 def headers(resp):
@@ -66,4 +91,5 @@ def admin_required(view):
 
 def init_app(app: Flask) -> None:
     app.before_request(check_csrf)
+    app.before_request(temporary_password)
     app.after_request(headers)

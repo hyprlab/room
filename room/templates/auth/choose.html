@@ -1,0 +1,11 @@
+{# Choosing one's own password in place of an admin's temporary one
+   (auth.choose_password): the reset page's fields, with a way out. #}
+{% extends "auth/reset.html" %}
+{% block title %}Choose your password — {{ app_name }}{% endblock %}
+{% block hint %}<p class="hint">{{ email }} has a temporary password from an admin. Choose your own to go on.</p>{% endblock %}
+{% block alt %}
+    <form method="post" action="{{ url_for('auth.logout') }}" class="auth-alt">
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+      Not you? <button type="submit">Sign out</button>
+    </form>
+{% endblock %}

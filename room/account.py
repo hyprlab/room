@@ -6,9 +6,10 @@ from functools import lru_cache
 from pathlib import Path
 from zoneinfo import available_timezones
 
-from flask import Blueprint, abort, current_app, jsonify, request, send_from_directory, session
-from flask_login import current_user, login_required, login_user
+from flask import Blueprint, abort, current_app, jsonify, request, send_from_directory
+from flask_login import current_user, login_required
 
+from .auth import SAME_PASSWORD, take_password
 from .models import db, dumps, new_host_key
 from .options import PREFS, THEATER, clean, default_options, prefs_with_defaults, with_defaults
 from .validation import check, clean_name, json_body, password_problem, refuse
@@ -113,15 +114,9 @@ def change_password():
         refuse("Current password is wrong.", 403)
     new = data.get("new", "")
     check(password_problem(new, "New passwords"))
-    user = current_user._get_current_object()
-    user.set_password(new)
-    db.session.commit()
-    # Every other session of this account ends with the old password; this
-    # one carries on under the new one.
-    csrf = session.get("_csrf")
-    login_user(user, remember=bool(request.cookies.get("remember_token")))
-    if csrf:
-        session["_csrf"] = csrf
+    if new == data.get("current"):
+        refuse(SAME_PASSWORD)
+    take_password(current_user._get_current_object(), new)
     return jsonify(ok=True)
 
 

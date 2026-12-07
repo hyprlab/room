@@ -23,7 +23,7 @@ calls an app needs and the rules they share.
 
 | Call | What it does |
 | --- | --- |
-| `GET /api/v1/hello` | `app` ("room"), the server's `name` and `version`, the `csrf` token, `me` (or null), whether `registration` is open, `setup` (true before the first account exists), and `resets` (whether it emails a link to set a forgotten password) |
+| `GET /api/v1/hello` | `app` ("room"), the server's `name` and `version`, the `csrf` token, `me` (or null; `temporaryPassword` true while it must choose its own, when every call but `/account/password` and signing out is refused with 403), whether `registration` is open, `setup` (true before the first account exists), and `resets` (whether it emails a link to set a forgotten password) |
 | `POST /api/v1/sign-in` | `{email, password}`: signs in, remembered; answers `{me, csrf}`. Counted by the same throttle as the sign-in page |
 | `POST /api/v1/sign-up` | `{name, email, password}`, while registration is open. A server with Turnstile on sends people to its website instead |
 | `POST /api/v1/forgot` | `{email}`: emails a link that sets a new password, if the address has an account; `message` says so either way. 409 when the server sends no email; throttled per address |
@@ -31,7 +31,7 @@ calls an app needs and the rules they share.
 | `GET /api/v1/home` | What Home shows: `me`, `upcoming` (the next seven days, each with `at`), `anytime`, and the `personal` room |
 | `GET /api/v1/meetings?tab=` | `upcoming`, `anytime`, `personal` (as `meetings`) or `previous` (as `sessions`) |
 | `GET /api/v1/recordings` | The recordings this account may watch, each with its `url` |
-| `GET /api/v1/settings` | What the settings window shows: the `account`, the meeting `defaults`, the `prefs`, their labels, the `timezones`, and for admins `admin` (registration, the server's numbers, users, Turnstile, `mail`: the mail server, its password only as `hasPassword`). Changes are posted to the web app's own routes: `/settings`, `/account/password`, `/account/host-key`, `/account/avatar` (a form with `avatar`), `/admin/...` |
+| `GET /api/v1/settings` | What the settings window shows: the `account`, the meeting `defaults`, the `prefs`, their labels, the `timezones`, and for admins `admin` (registration, the server's numbers, users, Turnstile, `mail`: the mail server, its password only as `hasPassword`, and `newPassword`, a strong one for the next user added; `GET /admin/password` makes another). `POST /admin/users` takes `{name, username, password, is_admin, temporary}`. Changes are posted to the web app's own routes: `/settings`, `/account/password`, `/account/host-key`, `/account/avatar` (a form with `avatar`), `/admin/...` |
 | `GET /api/v1/server` | Admins only: the dashboard, as Settings, Server, Overview shows it: the server's `version`, its `totals` (users, meetings, sessions this week, minutes, recordings and uploads in bytes) and the meetings `live` now (id, topic, code, host, started, present). `POST /dashboard/sessions/<id>/end` ends one |
 | `POST /meetings` | A new meeting: `{instant: true}` to start one now, or the schedule form's fields; with `theater: true`, a theater. A meeting's JSON says `theater` |
 | `POST /meetings/<id>/delete` | Deletes one |

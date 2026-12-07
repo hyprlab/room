@@ -48,6 +48,9 @@ class User(UserMixin, db.Model):
     prefs_json = db.Column(db.Text, default="{}", nullable=False)
     defaults_json = db.Column(db.Text, default="{}", nullable=False)
     created_at = db.Column(db.DateTime, default=utcnow, nullable=False)
+    # Set by an admin who chose "Temporary" when adding the account: its user
+    # chooses their own password before anything else (security.py).
+    temporary_password = db.Column(db.Boolean, default=False, nullable=False)
 
     @classmethod
     def find(cls, username: str) -> "User | None":
@@ -55,9 +58,16 @@ class User(UserMixin, db.Model):
         return cls.query.filter(func.lower(cls.username) == username.strip().lower()).first()
 
     @classmethod
-    def create(cls, username: str, password: str, name: str | None = None, is_admin: bool = False) -> "User":
+    def create(
+        cls,
+        username: str,
+        password: str,
+        name: str | None = None,
+        is_admin: bool = False,
+        temporary: bool = False,
+    ) -> "User":
         user = cls(username=username, name=name, is_admin=is_admin, host_key=new_host_key())
-        user.set_password(password)
+        user.set_password(password, temporary)
         db.session.add(user)
         db.session.commit()
         return user
@@ -84,8 +94,11 @@ class User(UserMixin, db.Model):
     def password_stamp(self) -> str:
         return hashlib.sha256(self.password_hash.encode()).hexdigest()[:12]
 
-    def set_password(self, password: str) -> None:
+    def set_password(self, password: str, temporary: bool = False) -> None:
+        """A temporary password is one an admin chose; any other is the
+        account's own, so setting one ends the temporary one."""
         self.password_hash = generate_password_hash(password)
+        self.temporary_password = temporary
 
     def check_password(self, password: str) -> bool:
         return check_password_hash(self.password_hash, password)
@@ -106,6 +119,16 @@ def dumps(value: dict) -> str:
 
 def new_host_key() -> str:
     return f"{secrets.randbelow(10**6):06d}"
+
+
+# No 0 or O, no 1, i, l or I: a password read off a screen is typed right.
+PASSWORD_LETTERS = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+
+
+def new_password() -> str:
+    """A strong password for an admin to hand over: 16 characters from 55,
+    about 92 bits, in groups of four to read off and type."""
+    return "-".join("".join(secrets.choice(PASSWORD_LETTERS) for _ in range(4)) for _ in range(4))
 
 
 class Setting(db.Model):

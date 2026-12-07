@@ -211,5 +211,6 @@ CREATE TABLE users (
 	prefs_json TEXT NOT NULL,
 	defaults_json TEXT NOT NULL,
 	created_at DATETIME NOT NULL,
+	temporary_password BOOLEAN NOT NULL,
 	PRIMARY KEY (id)
 );

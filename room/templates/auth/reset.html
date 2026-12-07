@@ -2,7 +2,7 @@
 {% extends "auth/form.html" %}
 {% block title %}Set a new password — {{ app_name }}{% endblock %}
 {% block fields %}
-      <p class="hint">A new password for {{ email }}. Setting it signs the account out everywhere.</p>
+      {% block hint %}<p class="hint">A new password for {{ email }}. Setting it signs the account out everywhere.</p>{% endblock %}
       <label class="field">
         <span class="field-label">New password</span>
         <input name="password" type="password" required autofocus minlength="8" autocomplete="new-password">

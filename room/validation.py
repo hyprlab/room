@@ -60,6 +60,14 @@ def password_problem(password: str, kind: str = "Passwords") -> str | None:
     return None
 
 
+def new_password_problem(password: str, confirm: str) -> str | None:
+    """A password typed twice, as the sign-up and set-a-password pages ask."""
+    problem = password_problem(password)
+    if not problem and password != confirm:
+        problem = "Passwords don't match."
+    return problem
+
+
 def bounded_int(value, low: int, high: int, label: str, unit: str = "") -> int:
     """An integer in [low, high], or a refusal naming the setting."""
     try:

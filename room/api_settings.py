@@ -45,6 +45,7 @@ def _admin() -> dict | None:
         "users": users,
         "turnstile": pane["turnstile"],
         "mail": pane["mail"],
+        "newPassword": pane["new_password"],
     }
 
 

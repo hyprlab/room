@@ -24,5 +24,8 @@ def migrate(app: Flask) -> None:
     # The steps stay byte for byte as they shipped, so the formatter is told
     # to leave them alone. New steps go at the end, before "fmt: on".
     # fmt: off
-    # (No steps yet: the first release's tables are made by create_all.)
+    # (The first release's tables are made by create_all; these steps add to them.)
+    if "temporary_password" not in columns("users"):
+        db.session.execute(db.text("ALTER TABLE users ADD COLUMN temporary_password BOOLEAN NOT NULL DEFAULT 0"))
+        db.session.commit()
     # fmt: on

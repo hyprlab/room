@@ -8,19 +8,20 @@ rule (an app that started with plain usernames) can still sign in.
 import threading
 import time
 
-from flask import Blueprint, Flask, current_app, flash, redirect, render_template, request, url_for
+from flask import Blueprint, Flask, current_app, flash, redirect, render_template, request, session, url_for
 from flask_login import LoginManager, current_user, login_required, login_user, logout_user
 
 from . import turnstile
 from .errors import json_error, wants_json
 from .models import User, db, get_setting
-from .validation import clean_email, clean_name, email_problem, password_problem
+from .validation import clean_email, clean_name, email_problem, new_password_problem
 
 bp = Blueprint("auth", __name__)
 
 MAX_FAILURES = 8
 FAILURE_WINDOW = 15 * 60
 THROTTLED = "Too many attempts. Wait a few minutes and try again."
+SAME_PASSWORD = "Choose a new password, not the one you have now."
 
 
 class Throttle:
@@ -88,9 +89,9 @@ def safe_next(dest: str | None) -> str:
     return url_for("main.index")
 
 
-def _refused(template: str, message: str, status: int):
+def _refused(template: str, message: str, status: int, **context):
     flash(message, "error")
-    return render_template(template), status
+    return render_template(template, **context), status
 
 
 @bp.route("/login", methods=["GET", "POST"])
@@ -125,11 +126,9 @@ def attempt(username: str, password: str, verified=lambda: True) -> tuple[User |
 
 
 def sign_up_problem(username: str, password: str, confirm: str) -> str | None:
-    problem = email_problem(username) or password_problem(password)
+    problem = email_problem(username) or new_password_problem(password, confirm)
     if problem:
         return problem
-    if password != confirm:
-        return "Passwords don't match."
     if User.find(username):
         return "An account with that email already exists."
     return None
@@ -158,6 +157,38 @@ def register():
 def new_account(username: str, password: str, name) -> User:
     """A new account; the first on a fresh instance becomes the admin."""
     return User.create(username, password, name=clean_name(name), is_admin=User.query.count() == 0)
+
+
+@bp.route("/password", methods=["GET", "POST"])
+@login_required
+def choose_password():
+    """A temporary password from an admin, swapped for the account's own.
+    Until it is, every page sends the account here (security.py)."""
+    user = current_user._get_current_object()
+    dest = safe_next(request.args.get("next"))
+    if not user.temporary_password:
+        return redirect(dest)
+    if request.method != "POST":
+        return render_template("auth/choose.html", email=user.username)
+    password = request.form.get("password", "")
+    problem = new_password_problem(password, request.form.get("confirm", ""))
+    if not problem and user.check_password(password):
+        problem = SAME_PASSWORD
+    if problem:
+        return _refused("auth/choose.html", problem, 400, email=user.username)
+    take_password(user, password)
+    return redirect(dest)
+
+
+def take_password(user: User, password: str) -> None:
+    """The account's own new password, keeping this session signed in: the
+    new password's stamp (User.get_id) ends every other one."""
+    user.set_password(password)
+    db.session.commit()
+    csrf = session.get("_csrf")
+    login_user(user, remember=bool(request.cookies.get("remember_token")))
+    if csrf:
+        session["_csrf"] = csrf
 
 
 @bp.route("/logout", methods=["POST"])
