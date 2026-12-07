@@ -29,6 +29,9 @@ def test_the_details_go_to_the_new_account(app, post, mailing):
         assert "Temp-pass-1234" in body and "grace@example.com" in body
         assert "http://localhost/login" in body and "temporary" in body
     assert "Hello Grace" in text and "Sign in</a>" in html
+    logo = message.get_body(("related",)).get_payload()[-1]
+    assert 'src="cid:logo"' in html and logo["Content-ID"] == "<logo>"
+    assert logo.get_content_type() == "image/png" and logo.get_content().startswith(b"\x89PNG")
     assert signs_in(app, "grace@example.com", "Temp-pass-1234")
 
 
