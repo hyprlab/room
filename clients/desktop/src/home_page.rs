@@ -92,7 +92,7 @@ impl Portal {
                             .gap(px(3.))
                             .child(div().text_size(px(16.)).font_weight(FontWeight::BOLD).child("New theater"))
                             .child(div().text_size(px(13.)).text_color(p.muted).child(
-                                "Watch a video together: the picture large and smooth, chat and reactions beside it",
+                                "Watch a video together with high quality playback, group chat and fun reactions.",
                             )),
                     ),
             )
