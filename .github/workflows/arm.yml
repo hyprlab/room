@@ -21,7 +21,9 @@ permissions:
 jobs:
   linux:
     name: Linux AppImage (aarch64)
-    runs-on: ubuntu-22.04-arm
+    # The AppImage is built in the Ubuntu 22.04 container whatever the
+    # runner; 24.04's Mesa draws on Xvfb, where 22.04's showed black.
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
@@ -33,7 +35,7 @@ jobs:
         run: |
           sudo apt-get update -q
           sudo apt-get install -yq --no-install-recommends xvfb imagemagick mesa-vulkan-drivers \
-            libvulkan1 libxkbcommon-x11-0 libpulse0 libasound2 >/dev/null
+            libvulkan1 libxkbcommon-x11-0 libpulse0 libasound2t64 >/dev/null
           app="$(ls "$PWD"/clients/desktop/dist/Room-*-aarch64.AppImage)"
           file "$app"
           (cd /tmp && "$app" --appimage-extract >/dev/null && squashfs-root/usr/bin/ffmpeg -hide_banner -version | head -1)
@@ -46,6 +48,9 @@ jobs:
           cat /tmp/room-headless/app.log
           grep -v zbus linux-aarch64.log | grep -iE "gpui|error|warn|panic" | head -40 || true
           [ "$alive" = 1 ] || { echo "The app stopped." >&2; exit 1; }
+          [ "$(convert linux-aarch64.png -format %k info:)" -gt 1 ] \
+            || echo "::warning::The app ran, but the screenshot is blank."
+
       - uses: actions/upload-artifact@v4
         with:
           name: linux-aarch64
