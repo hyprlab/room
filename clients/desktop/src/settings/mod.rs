@@ -107,6 +107,11 @@ pub struct SettingsPage {
     pub deleting: Option<i64>,
     /// The meeting End was pressed for once, in Overview.
     pub ending: Option<i64>,
+    /// Add user: whether the password is temporary (its user chooses their
+    /// own at their first sign-in), and another one for the box, from the
+    /// server, put there at the next render.
+    pub temporary: bool,
+    pub suggested: Option<String>,
     focus: FocusHandle,
     _refresh: Option<Task<()>>,
 }
@@ -130,6 +135,8 @@ impl SettingsPage {
             resetting: None,
             deleting: None,
             ending: None,
+            temporary: true,
+            suggested: None,
             focus: cx.focus_handle(),
             _refresh: None,
         };

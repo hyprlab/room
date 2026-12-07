@@ -1,31 +1,58 @@
 //! Settings, Server, Users, as the web app's Admin section lists them:
-//! adding an account, and per account resetting its password, making it an
-//! admin or not, and deleting it (pressed twice). Admins only.
+//! adding an account, with a strong password the server makes and that is
+//! temporary or permanent, and per account resetting its password, making it
+//! an admin or not, and deleting it (pressed twice). Admins only.
 
 use gpui_kit::prelude::*;
-use gpui_kit::{Context, Div, ElementId, FontWeight, SharedString, Window, div, px};
+use gpui_kit::{ClipboardItem, Context, Div, ElementId, FontWeight, SharedString, Window, div, px};
 use room_core::models::AdminUser;
+use room_core::rt::io;
 use serde_json::json;
 
 use super::SettingsPage;
 use super::admin::chip;
 use super::inputs::text;
 use crate::palette::Palette;
-use crate::ui::{avatar, check, ghost, icon_button, primary, setting_label, text_box, tip};
+use crate::ui::{avatar, check, ghost, hint, icon_button, primary, setting_label, text_box, tip};
 
 impl SettingsPage {
     pub fn add_user(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let i = self.inputs();
         let (name, email, password) = (text(&i.new_name, cx), text(&i.new_email, cx), text(&i.new_password, cx));
         let is_admin = self.open == Some("new-admin");
-        let body = json!({"name": name, "username": email, "password": password, "is_admin": is_admin});
-        for input in [i.new_name.clone(), i.new_email.clone(), i.new_password.clone()] {
+        let body = json!({
+            "name": name, "username": email, "password": password, "is_admin": is_admin, "temporary": self.temporary,
+        });
+        for input in [i.new_name.clone(), i.new_email.clone()] {
             input.update(cx, |i, cx| i.set_value("", window, cx));
         }
         self.post("/admin/users".into(), body, cx, |this, _, cx| {
             this.say("User added.", cx);
+            this.suggest_password(cx);
             this.load(cx);
         });
+    }
+
+    /// Another strong password from the server, for the Add user box.
+    pub fn suggest_password(&mut self, cx: &mut Context<Self>) {
+        let Some(account) = &self.account else { return };
+        let server = account.server.clone();
+        cx.spawn(async move |this, cx| {
+            let answer = io(async move { server.get_value("/admin/password").await }).await;
+            let _ = this.update(cx, |this, cx| {
+                match answer {
+                    Ok(value) => this.suggested = value["password"].as_str().map(str::to_owned),
+                    Err(err) => this.error = Some(err.to_string()),
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    fn copy_password(&mut self, cx: &mut Context<Self>) {
+        cx.write_to_clipboard(ClipboardItem::new_string(text(&self.inputs().new_password, cx)));
+        self.say("Password copied.", cx);
     }
 
     pub fn reset_password(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -66,6 +93,7 @@ impl SettingsPage {
                             .font_weight(FontWeight::SEMIBOLD)
                             .child(u.name.clone())
                             .when(u.admin, |d| d.child(chip(p, "admin", true)))
+                            .when(u.temporary_password, |d| d.child(chip(p, "temporary password", false)))
                             .when(u.you, |d| d.child(chip(p, "you", false))),
                     )
                     .child(
@@ -136,6 +164,19 @@ impl SettingsPage {
         let Some(admin) = self.data.as_ref().and_then(|d| d.admin.clone()) else { return div() };
         let new_admin = self.open == Some("new-admin");
         let inputs = self.inputs();
+        let password = div()
+            .flex()
+            .items_center()
+            .gap(px(4.))
+            .child(div().flex_1().child(text_box(p, &inputs.new_password)))
+            .child(
+                tip(icon_button(p, "new-password", "refresh", 16.), "Make another password")
+                    .on_click(cx.listener(|this, _, _, cx| this.suggest_password(cx))),
+            )
+            .child(
+                tip(icon_button(p, "copy-password", "copy", 16.), "Copy password")
+                    .on_click(cx.listener(|this, _, _, cx| this.copy_password(cx))),
+            );
         let add = div()
             .flex()
             .flex_col()
@@ -145,15 +186,21 @@ impl SettingsPage {
                     .flex()
                     .gap(px(8.))
                     .child(div().flex_1().child(text_box(p, &inputs.new_name)))
-                    .child(div().flex_1().child(text_box(p, &inputs.new_email)))
-                    .child(div().flex_1().child(text_box(p, &inputs.new_password))),
+                    .child(div().flex_1().child(text_box(p, &inputs.new_email))),
             )
+            .child(password)
             .child(
                 div()
                     .flex()
                     .items_center()
                     .justify_end()
                     .gap(px(14.))
+                    .child(check(p, "new-temporary", "Temporary", self.temporary).on_click(cx.listener(
+                        |this, _, _, cx| {
+                            this.temporary = !this.temporary;
+                            cx.notify();
+                        },
+                    )))
                     .child(check(p, "new-admin", "Admin", new_admin).on_click(cx.listener(move |this, _, _, cx| {
                         this.open = if new_admin { None } else { Some("new-admin") };
                         cx.notify();
@@ -168,6 +215,10 @@ impl SettingsPage {
             .flex_col()
             .child(setting_label(p, "Add a user").mt(px(0.)))
             .child(add)
+            .child(hint(
+                p,
+                "Copy the password to give it to them. A temporary password is replaced by their own at their first sign-in.",
+            ).mt(px(10.)))
             .child(setting_label(p, format!("Everyone ({})", admin.users.len())))
             .child(div().children(admin.users.iter().map(|u| self.user_row(p, u, cx))))
     }

@@ -70,7 +70,7 @@ impl SettingsPage {
                 max: make("", false, Act::Server, window, cx),
                 new_name: make("Name", false, Act::AddUser, window, cx),
                 new_email: make("user@example.com", false, Act::AddUser, window, cx),
-                new_password: make("Temporary password", true, Act::AddUser, window, cx),
+                new_password: make("Password", false, Act::AddUser, window, cx),
                 reset_password: make("New password", true, Act::Reset, window, cx),
                 mail_host: make("smtp.example.com", false, Act::Mail, window, cx),
                 mail_port: make("587", false, Act::Mail, window, cx),
@@ -82,6 +82,9 @@ impl SettingsPage {
             });
         }
         self.fill(window, cx);
+        if let Some(password) = self.suggested.take() {
+            self.inputs().new_password.clone().update(cx, |i, cx| i.set_value(password, window, cx));
+        }
     }
 
     /// The server's values into the boxes, once they arrive.
@@ -98,6 +101,8 @@ impl SettingsPage {
             let (worker, max) = (admin.worker_minutes.to_string(), admin.max_participants.to_string());
             inputs.worker.update(cx, |i, cx| i.set_value(worker, window, cx));
             inputs.max.update(cx, |i, cx| i.set_value(max, window, cx));
+            let password = admin.new_password.clone();
+            inputs.new_password.update(cx, |i, cx| i.set_value(password, window, cx));
             if let Some(mail) = &admin.mail {
                 let boxes = [&inputs.mail_host, &inputs.mail_port, &inputs.mail_from, &inputs.mail_username];
                 for (input, value) in boxes.into_iter().zip([&mail.host, &mail.port, &mail.from, &mail.username]) {

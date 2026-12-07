@@ -1,8 +1,9 @@
 //! Signing in to a Room server, or creating an account where it takes new
 //! ones: the server's address, then email and password, as the web app's
 //! sign-in page asks (auth/login.html), the form alone in the window. Once
-//! accepted, the way in plays as on the web (warp.rs), then the portal.
-//! Forgot your password? asks the server to email a link that sets a new
+//! accepted, the way in plays as on the web (warp.rs), then the portal. An
+//! account an admin gave a temporary password first chooses its own, as the
+//! web app's auth/choose.html asks. Forgot your password? asks the server to email a link that sets a new
 //! one, where it has a mail server (forgot.py).
 
 use std::sync::Arc;
@@ -16,11 +17,12 @@ use gpui_kit::{
 use room_core::api::{Server, origin};
 use room_core::cookies::Jar;
 use room_core::rt::io;
+use serde_json::json;
 
 use crate::chrome::inner_radius;
 use crate::palette::{Palette, palette};
 use crate::store::{Account, saved};
-use crate::ui::{clickable, error_line, field, logo, notice_line, primary};
+use crate::ui::{clickable, error_line, field, hint, logo, notice_line, primary};
 use crate::warp::Warp;
 
 pub enum SignInEvent {
@@ -33,6 +35,11 @@ pub struct SignIn {
     name: Entity<InputState>,
     email: Entity<InputState>,
     password: Entity<InputState>,
+    new_password: Entity<InputState>,
+    confirm: Entity<InputState>,
+    /// Signed in with an admin's temporary password: the account and that
+    /// password, until the account's own is chosen.
+    choosing: Option<(Account, String)>,
     creating: bool,
     busy: bool,
     error: Option<String>,
@@ -56,7 +63,9 @@ impl SignIn {
         let name = input("Ada Lovelace", String::new(), false, window, cx);
         let email = input("you@example.com", last.map(|s| s.email).unwrap_or_default(), false, window, cx);
         let password = input("", String::new(), true, window, cx);
-        let subs = [&server, &name, &email, &password]
+        let new_password = input("", String::new(), true, window, cx);
+        let confirm = input("", String::new(), true, window, cx);
+        let subs = [&server, &name, &email, &password, &new_password, &confirm]
             .map(|i| {
                 cx.subscribe_in(i, window, |this, _, ev: &InputEvent, window, cx| {
                     if let InputEvent::PressEnter { .. } = ev {
@@ -70,6 +79,9 @@ impl SignIn {
             name,
             email,
             password,
+            new_password,
+            confirm,
+            choosing: None,
             creating: false,
             busy: false,
             error: None,
@@ -87,6 +99,9 @@ impl SignIn {
         if self.busy || self.arriving.is_some() {
             return;
         }
+        if self.choosing.is_some() {
+            return self.choose(cx);
+        }
         let Some(url) = origin(&Self::value(&self.server, cx)) else {
             self.error = Some("Enter the server's address, such as room.example.com.".into());
             return cx.notify();
@@ -98,7 +113,7 @@ impl SignIn {
                 Some(if self.creating { "Fill in every field." } else { "Enter your email and password." }.into());
             return cx.notify();
         }
-        let creating = self.creating;
+        let (creating, typed) = (self.creating, password.clone());
         self.busy = true;
         self.error = None;
         cx.notify();
@@ -117,7 +132,39 @@ impl SignIn {
             let _ = this.update(cx, |this, cx| {
                 this.busy = false;
                 match result {
+                    Ok(account) if account.me.temporary_password => this.choosing = Some((account, typed)),
                     Ok(account) => this.arriving = Some(Arriving { account, warp: None, shown: None }),
+                    Err(err) => this.error = Some(err.to_string()),
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    /// The account's own password in place of the admin's temporary one,
+    /// through the route Settings changes a password with; then the way in.
+    fn choose(&mut self, cx: &mut Context<Self>) {
+        let Some((account, current)) = &self.choosing else { return };
+        let new = self.new_password.read(cx).value().to_string();
+        if new.is_empty() || new != self.confirm.read(cx).value().as_ref() {
+            self.error = Some(if new.is_empty() { "Choose a password." } else { "Passwords don't match." }.into());
+            return cx.notify();
+        }
+        let (server, body) = (account.server.clone(), json!({"current": current, "new": new}));
+        (self.busy, self.error) = (true, None);
+        cx.notify();
+        cx.spawn(async move |this, cx| {
+            let result = io(async move { server.post_value("/account/password", &body).await }).await;
+            let _ = this.update(cx, |this, cx| {
+                this.busy = false;
+                match result {
+                    Ok(_) => {
+                        if let Some((mut account, _)) = this.choosing.take() {
+                            account.me.temporary_password = false;
+                            this.arriving = Some(Arriving { account, warp: None, shown: None });
+                        }
+                    }
                     Err(err) => this.error = Some(err.to_string()),
                 }
                 cx.notify();
@@ -184,13 +231,7 @@ impl SignIn {
                     }))
                     .child(if self.creating { "Sign in" } else { "Create an account" }),
             );
-        div()
-            .w(px(380.))
-            .flex()
-            .flex_col()
-            .gap(px(16.))
-            .child(div().flex().justify_center().child(logo(32., p)))
-            .child(div().text_center().text_size(px(15.)).text_color(p.muted).child(heading))
+        column(p, heading)
             .child(field(p, "Server", &self.server))
             .when(self.creating, |d| d.child(field(p, "Your name", &self.name)))
             .child(field(p, "Email", &self.email))
@@ -216,18 +257,47 @@ impl SignIn {
                     .on_click(cx.listener(|this, _, window, cx| this.submit(window, cx))),
             )
             .child(switch)
-            .child(
-                clickable(div().id("back"), p.hover)
-                    .self_center()
-                    .px(px(10.))
-                    .py(px(5.))
-                    .rounded(px(8.))
-                    .text_size(px(13.5))
-                    .text_color(p.faint)
-                    .on_click(cx.listener(|_, _, _, cx| cx.emit(SignInEvent::Back)))
-                    .child("Back"),
-            )
+            .child(back(p).on_click(cx.listener(|_, _, _, cx| cx.emit(SignInEvent::Back))))
     }
+
+    /// After a sign-in with a temporary password: the account's own, twice.
+    fn choose_form(&self, p: &Palette, email: &str, cx: &mut Context<Self>) -> Div {
+        column(p, "Choose your password")
+            .child(hint(p, format!("{email} has a temporary password from an admin. Choose your own to go on.")))
+            .child(field(p, "New password", &self.new_password))
+            .child(field(p, "Confirm password", &self.confirm))
+            .children(self.error.clone().map(|e| error_line(p, e)))
+            .child(
+                primary(p, "choose", if self.busy { "One moment…" } else { "Set the password" }, self.busy)
+                    .on_click(cx.listener(|this, _, window, cx| this.submit(window, cx))),
+            )
+            .child(back(p).on_click(cx.listener(|this, _, _, cx| {
+                (this.choosing, this.error) = (None, None);
+                cx.notify();
+            })))
+    }
+}
+
+/// The form's column: the logo, and what it asks for.
+fn column(p: &Palette, heading: &'static str) -> Div {
+    div()
+        .w(px(380.))
+        .flex()
+        .flex_col()
+        .gap(px(16.))
+        .child(div().flex().justify_center().child(logo(32., p)))
+        .child(div().text_center().text_size(px(15.)).text_color(p.muted).child(heading))
+}
+
+fn back(p: &Palette) -> gpui_kit::Stateful<Div> {
+    clickable(div().id("back"), p.hover)
+        .self_center()
+        .px(px(10.))
+        .py(px(5.))
+        .rounded(px(8.))
+        .text_size(px(13.5))
+        .text_color(p.faint)
+        .child("Back")
 }
 
 /// A sign-in accepted, on its way in: the tunnel playing, then the portal.
@@ -338,7 +408,10 @@ impl Render for SignIn {
             .flex()
             .items_center()
             .justify_center()
-            .child(div().opacity(fading).child(self.form(&p, cx)))
+            .child(div().opacity(fading).child(match self.choosing.as_ref().map(|(a, _)| a.me.email.clone()) {
+                Some(email) => self.choose_form(&p, &email, cx),
+                None => self.form(&p, cx),
+            }))
             .children(self.arrival(&p, window))
     }
 }

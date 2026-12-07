@@ -63,7 +63,9 @@ impl RoomApp {
             let hello = io(async move { probe.hello().await }).await;
             let _ = this.update(cx, |this, cx| {
                 match hello {
-                    Ok(hello) if hello.me.is_some() => {
+                    // An account still on a temporary password signs in again,
+                    // which asks for its own (sign_in.rs).
+                    Ok(hello) if hello.me.as_ref().is_some_and(|me| !me.temporary_password) => {
                         let account = Account { server, server_name: hello.name, me: hello.me.expect("checked") };
                         this.open_portal(account, cx);
                     }
@@ -75,6 +77,7 @@ impl RoomApp {
                             email: kept.email.clone(),
                             admin: false,
                             avatar: String::new(),
+                            temporary_password: false,
                         };
                         this.open_portal(Account { server, server_name: kept.name.clone(), me }, cx);
                     }
