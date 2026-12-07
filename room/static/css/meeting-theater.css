@@ -19,7 +19,7 @@
 
 /* ————— Before the show ————— */
 .marquee {
-  position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; overflow: auto;
+  position: absolute; inset: 0; display: grid; place-items: safe center; padding: 24px; overflow: auto;
   background: radial-gradient(ellipse at 50% -10%, var(--wash), transparent 65%), #07090B;
 }
 .marquee-card { max-width: 540px; display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; }
@@ -99,7 +99,13 @@
 .mtg.is-cinema.is-idle { grid-template-rows: 0 minmax(0, 1fr) 0; cursor: none; }
 .mtg.is-cinema.is-idle .mtg-top, .mtg.is-cinema.is-idle .mtg-bar { overflow: hidden; opacity: 0; pointer-events: none; }
 
-@media (max-width: 760px) {
+@media (max-width: 760px), (max-height: 500px) {
   .stage.is-theater.is-sharing .stage-strip .tile { width: 112px; height: 64px; }
   .th-volume, .th-stats { display: none; }
+}
+/* Phones held sideways: the marquee keeps its title and buttons. */
+@media (max-height: 500px) {
+  .marquee { padding: 12px; }
+  .marquee-mark, .marquee-text { display: none; }
+  .marquee-actions { margin-top: 4px; }
 }

@@ -35,3 +35,26 @@ def test_joining_by_id_from_the_drawer(new_page, api, server):
     page.locator(".side-join input").fill("999 999 9999")
     page.locator(".side-join").get_by_role("button", name="Join").click()
     expect(page).to_have_url(server.url + "/j/9999999999")
+
+
+FIELDS = ", ".join(
+    [
+        "input:not([type=checkbox], [type=radio], [type=hidden], [type=range], [type=color], [type=file])",
+        "textarea",
+        "select",
+    ]
+)
+
+
+def test_text_fields_on_a_touch_screen_are_never_zoomed_into(new_page, api, server):
+    # Safari's engine zooms into a field under 16px when it is tapped, and
+    # stays zoomed, so the page runs off the screen.
+    meeting = api.post("/meetings", {"topic": "Phones", "anytime": True})["meeting"]["url"]
+    page = new_page(api, viewport=PHONE, is_mobile=True, has_touch=True)
+    for path in ("/", meeting.removeprefix(server.url)):
+        page.goto(path)
+        sizes = page.evaluate(
+            "s => [...document.querySelectorAll(s)].map(e => parseFloat(getComputedStyle(e).fontSize))",
+            FIELDS,
+        )
+        assert sizes and min(sizes) >= 16, (path, sizes)

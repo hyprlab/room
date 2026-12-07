@@ -15,7 +15,10 @@
 }
 
 html:has(.mtg-page) { scrollbar-gutter: auto; }
-.mtg-page { min-height: 100dvh; background: var(--stage); overflow: hidden; }
+.mtg-page { min-height: 100dvh; background: var(--stage); }
+/* In the meeting the page never scrolls or bounces: only the gallery moves.
+   Before it, a pre-join card taller than a small screen still scrolls. */
+html:has(.mtg:not([hidden])), html:has(.mtg:not([hidden])) body { overflow: hidden; overscroll-behavior: none; }
 .mtg-page .toast { z-index: 90; }
 
 /* The two states of a toggle button: .is-off shows the "off" icon. */
@@ -101,7 +104,8 @@ html:has(.mtg-page) { scrollbar-gutter: auto; }
 /* ————— The meeting's layout ————— */
 .mtg {
   position: fixed; inset: 0; display: grid;
-  grid-template-rows: var(--top-h) minmax(0, 1fr) var(--bar-h);
+  /* The toolbar's row also holds the home indicator's space below it. */
+  grid-template-rows: var(--top-h) minmax(0, 1fr) calc(var(--bar-h) + env(safe-area-inset-bottom));
   background: var(--stage);
   padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
 }
@@ -144,4 +148,8 @@ html:has(.mtg-page) { scrollbar-gutter: auto; }
   .mtg-top-leave { display: inline-flex; }
   .mtg-topic { max-width: 38vw; }
   .mtg-timer, .mtg-viewmenu .tbtn-text { display: none; }
+}
+/* Phones held sideways: the bars take as little of the height as they can. */
+@media (max-height: 500px) {
+  :root { --bar-h: 52px; --top-h: 40px; }
 }
