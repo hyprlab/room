@@ -1,5 +1,6 @@
 /* Settings > Admin: registration, instance settings and the users. */
-import { api } from "./api.js";
+import { api, get } from "./api.js";
+import { copyText } from "./clipboard.js";
 import { formError } from "./dom.js";
 import { reloadWith, toast, toastError } from "./toast.js";
 
@@ -33,10 +34,18 @@ if (adduserForm) {
       name: document.getElementById("au-name").value.trim(),
       username: document.getElementById("au-email").value.trim(),
       password: document.getElementById("au-password").value,
+      temporary: document.getElementById("au-temporary").checked,
       is_admin: document.getElementById("au-admin").checked
     }).then(function () {
       reloadWith("User created");
     }).catch(function (err) { formError(errEl, err.message); });
+  });
+  var password = document.getElementById("au-password");
+  document.getElementById("au-new-password").addEventListener("click", function () {
+    get("/admin/password").then(function (data) { password.value = data.password; }).catch(toastError);
+  });
+  document.getElementById("au-copy-password").addEventListener("click", function () {
+    copyText(password.value, "Password copied");
   });
 }
 

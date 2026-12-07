@@ -27,6 +27,10 @@ pub struct Me {
     pub admin: bool,
     #[serde(default)]
     pub avatar: String,
+    /// An admin's temporary password, to swap for the account's own before
+    /// anything else (the server refuses every other call until then).
+    #[serde(default, rename = "temporaryPassword")]
+    pub temporary_password: bool,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -246,6 +250,10 @@ pub struct AdminSettings {
     /// Settings, Email; none from a server older than it.
     #[serde(default)]
     pub mail: Option<Mail>,
+    /// A strong password for the next user added; none from a server older
+    /// than it.
+    #[serde(default)]
+    pub new_password: String,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -257,6 +265,9 @@ pub struct AdminUser {
     pub joined: String,
     pub meetings: i64,
     pub you: bool,
+    /// Still on the temporary password an admin gave it.
+    #[serde(default, rename = "temporaryPassword")]
+    pub temporary_password: bool,
 }
 
 /// Settings, Server, Overview (`GET /api/v1/server`), for admins: the

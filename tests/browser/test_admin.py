@@ -66,8 +66,17 @@ def test_adding_a_user(page, api):
     expect(page.locator("#settings-section-title")).to_have_text("Admin")
     grace = row(page, "grace@example.com")
     expect(grace.locator(".manage-title")).to_contain_text("Grace")
-    expect(grace.locator(".chip")).to_have_text("admin")
+    expect(grace.locator(".chip")).to_have_text(["admin", "temporary password"])
     expect(grace.locator(".manage-sub")).to_contain_text("· 0 meetings")
+
+
+def test_the_suggested_password(page, api):
+    admin_section(page)
+    first = page.input_value("#au-password")
+    assert re.fullmatch(r"(\w{4}-){3}\w{4}", first)
+    page.click("#au-new-password")
+    expect(page.locator("#au-password")).not_to_have_value(first)
+    expect(page.locator("#au-temporary")).to_be_checked()
 
 
 def test_resetting_a_password(page, api, server):

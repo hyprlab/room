@@ -201,12 +201,15 @@ repository says.
 2. `steer_to_setup` sends everything to `/setup` while there are no users.
    Static files and `/healthz` are exempt.
 3. `check_csrf` rejects a mutating request without the session token.
-4. The route runs; `@login_required` covers everything but the auth pages,
+4. `temporary_password` holds an account an admin gave a temporary password
+   at `/password` (a JSON 403 for calls) until it chooses its own; signing
+   out and `/account/password` still work.
+5. The route runs; `@login_required` covers everything but the auth pages,
    the wizard and `/healthz`, and `@admin_required` the admin routes. A
    signed-out API call gets a JSON 401, a signed-in one that isn't an admin's
    a 403. A route refuses a request with `refuse()`, which answers
    `{"error": "..."}`.
-5. `headers` adds `no-store` to HTML (the back button must never show records
+6. `headers` adds `no-store` to HTML (the back button must never show records
    that have since changed) and the security headers.
 
 ## Where state lives

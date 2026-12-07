@@ -27,7 +27,7 @@ Only the latest stable release receives security fixes.
 | Open redirects | The post-sign-in `next` must be a same-site path |
 | Session theft | `HttpOnly` and `SameSite=Lax` cookies; `Secure` with `SESSION_COOKIE_SECURE=1`; sign-in ids carry a stamp of the password, so changing or resetting it ends every other session and remember-me cookie of the account |
 | Reading other accounts' data | Every record route checks ownership and answers 404, not 403 |
-| A default password | There is none: the first account is created in the setup wizard |
+| A default password | There is none: the first account is created in the setup wizard. The password an admin gives a new account is made by `secrets` (16 characters, about 92 bits); marked temporary, it opens nothing but the page that replaces it |
 | Stale pages | HTML is served `no-store` |
 | Running as root | The container runs as an unprivileged user |
 

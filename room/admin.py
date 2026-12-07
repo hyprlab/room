@@ -6,7 +6,7 @@ from sqlalchemy import func
 
 from . import mail, turnstile
 from .meeting_models import Meeting
-from .models import User, db, int_setting, set_setting
+from .models import User, db, int_setting, new_password, set_setting
 from .security import admin_required
 from .validation import (
     bounded_int,
@@ -43,6 +43,7 @@ def pane_context() -> dict:
         "inst_max": max_participants(),
         "turnstile": turnstile.status(),
         "mail": mail.settings_json(),
+        "new_password": new_password(),
     }
 
 
@@ -81,9 +82,20 @@ def create_user():
     if User.find(username):
         refuse("An account with that email already exists.", 409)
     user = User.create(
-        username, password, name=clean_name(data.get("name")), is_admin=bool(data.get("is_admin"))
+        username,
+        password,
+        name=clean_name(data.get("name")),
+        is_admin=bool(data.get("is_admin")),
+        temporary=bool(data.get("temporary")),
     )
     return jsonify(ok=True, id=user.id)
+
+
+@bp.get("/password")
+@admin_required
+def suggest_password():
+    """Another strong password for the Add user form."""
+    return jsonify(password=new_password())
 
 
 @bp.post("/users/<int:user_id>/password")

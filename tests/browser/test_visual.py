@@ -22,8 +22,9 @@ from .visual_data import FIXED, MEETINGS
 TABLET = {"width": 820, "height": 1000}
 SMALL = {"width": 640, "height": 900}
 # Masked: what changes with each release or each run (links that carry the
-# test server's port, the schedule form's suggested passcode), and paragraphs
-# drawn in the system's monospace font. The browser's clock is fixed instead.
+# test server's port, the schedule form's suggested passcode, the Add user
+# form's suggested password), and paragraphs drawn in the system's monospace
+# font. The browser's clock is fixed instead.
 MASKS = [
     ".settings-nav-version",
     ".about-version",
@@ -31,6 +32,7 @@ MASKS = [
     "p:has(code)",
     ".facts-link",
     "#sf-passcode",
+    "#au-password",
 ]
 # A mask hides its box but not the box's size, and a release changes both the
 # version's width and the changelog's length: pin them so a release looks alike.

@@ -58,3 +58,17 @@ def test_a_fresh_install_gets_the_recorded_schema(tmp_path):
     fresh.mkdir()
     boot(fresh)
     assert schema(fresh / "room.db") == SCHEMA.read_text()
+
+
+def test_an_older_database_gets_the_temporary_password_column(tmp_path):
+    """A database from before 1.2: its users keep their own passwords."""
+    data = tmp_path / "data"
+    data.mkdir()
+    with boot(data).app_context():
+        room.models.User.create("a@example.com", "password1")
+    with closing(sqlite3.connect(data / "room.db")) as conn:
+        conn.execute("ALTER TABLE users DROP COLUMN temporary_password")
+        conn.commit()
+    boot(data)
+    assert ("temporary_password", "BOOLEAN", 1) in columns(data / "room.db")["users"]
+    assert rows(data / "room.db", "SELECT temporary_password FROM users") == [(0,)]

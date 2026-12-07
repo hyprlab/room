@@ -19,13 +19,21 @@
       <form class="adduser" id="admin-adduser">
         <input type="text" id="au-name" placeholder="Name" aria-label="Name" autocomplete="off" maxlength="120">
         <input type="email" id="au-email" placeholder="user@example.com" aria-label="Email address" autocomplete="off" spellcheck="false" maxlength="80" required>
-        <input type="password" id="au-password" placeholder="Temporary password" aria-label="Temporary password" autocomplete="new-password" minlength="8" required>
+        <span class="adduser-password">
+          <input type="text" id="au-password" value="{{ new_password }}" aria-label="Password" autocomplete="off" spellcheck="false" minlength="8" required>
+          <button class="iconbtn iconbtn--sm" type="button" id="au-new-password" aria-label="Make another password" title="Make another password">{{ icon("refresh") }}</button>
+          <button class="iconbtn iconbtn--sm" type="button" id="au-copy-password" aria-label="Copy password" title="Copy password">{{ icon("copy") }}</button>
+        </span>
         <span class="adduser-actions">
-          <label class="check"><input type="checkbox" id="au-admin"><span>Admin</span></label>
+          <span class="adduser-checks">
+            <label class="check"><input type="checkbox" id="au-temporary" checked><span>Temporary</span></label>
+            <label class="check"><input type="checkbox" id="au-admin"><span>Admin</span></label>
+          </span>
           <button class="btn btn--primary" type="submit">Add user</button>
         </span>
       </form>
       <p class="form-error" id="au-error" hidden></p>
+      <p class="hint adduser-hint">Copy the password to give it to them. A temporary password is replaced by their own at their first sign-in.</p>
       <ul class="manage-list">
         {% for u in admin_users %}
         {% set n = admin_meeting_counts.get(u.id, 0) %}
@@ -34,6 +42,7 @@
           <div class="manage-meta">
             <span class="manage-title">{{ u.display_name }}
               {% if u.is_admin %}<span class="chip">admin</span>{% endif %}
+              {% if u.temporary_password %}<span class="chip chip--muted">temporary password</span>{% endif %}
               {% if u.id == current_user.id %}<span class="chip chip--muted">you</span>{% endif %}
             </span>
             <span class="manage-sub">{{ u.username }} · joined {{ u.created_at.strftime('%b %-d, %Y') }} · {{ n }} {{ 'meeting' if n == 1 else 'meetings' }}</span>

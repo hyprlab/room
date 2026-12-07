@@ -16,7 +16,7 @@ from . import mail, turnstile
 from .api import bp as api_bp
 from .auth import THROTTLED
 from .models import User, db
-from .validation import clean_email, json_body, password_problem, refuse
+from .validation import clean_email, json_body, new_password_problem, refuse
 
 bp = Blueprint("forgot", __name__)
 
@@ -111,9 +111,7 @@ def reset(token):
     if request.method != "POST":
         return render_template("auth/reset.html", email=user.username)
     password = request.form.get("password", "")
-    problem = password_problem(password)
-    if not problem and password != request.form.get("confirm", ""):
-        problem = "Passwords don't match."
+    problem = new_password_problem(password, request.form.get("confirm", ""))
     if problem:
         flash(problem, "error")
         return render_template("auth/reset.html", email=user.username), 400

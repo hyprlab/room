@@ -10,6 +10,7 @@
 /admin/instance POST admin.instance
 /admin/mail POST mail.save
 /admin/mail/test POST mail.test
+/admin/password GET admin.suggest_password
 /admin/registration POST admin.registration
 /admin/turnstile POST turnstile.enable
 /admin/turnstile/disable POST turnstile.disable
@@ -75,6 +76,7 @@
 /meetings/<int:meeting_id>/polls/<int:poll_id>/delete POST polls.delete_for_meeting
 /meetings/<int:meeting_id>/restore POST meetings.restore
 /meetings/personal POST meetings.personal
+/password GET,POST auth.choose_password
 /recordings GET main.recordings_page
 /recordings/<token>.<ext> GET recordings.play
 /recordings/<token>/delete POST recordings.delete
