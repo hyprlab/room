@@ -19,7 +19,8 @@ All notable changes to Room are documented here. The format follows
 
 ### Changed
 - Room's tagline is now "Self-hosted video meetings", on the sign-in page, in About and in the desktop app
-- Desktop app: signing in shows the form alone, then plays the web app's way in, a tunnel of video tiles toward the light
+- Desktop app: signing in shows the form alone
+- Signing in goes straight to the portal, on the web and in the desktop app, without the tunnel animation
 - Desktop app: a new app icon, which an AppImage now also gives the desktop's app list and its windows, from its first start, including where GNOME had already looked over the icon theme
 - Desktop app: Settings takes the whole window, with a back arrow, and has every section the web app's has, saved to the account; meetings in the app follow the Audio & video preferences
 - Desktop app: the foot of the sidebar shows your picture, name and email in a box with Settings and Sign out, and stays in place in Settings, its gear lit

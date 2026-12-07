@@ -14,9 +14,9 @@ and macOS will from the same code.
   account: a meeting link carries its server and passcode; an ID alone takes
   the server's address too.
 - **Sign in** to a server, or create an account where it takes new ones,
-  on a form alone in the window. Once in, the web app's way in plays: the
-  tunnel of video tiles, drawn on the computer's cores (`warp.rs`, the web
-  app's shader ported), the logo landing in its light, then the portal.
+  on a form alone in the window, then the portal. The web app's way in, the
+  tunnel of video tiles drawn on the computer's cores (`warp.rs`, the web
+  app's shader ported), is kept but off (`warp::PLAYS`).
   The session is kept between runs (`~/.config/room/accounts.json`, readable
   only by you), so the app opens signed in.
 - **The portal**, laid out as the web app's: the sidebar (Home, Meetings,
@@ -101,7 +101,7 @@ clients/desktop/            the app (binary `room`)
   src/portal.rs             the sidebar and top bar; home_page.rs, lists.rs
   src/meeting/              the meeting window, one file per concern
   src/settings/             the settings window, a file per group of sections
-  src/warp.rs               the way in after a sign-in
+  src/warp.rs               the way in after a sign-in (off)
   src/appimage.rs           an AppImage's desktop file and icon, written at start
   assets/                   Inter, the icons (dev/icons.py), the logo, the emoji font
   dev/                      sync, fmt, headless, icons, emoji-font, windows (the ThinkPad)

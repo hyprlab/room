@@ -1,7 +1,7 @@
 //! Signing in to a Room server, or creating an account where it takes new
 //! ones: the server's address, then email and password, as the web app's
 //! sign-in page asks (auth/login.html), the form alone in the window. Once
-//! accepted, the way in plays as on the web (warp.rs), then the portal. An
+//! accepted, the portal (the way in, warp.rs, is off for now). An
 //! account an admin gave a temporary password first chooses its own, as the
 //! web app's auth/choose.html asks. Forgot your password? asks the server to email a link that sets a new
 //! one, where it has a mail server (forgot.py).
@@ -133,7 +133,7 @@ impl SignIn {
                 this.busy = false;
                 match result {
                     Ok(account) if account.me.temporary_password => this.choosing = Some((account, typed)),
-                    Ok(account) => this.arriving = Some(Arriving { account, warp: None, shown: None }),
+                    Ok(account) => this.accepted(account, cx),
                     Err(err) => this.error = Some(err.to_string()),
                 }
                 cx.notify();
@@ -162,7 +162,7 @@ impl SignIn {
                     Ok(_) => {
                         if let Some((mut account, _)) = this.choosing.take() {
                             account.me.temporary_password = false;
-                            this.arriving = Some(Arriving { account, warp: None, shown: None });
+                            this.accepted(account, cx);
                         }
                     }
                     Err(err) => this.error = Some(err.to_string()),
@@ -308,6 +308,15 @@ struct Arriving {
 }
 
 impl SignIn {
+    /// A sign-in accepted: on to the way in where it plays, or straight on.
+    fn accepted(&mut self, account: Account, cx: &mut Context<Self>) {
+        if crate::warp::PLAYS {
+            self.arriving = Some(Arriving { account, warp: None, shown: None });
+        } else {
+            cx.emit(SignInEvent::Done(account));
+        }
+    }
+
     /// Plays the way in (warp.rs), then hands the account on.
     fn arrive(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(arriving) = self.arriving.as_mut().filter(|a| a.warp.is_none()) else { return };
