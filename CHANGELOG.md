@@ -31,6 +31,7 @@ All notable changes to Room are documented here. The format follows
 - Room has one theme, dark: the light theme, the sun and moon switch in the sidebar and Settings, Appearance are gone, on the web and in the desktop app
 
 ### Fixed
+- On a phone, a meeting fits the screen with its bars fixed at the top and bottom: tapping a text box no longer zooms the page so it runs off the edges, the toolbar clears the iPhone's home bar, and held sideways the bars are slimmer and a theater's buttons stay in view
 - Joining a meeting no longer fails now and then with a server error when someone connects at the same moment as another change to the meeting
 - Desktop app: meetings play on the speaker chosen in the app from the start, not only once it is chosen again in the meeting
 - Desktop app: starting or joining a meeting on a server reached over HTTPS no longer closes the app

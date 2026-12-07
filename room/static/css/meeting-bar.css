@@ -76,3 +76,9 @@
     max-width: none; min-width: 0;
   }
 }
+@media (max-height: 500px) {
+  .mtg-bar .tbtn { height: 46px; min-width: 52px; }
+  .mtg-bar .tbtn-text { display: none; }
+  .mtg-bar .tbtn-caret { height: 46px; }
+  .mtg-bar .btn--leave { padding: 7px 16px; }
+}
