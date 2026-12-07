@@ -1,6 +1,7 @@
 #!/bin/sh
-# Builds Room-<version>-x86_64.AppImage in clients/desktop/dist, inside the
-# Ubuntu 22.04 container (Containerfile), with podman or docker.
+# Builds Room-<version>-<arch>.AppImage in clients/desktop/dist, inside the
+# Ubuntu 22.04 container (Containerfile), with podman or docker, for this
+# machine's processor: x86_64 here, aarch64 on GitHub's ARM runner.
 #
 #   clients/desktop/packaging/linux/build-appimage.sh
 set -eu
@@ -25,4 +26,4 @@ mkdir -p "$DESKTOP/dist"
   -e CARGO_TARGET_DIR=/target \
   -e VERSION="$VERSION" \
   "$IMAGE" sh /src/clients/desktop/packaging/linux/appdir.sh
-echo "$DESKTOP/dist/Room-$VERSION-x86_64.AppImage"
+echo "$DESKTOP/dist/Room-$VERSION-$(uname -m).AppImage"

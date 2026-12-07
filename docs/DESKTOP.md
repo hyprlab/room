@@ -6,7 +6,9 @@ interface framework) rather than a browser. It speaks to the server through
 the same calls as the web app ([API.md](API.md)) and to LiveKit through
 LiveKit's own Rust SDK, so a meeting can hold web and desktop people at once.
 Linux comes first, as an AppImage; Windows follows, as an installer (MSI),
-and macOS will from the same code.
+and macOS will from the same code. Both are built for x86_64 and for ARM
+(aarch64), the ARM ones on GitHub's ARM runners
+([RELEASING.md](RELEASING.md#desktop-app)).
 
 ## What it does
 
@@ -138,8 +140,10 @@ clients/desktop/            the app (binary `room`)
   builds them from the release tarballs, pinned by hash, static, under the
   LGPL, with only what reading a film takes (the common containers and
   their decoders, AV1 through dav1d): about 12 MB each. Linux's is built in
-  the AppImage's container, Windows' cross-compiled there with MinGW
-  (`packaging/ffmpeg/windows.sh`); each is kept in a volume and built once.
+  the AppImage's container for the machine's own processor, Windows'
+  cross-compiled there, x64 with MinGW (`packaging/ffmpeg/windows.sh`) and
+  ARM64 with llvm-mingw (`build.sh windows-arm64`, pinned by hash, since
+  MinGW's GCC can't target it); each is kept in a volume and built once.
 - **The film volume** sets how loud films play, apart from voices: others'
   through a remote track's own playout volume, the host's own through its
   source in the playout. LiveKit's Rust SDK has neither, so `webrtc-sys` and
@@ -187,8 +191,10 @@ cargo run -p room-desktop
 powershell -ExecutionPolicy Bypass -File clients\desktop\packaging\windows\build-msi.ps1
 ```
 
-The second leaves `clients/desktop/dist/Room-<version>-x86_64.msi`. A
-release builds it from the tag with `tools/build-windows.sh` over ssh
+The second leaves `clients/desktop/dist/Room-<version>-<arch>.msi`, for
+the processor Rust builds for: `x86_64` there, `aarch64` on an ARM machine.
+A release builds the x86_64 one from the tag with `tools/build-windows.sh`
+over ssh, and the ARM one on GitHub's ARM runner
 ([RELEASING.md](RELEASING.md#desktop-app)).
 
 - **The installer** (`room.wxs`) installs for the one user, with no
@@ -196,8 +202,9 @@ release builds it from the tag with `tools/build-windows.sh` over ssh
   carrying the app's identity (`org.hyprlab.Room`, which its taskbar button
   uses), and opens the app once it is in. Its version is the release's
   numbers only, so same-version upgrades are allowed for the betas.
-- **The C runtime is linked statically** (`.cargo/config.toml`): LiveKit's
-  WebRTC is prebuilt that way, and the link fails otherwise.
+- **The C runtime is linked statically** (`.cargo/config.toml`, for x64
+  and ARM64): LiveKit's WebRTC is prebuilt that way, and the link fails
+  otherwise.
 - **The window** keeps Room's own buttons; Windows draws the corners and
   works them as its caption buttons, so snapping and dragging behave as in
   any Windows app (`chrome.rs`).

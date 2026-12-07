@@ -6,6 +6,9 @@ All notable changes to Room are documented here. The format follows
 
 ## Unreleased
 
+### Added
+- Desktop app: Room for ARM computers, as an AppImage for Linux and an installer for Windows on ARM
+
 ## [1.2.0] — 2026-12-07
 
 ### Added

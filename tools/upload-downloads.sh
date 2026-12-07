@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# Upload a release's desktop builds, the AppImage and the Windows installer,
-# to the downloads site (room.hyprlab.co): the Flatout in ~/flatout-room on
+# Upload a release's desktop builds, the AppImages and the Windows
+# installers for x86_64 and ARM, to the downloads site (room.hyprlab.co): the Flatout in ~/flatout-room on
 # DOWNLOADS_HOST, on the release's channel. Its API token is .token there,
-# read on that machine, never here. Run after build-desktop.sh and
-# build-windows.sh have left both files in clients/desktop/dist.
+# read on that machine, never here. Run after build-desktop.sh,
+# build-windows.sh and fetch-arm.sh have left the four files in
+# clients/desktop/dist.
 #
 #   tools/upload-downloads.sh 1.2.0-beta.6 beta
 #   tools/upload-downloads.sh 1.2.0 stable
@@ -14,10 +15,11 @@ VERSION="${1:?usage: tools/upload-downloads.sh X.Y.Z beta|stable}"
 CHANNEL="${2:?usage: tools/upload-downloads.sh X.Y.Z beta|stable}"
 HOST="${DOWNLOADS_HOST:-jason@10.7.1.4}"
 OUT=clients/desktop/dist
-APPIMAGE="Room-$VERSION-x86_64.AppImage"
-MSI="Room-$VERSION-x86_64.msi"
-for file in "$APPIMAGE" "$MSI"; do
-    [ -f "$OUT/$file" ] || { echo "There is no $OUT/$file: build it first." >&2; exit 1; }
+ARCHES=(x86_64 aarch64)
+for arch in "${ARCHES[@]}"; do
+    for file in "Room-$VERSION-$arch.AppImage" "Room-$VERSION-$arch.msi"; do
+        [ -f "$OUT/$file" ] || { echo "There is no $OUT/$file: build it first (aarch64: tools/fetch-arm.sh)." >&2; exit 1; }
+    done
 done
 
 # upload FILE [EXTRA CURL FIELDS]
@@ -28,6 +30,8 @@ upload() {
     echo "uploaded $1"
 }
 
-upload "$APPIMAGE" ""
-# Windows Installer keeps only the version's numbers, so it is given.
-upload "$MSI" "-F version=$VERSION -F arch=x86_64"
+for arch in "${ARCHES[@]}"; do
+    upload "Room-$VERSION-$arch.AppImage" ""
+    # Windows Installer keeps only the version's numbers, so it is given.
+    upload "Room-$VERSION-$arch.msi" "-F version=$VERSION -F arch=$arch"
+done

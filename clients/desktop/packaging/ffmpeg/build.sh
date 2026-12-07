@@ -6,10 +6,12 @@
 # resampling, and raw output. Built from the release tarballs, pinned by
 # hash, inside the AppImage's build container (linux/Containerfile).
 #
-#   sh build.sh linux|windows OUT     # ffmpeg[.exe], ffprobe[.exe] and the licenses into OUT
+#   sh build.sh linux|windows|windows-arm64 OUT   # ffmpeg[.exe], ffprobe[.exe] and the licenses into OUT
 #
-# Windows is cross-compiled with MinGW. A build is kept in CACHE (a volume)
-# by versions, target and this script's own hash, so it runs once.
+# Linux is built for the machine it runs on (x86_64 or aarch64). Windows is
+# cross-compiled: x64 with MinGW, ARM64 with llvm-mingw (pinned below, which
+# MinGW's GCC can't target). A build is kept in CACHE (a volume) by
+# versions, target and this script's own hash, so it runs once.
 set -eu
 TARGET="$1"
 OUT="$2"
@@ -17,9 +19,17 @@ FFMPEG=9.1
 FFMPEG_SHA256=1a4d394ae63d190a526cd052eb4415c156b5c5e2df37efab41a7de0b8fde2433
 DAV1D=1.5.5
 DAV1D_SHA256=ca96b1d0ba3f01f55de7231d775892b64994ba061aaeeaaa4f662a390b3abf9e
+LLVM_MINGW=20261117
+LLVM_MINGW_SHA256_x86_64=e7a15a49a2ea95e9f3d8a9d0cfabe5052a4b10fb4777cc54de5a8c27b64bb701
+LLVM_MINGW_SHA256_aarch64=6d9442ead9ace3b3e4c3389bfef69f93f873305e0705e6cc60978ac895320872
 CACHE="${CACHE:-/ffmpeg}"
-EXE=""
-[ "$TARGET" = windows ] && EXE=.exe
+# The MinGW triple and FFmpeg's name for its processor, for Windows.
+case "$TARGET" in
+    linux) EXE="" CROSS="" ;;
+    windows) EXE=.exe CROSS=x86_64-w64-mingw32 CPU=x86_64 ;;
+    windows-arm64) EXE=.exe CROSS=aarch64-w64-mingw32 CPU=aarch64 ;;
+    *) echo "usage: sh build.sh linux|windows|windows-arm64 OUT" >&2; exit 2 ;;
+esac
 DONE="$CACHE/$FFMPEG-$DAV1D-$TARGET-$(sha256sum "$0" | cut -c1-12)"
 
 fetch() { # url sha256 file
@@ -30,7 +40,7 @@ fetch() { # url sha256 file
 dav1d() { # prefix
     tar -xJf "$CACHE/dav1d-$DAV1D.tar.xz"
     cross=""
-    [ "$TARGET" = windows ] && cross="--cross-file dav1d-$DAV1D/package/crossfiles/x86_64-w64-mingw32.meson"
+    [ -n "$CROSS" ] && cross="--cross-file dav1d-$DAV1D/package/crossfiles/$CROSS.meson"
     # shellcheck disable=SC2086
     meson setup dav1d-build "dav1d-$DAV1D" $cross --prefix="$1" --libdir=lib --buildtype=release \
         --default-library=static -Denable_tools=false -Denable_tests=false >/dev/null
@@ -47,7 +57,7 @@ ffmpeg() { # prefix
     tar -xJf "$CACHE/ffmpeg-$FFMPEG.tar.xz"
     cd "ffmpeg-$FFMPEG"
     cross=""
-    [ "$TARGET" = windows ] && cross="--target-os=mingw32 --arch=x86_64 --cross-prefix=x86_64-w64-mingw32-"
+    [ -n "$CROSS" ] && cross="--target-os=mingw32 --arch=$CPU --cross-prefix=$CROSS-"
     # shellcheck disable=SC2086
     PKG_CONFIG_PATH="$1/lib/pkgconfig" ./configure $cross --prefix="$1" --cc="${FFMPEG_CC:-gcc}" \
         --pkg-config=pkg-config --pkg-config-flags=--static --extra-ldflags=-static \
@@ -70,7 +80,15 @@ if [ ! -f "$DONE/ffprobe$EXE" ]; then
     WORK="$(mktemp -d)"
     PREFIX="$WORK/prefix"
     cd "$WORK"
-    [ "$TARGET" = windows ] && FFMPEG_CC=x86_64-w64-mingw32-gcc
+    [ -n "$CROSS" ] && FFMPEG_CC=$CROSS-gcc
+    if [ "$TARGET" = windows-arm64 ]; then
+        host="$(uname -m)"
+        sum="$(eval echo "\$LLVM_MINGW_SHA256_$host")"
+        name="llvm-mingw-$LLVM_MINGW-ucrt-ubuntu-22.04-$host"
+        fetch "https://github.com/mstorsjo/llvm-mingw/releases/download/$LLVM_MINGW/$name.tar.xz" "$sum" "$name.tar.xz"
+        tar -xJf "$CACHE/$name.tar.xz"
+        PATH="$WORK/$name/bin:$PATH"
+    fi
     dav1d "$PREFIX"
     ffmpeg "$PREFIX"
     mkdir -p "$DONE.tmp"
