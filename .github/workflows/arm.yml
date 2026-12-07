@@ -21,9 +21,7 @@ permissions:
 jobs:
   linux:
     name: Linux AppImage (aarch64)
-    # The AppImage is built in the Ubuntu 22.04 container whatever the
-    # runner; 24.04's Mesa draws on Xvfb, where 22.04's showed black.
-    runs-on: ubuntu-24.04-arm
+    runs-on: ubuntu-22.04-arm
     timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
@@ -33,23 +31,9 @@ jobs:
         run: clients/desktop/packaging/linux/build-appimage.sh
       - name: Start it
         run: |
-          sudo apt-get update -q
-          sudo apt-get install -yq --no-install-recommends xvfb imagemagick mesa-vulkan-drivers \
-            libvulkan1 libxkbcommon-x11-0 libpulse0 libasound2t64 >/dev/null
-          app="$(ls "$PWD"/clients/desktop/dist/Room-*-aarch64.AppImage)"
+          app="$(ls clients/desktop/dist/Room-*-aarch64.AppImage)"
           file "$app"
-          (cd /tmp && "$app" --appimage-extract >/dev/null && squashfs-root/usr/bin/ffmpeg -hide_banner -version | head -1)
-          export APPIMAGE_EXTRACT_AND_RUN=1 ROOM_LOG="$PWD/linux-aarch64.log" ROOM_LOG_LEVEL=info
-          clients/desktop/dev/headless.sh start "$app"
-          sleep 30
-          alive=0; kill -0 "$(cat /tmp/room-headless/app.pid)" && alive=1
-          clients/desktop/dev/headless.sh shot linux-aarch64.png
-          clients/desktop/dev/headless.sh stop
-          cat /tmp/room-headless/app.log
-          grep -v zbus linux-aarch64.log | grep -iE "gpui|error|warn|panic" | head -40 || true
-          [ "$alive" = 1 ] || { echo "The app stopped." >&2; exit 1; }
-          [ "$(convert linux-aarch64.png -format %k info:)" -gt 1 ] \
-            || echo "::warning::The app ran, but the screenshot is blank."
+          clients/desktop/packaging/linux/try-appimage.sh "$app" linux-aarch64
 
       - uses: actions/upload-artifact@v4
         with:

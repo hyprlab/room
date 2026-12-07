@@ -171,7 +171,10 @@ so it runs on any distribution with glibc 2.35 or newer, and lands in
 
 For screenshots without a screen, `dev/headless.sh start target/debug/room`
 runs it on Xvfb with software Vulkan (`shot FILE`, `stop`); drive it with
-xdotool. With `PORTAL=1` it runs in a D-Bus session of its own with the
+xdotool. `packaging/linux/try-appimage.sh APPIMAGE NAME` does
+the same for a built AppImage in a clean Ubuntu 24.04 container, as a fresh
+desktop would run it, and fails unless it starts and draws; the ARM build
+is checked that way. With `PORTAL=1` it runs in a D-Bus session of its own with the
 desktop portal, so a file chooser opens there too. `ROOM_FAKE_CAMERA=1` adds a test camera that draws moving bands,
 and `cargo run --example sign-in -- URL EMAIL PASSWORD` (with the same
 `XDG_CONFIG_HOME`) opens it signed in. `cargo run --example smoke -- URL
