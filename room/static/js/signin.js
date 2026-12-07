@@ -3,13 +3,17 @@
  * swing open on the tunnel of signin-warp.js, the logo lands in its light)
  * before the next page, which fades up (base.html, "room-arrive"). With
  * reduced motion, or a refusal this page can't show, it signs in the plain
- * way. Also writes the listed meetings' times in the visitor's timezone. */
+ * way. The way in is off for now (WAY_IN): an accepted sign-in goes straight
+ * to the next page. Also writes the listed meetings' times in the visitor's
+ * timezone. */
 import { prefersReducedMotion } from "./dom.js";
 import { startWarp } from "./signin-warp.js";
 
 var root = document.getElementById("signin");
 var form = root && root.querySelector("form[data-signin]");
 var warp = null;
+// The way in after a sign-in; true plays it again.
+var WAY_IN = false;
 
 function localTimes() {
   root.querySelectorAll("[data-local-time]").forEach(function (el) {
@@ -49,6 +53,7 @@ function refused(html) {
 }
 
 function leave(url) {
+  if (!WAY_IN) return location.assign(url);
   root.classList.add("is-leaving");
   warp = startWarp(root.querySelector(".signin-warp"));
   setTimeout(function () { warp.flood(); }, 1300);

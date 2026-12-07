@@ -109,8 +109,10 @@ pub struct SettingsPage {
     pub ending: Option<i64>,
     /// Add user: whether the password is temporary (its user chooses their
     /// own at their first sign-in), and another one for the box, from the
-    /// server, put there at the next render.
+    /// server, put there at the next render; and whether the server emails
+    /// them their sign-in details.
     pub temporary: bool,
+    pub email_them: bool,
     pub suggested: Option<String>,
     focus: FocusHandle,
     _refresh: Option<Task<()>>,
@@ -136,6 +138,7 @@ impl SettingsPage {
             deleting: None,
             ending: None,
             temporary: true,
+            email_them: false,
             suggested: None,
             focus: cx.focus_handle(),
             _refresh: None,

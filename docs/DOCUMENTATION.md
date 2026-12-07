@@ -183,8 +183,8 @@ them all), then run `docker compose up -d` to apply.
 | `DATA_DIR` | `/data` | Where the database, recordings and shared files live inside the container |
 
 `ALLOW_REGISTRATION`, `MAX_PARTICIPANTS` and the Turnstile keys are only
-defaults for a fresh install. Once they are changed in Settings (under Admin
-or Security), what is saved there wins.
+defaults for a fresh install. Once they are changed in Settings (under Server:
+General or Security), what is saved there wins.
 
 ## Turnstile
 

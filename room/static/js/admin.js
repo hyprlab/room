@@ -1,4 +1,5 @@
-/* Settings > Admin: registration, instance settings and the users. */
+/* Settings, Server: General (registration, meeting size, background work)
+ * and Users. */
 import { api, get } from "./api.js";
 import { copyText } from "./clipboard.js";
 import { formError } from "./dom.js";
@@ -35,9 +36,10 @@ if (adduserForm) {
       username: document.getElementById("au-email").value.trim(),
       password: document.getElementById("au-password").value,
       temporary: document.getElementById("au-temporary").checked,
-      is_admin: document.getElementById("au-admin").checked
-    }).then(function () {
-      reloadWith("User created");
+      is_admin: document.getElementById("au-admin").checked,
+      send_details: document.getElementById("au-send").checked
+    }).then(function (data) {
+      reloadWith(data.warning || (data.emailed ? "User created and emailed" : "User created"));
     }).catch(function (err) { formError(errEl, err.message); });
   });
   var password = document.getElementById("au-password");

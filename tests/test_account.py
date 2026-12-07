@@ -93,7 +93,17 @@ def test_meeting_defaults_are_merged_and_live_only_keys_dropped(app, client, pos
 
 def test_settings_sections_are_listed(client, admin):
     html = client.get("/").data.decode()
-    for section in ("account", "meetings", "av", "shortcuts", "admin", "security", "email", "about"):
+    for section in (
+        "account",
+        "meetings",
+        "av",
+        "shortcuts",
+        "general",
+        "users",
+        "security",
+        "email",
+        "about",
+    ):
         assert f'data-pane="{section}"' in html
 
 

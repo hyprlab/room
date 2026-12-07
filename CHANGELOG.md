@@ -17,11 +17,14 @@ All notable changes to Room are documented here. The format follows
 - Desktop app: Room for Windows, as an installer for one user that needs no administrator, with the camera, microphone, speaker and screen sharing
 - Theater: a meeting for watching a video together. The host plays a video file from their computer, streamed at its own quality and frame rate up to 60 frames a second, or shares a screen at up to 60; everyone chats beside it, sends reactions that rain down over the picture, talks and turns on their camera as the host allows, and chooses the picture's quality. In the web app and the desktop app, which plays files with nothing else to install
 - Adding a user in Settings fills in a strong password to copy and give them, with a button for another, and asks whether it is temporary or permanent. A temporary password asks its user to choose their own at their first sign-in, on the web and in the desktop app; the list of users marks those who have not yet
+- Adding a user can email them their sign-in details, in a laid-out message with a Sign in button, once a mail server is set in Settings, Email; on the web and in the desktop app
 - Forgot your password? on the sign-in page, on the web and in the desktop app, emails a link that sets a new one, once an admin sets a mail server in Settings, Email
 
 ### Changed
 - Room's tagline is now "Self-hosted video meetings", on the sign-in page, in About and in the desktop app
-- Desktop app: signing in shows the form alone, then plays the web app's way in, a tunnel of video tiles toward the light
+- Desktop app: signing in shows the form alone
+- Signing in goes straight to the portal, on the web and in the desktop app, without the tunnel animation
+- Settings on the web names its admin sections as the desktop app does: Server, with General and Users in place of Admin
 - Desktop app: a new app icon, which an AppImage now also gives the desktop's app list and its windows, from its first start, including where GNOME had already looked over the icon theme
 - Desktop app: Settings takes the whole window, with a back arrow, and has every section the web app's has, saved to the account; meetings in the app follow the Audio & video preferences
 - Desktop app: the foot of the sidebar shows your picture, name and email in a box with Settings and Sign out, and stays in place in Settings, its gear lit

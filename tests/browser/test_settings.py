@@ -13,7 +13,8 @@ SECTIONS = [
     ("meetings", "Meetings"),
     ("av", "Audio & video"),
     ("shortcuts", "Keyboard shortcuts"),
-    ("admin", "Admin"),
+    ("general", "General"),
+    ("users", "Users"),
     ("security", "Security"),
     ("email", "Email"),
     ("about", "About"),
@@ -32,7 +33,7 @@ def active(page):
 def test_every_section_on_the_desktop(page):
     open_settings(page)
     modal = page.locator("#settings-modal")
-    expect(modal.locator(".settings-nav-label")).to_have_text(["Preferences", "Instance"])
+    expect(modal.locator(".settings-nav-label")).to_have_text(["Preferences", "Server"])
     expect(modal.locator(".settings-navitem")).to_have_text([label for _, label in SECTIONS])
     expect(modal.locator(".settings-nav-foot .settings-navitem")).to_have_text("About")
     expect(modal.locator(".settings-nav-version")).to_have_text(re.compile(r"^Room \d+\.\d+\.\d+"))

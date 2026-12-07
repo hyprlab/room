@@ -7,10 +7,10 @@ from playwright.sync_api import expect
 from .conftest import Api, wait_for_reload
 
 
-def admin_section(page):
+def admin_section(page, section="users"):
     page.get_by_role("button", name="Settings").click()
-    page.locator('.settings-navitem[data-section="admin"]').click()
-    expect(page.locator('.settings-pane[data-pane="admin"]')).to_be_visible()
+    page.locator(f'.settings-navitem[data-section="{section}"]').click()
+    expect(page.locator(f'.settings-pane[data-pane="{section}"]')).to_be_visible()
 
 
 def row(page, username):
@@ -18,7 +18,7 @@ def row(page, username):
 
 
 def test_registration(page, api, server):
-    admin_section(page)
+    admin_section(page, "general")
     page.locator("#reg-open").uncheck()
     expect(page.locator("#toast")).to_have_text("Registration is closed")
     assert "Create an account" not in Api(server).http.get(server.url + "/login").text
@@ -27,7 +27,7 @@ def test_registration(page, api, server):
 
 
 def test_instance_settings(page, api):
-    admin_section(page)
+    admin_section(page, "general")
     page.fill("#inst-worker", "30")
     page.locator("#inst-worker").press("Tab")
     expect(page.locator("#toast")).to_have_text("Background interval saved")
@@ -52,6 +52,8 @@ def test_the_meeting_counts(page, api):
 
 def test_adding_a_user(page, api):
     admin_section(page)
+    # No mail server here, so nothing to email the details with.
+    expect(page.locator("#au-send")).to_be_disabled()
     page.fill("#au-name", "Grace")
     page.fill("#au-email", "admin@example.com")
     page.fill("#au-password", "password1")
@@ -63,7 +65,7 @@ def test_adding_a_user(page, api):
     expect(page.locator("#toast")).to_have_text("User created")
     # The reload brings the settings window back where it was.
     expect(page.locator("#settings-modal")).to_be_visible()
-    expect(page.locator("#settings-section-title")).to_have_text("Admin")
+    expect(page.locator("#settings-section-title")).to_have_text("Users")
     grace = row(page, "grace@example.com")
     expect(grace.locator(".manage-title")).to_contain_text("Grace")
     expect(grace.locator(".chip")).to_have_text(["admin", "temporary password"])

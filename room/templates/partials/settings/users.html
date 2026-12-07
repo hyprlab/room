@@ -1,21 +1,6 @@
-      <p class="setting-label">Instance</p>
-      <label class="check">
-        <input type="checkbox" id="reg-open" {{ 'checked' if allow_registration }}>
-        <span>Allow new account registration</span>
-      </label>
-      <div class="inst-grid">
-        <label class="field">
-          <span class="field-label">Background work every (minutes)</span>
-          <input type="number" id="inst-worker" min="0" max="1440" step="1" value="{{ inst_worker }}">
-        </label>
-        <label class="field">
-          <span class="field-label">People per meeting, at most</span>
-          <input type="number" id="inst-max" min="2" max="100" step="1" value="{{ inst_max }}">
-        </label>
-      </div>
-      <p class="hint">The background work ends meetings everyone has left; 0 minutes pauses it. More than 50 people in one meeting needs a fast machine and network.</p>
-
-      <p class="setting-label">Users</p>
+{# Settings, Server, Users: adding an account, and everyone's. Its controls
+   are admin.js's. #}
+      <p class="setting-label">Add a user</p>
       <form class="adduser" id="admin-adduser">
         <input type="text" id="au-name" placeholder="Name" aria-label="Name" autocomplete="off" maxlength="120">
         <input type="email" id="au-email" placeholder="user@example.com" aria-label="Email address" autocomplete="off" spellcheck="false" maxlength="80" required>
@@ -28,12 +13,14 @@
           <span class="adduser-checks">
             <label class="check"><input type="checkbox" id="au-temporary" checked><span>Temporary</span></label>
             <label class="check"><input type="checkbox" id="au-admin"><span>Admin</span></label>
+            <label class="check"{% if not mail.on %} title="Set a mail server in Email first"{% endif %}><input type="checkbox" id="au-send"{% if not mail.on %} disabled{% endif %}><span>Email sign-in details</span></label>
           </span>
           <button class="btn btn--primary" type="submit">Add user</button>
         </span>
       </form>
       <p class="form-error" id="au-error" hidden></p>
-      <p class="hint adduser-hint">Copy the password to give it to them. A temporary password is replaced by their own at their first sign-in.</p>
+      <p class="hint adduser-hint">Copy the password to give it to them, or email them their sign-in details{% if not mail.on %} once a mail server is set in Email{% endif %}. A temporary password is replaced by their own at their first sign-in.</p>
+      <p class="setting-label setting-label--spaced">Everyone ({{ admin_users|length }})</p>
       <ul class="manage-list">
         {% for u in admin_users %}
         {% set n = admin_meeting_counts.get(u.id, 0) %}

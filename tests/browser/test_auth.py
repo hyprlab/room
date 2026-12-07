@@ -61,7 +61,7 @@ def test_the_setup_wizard(new_page, server):
     expect(page.locator(".context-title")).to_have_text("Home")
     expect(page.locator("#user-name")).to_have_text("Ada")
     page.get_by_role("button", name="Settings").click()
-    page.locator('.settings-navitem[data-section="admin"]').click()
+    page.locator('.settings-navitem[data-section="general"]').click()
     expect(page.locator("#reg-open")).not_to_be_checked()
     expect(page.locator("#inst-max")).to_have_value("25")
 
@@ -93,16 +93,15 @@ def test_signing_in_and_out(new_page, server):
     expect(page).to_have_url(server.url + "/meetings?tab=previous")
 
 
-def test_signing_in_plays_the_way_in(new_page, server):
+def test_signing_in_goes_straight_in(new_page, server):
     Api(server).setup()
     page = new_page()
     page.goto("/login")
     page.fill('input[name="username"]', ADMIN["username"])
     page.fill('input[name="password"]', ADMIN["password"])
     page.get_by_role("button", name="Sign in").click()
-    expect(page.locator("#signin")).to_have_class("signin is-leaving")
     expect(page).to_have_url(server.url + "/")
-    expect(page.locator("html")).to_have_class("is-arriving")
+    expect(page.locator("html")).not_to_have_class("is-arriving")
     expect(page.locator(".context-title")).to_have_text("Home")
 
 

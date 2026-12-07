@@ -1,6 +1,7 @@
 """Email from this server: the SMTP server an admin sets in Settings, Email.
 With one set, people who forget their password can have a link emailed that
-sets a new one (forgot.py). Without one, Room sends no email at all.
+sets a new one (forgot.py), and an admin adding a user can email them their
+sign-in details (credentials()). Without one, Room sends no email at all.
 
 The settings live in the database and change without a restart. The
 password is never shown again: the section says one is saved, and a new one
@@ -16,8 +17,9 @@ import threading
 from dataclasses import dataclass
 from email.message import EmailMessage
 from email.utils import formatdate, make_msgid, parseaddr
+from pathlib import Path
 
-from flask import Blueprint, current_app, jsonify, request
+from flask import Blueprint, current_app, jsonify, render_template, request, url_for
 from flask_login import current_user
 
 from .models import get_setting, set_setting
@@ -109,14 +111,20 @@ def _domain(sender: str) -> str | None:
     return parseaddr(sender)[1].rpartition("@")[2] or None
 
 
-def send(server: Smtp, to: str, subject: str, body: str) -> None:
-    """Sends `body` to `to`; MailFailed with the mail server's own answer."""
+def send(server: Smtp, to: str, subject: str, body: str, html: str | None = None, images=None) -> None:
+    """Sends `body` to `to`, with `html` as the richer copy where given and
+    `images` ({content id: PNG}) inside it, which it shows as `cid:<id>`;
+    MailFailed with the mail server's own answer."""
     message = EmailMessage()
     message["From"], message["To"], message["Subject"] = server.sender, to, subject
     message["Date"] = formatdate(localtime=False)
     message["Message-ID"] = make_msgid(domain=_domain(server.sender))
     # 7bit where it can be, so a link is never broken across lines.
     message.set_content(body, cte="7bit" if body.isascii() else None)
+    if html:
+        message.add_alternative(html, subtype="html")
+        for cid, png in (images or {}).items():
+            message.get_payload()[-1].add_related(png, "image", "png", cid=f"<{cid}>", filename=f"{cid}.png")
     try:
         with _connect(server) as conn:
             if server.username:
@@ -139,6 +147,36 @@ def later(server: Smtp, to: str, subject: str, body: str) -> threading.Thread:
     thread = threading.Thread(target=_deliver, args=(server, to, subject, body), daemon=True)
     thread.start()
     return thread
+
+
+def _email_logo() -> bytes:
+    """The logo as mail clients show it: a PNG, since most show no SVG,
+    drawn from static/img/logo-dark.svg at three times its size."""
+    return (Path(current_app.static_folder) / "img" / "logo-email.png").read_bytes()
+
+
+def credentials(user, password: str, by: str) -> str | None:
+    """Emails a new account its sign-in details, as the admin `by` set them;
+    what went wrong, or None. Sent at once, so the admin hears if it fails."""
+    server = smtp()
+    if server is None or not link_base():
+        return "This server doesn't send email."
+    name = current_app.config["APP_NAME"]
+    facts = {
+        "app_name": name,
+        "user": user,
+        "password": password,
+        "by": by,
+        "server": link_base(),
+        "sign_in": link_base() + url_for("auth.login"),
+    }
+    text = render_template("email/credentials.txt", **facts)
+    html = render_template("email/credentials.html", **facts)
+    try:
+        send(server, user.username, f"Your account on {name}", text, html, {"logo": _email_logo()})
+    except MailFailed as err:
+        return str(err)
+    return None
 
 
 def _sender_ok(sender: str) -> bool:

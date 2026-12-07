@@ -1,0 +1,20 @@
+{# Settings, Server, General: who may sign up, and how big and how tidy
+   meetings are. Its controls are admin.js's. #}
+      <p class="setting-label">Sign-up</p>
+      <label class="check">
+        <input type="checkbox" id="reg-open" {{ 'checked' if allow_registration }}>
+        <span>Allow new account registration</span>
+      </label>
+      <p class="hint">When off, only an admin adds accounts, in Users.</p>
+      <p class="setting-label setting-label--spaced">Meetings</p>
+      <div class="inst-grid">
+        <label class="field">
+          <span class="field-label">People per meeting, at most</span>
+          <input type="number" id="inst-max" min="2" max="100" step="1" value="{{ inst_max }}">
+        </label>
+        <label class="field">
+          <span class="field-label">Background work every (minutes)</span>
+          <input type="number" id="inst-worker" min="0" max="1440" step="1" value="{{ inst_worker }}">
+        </label>
+      </div>
+      <p class="hint">More than 50 people in one meeting needs a fast machine and network. The background work ends meetings everyone has left; 0 minutes pauses it.</p>

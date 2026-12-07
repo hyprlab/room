@@ -11,8 +11,9 @@
 
    Rebranding: change the accent tokens (--accent,
    --accent-ink, --accent-glow, and --wash, which is
-   the accent at low opacity), --logo, and the logo in
-   templates/partials/logo.html.
+   the accent at low opacity), --logo, the logo in
+   templates/partials/logo.html, and email's copy of
+   it, static/img/logo-email.png.
    ———————————————————————————————————————————— */
 
 @font-face {

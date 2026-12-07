@@ -12,6 +12,9 @@ use std::time::{Duration, Instant};
 
 use room_core::frames::{Feed, Frame};
 
+/// Whether a sign-in plays the way in; off for now, as on the web
+/// (signin.js, WAY_IN).
+pub const PLAYS: bool = false;
 /// When the light floods the tunnel, when the window fades to the next
 /// screen, and when the next screen shows, in seconds, as on the web.
 pub const FLOOD_AT: f32 = 1.3;
