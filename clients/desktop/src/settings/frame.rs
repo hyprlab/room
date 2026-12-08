@@ -10,6 +10,7 @@ use super::{Section, SettingsEvent, SettingsPage};
 use crate::account_box::{AccountBox, EDGE};
 use crate::chrome::{WindowBar, inner_radius};
 use crate::modal::on_escape;
+use crate::motion::{SMOOTH, arrive};
 use crate::palette::{Palette, palette};
 use crate::portal::SIDEBAR_W;
 use crate::ui::{error_line, icon_button, label, marked, nav_row, notice_line, tip};
@@ -34,8 +35,6 @@ impl SettingsPage {
             .h(px(BAR_H))
             .px(px(10.))
             .gap(px(6.))
-            .border_b_1()
-            .border_color(p.line)
             .child(back)
             .child(div().text_size(px(17.)).font_weight(FontWeight::BOLD).child("Settings"));
         let mut list = div().flex().flex_col().gap(px(2.));
@@ -77,8 +76,6 @@ impl SettingsPage {
             // The window's corners don't clip it (chrome.rs).
             .rounded_tl(inner_radius(window))
             .rounded_bl(inner_radius(window))
-            .border_r_1()
-            .border_color(p.line)
             .child(bar)
             .child(scroll)
             .child(about)
@@ -93,30 +90,41 @@ impl Render for SettingsPage {
             self.focus.focus(window, cx);
         }
         self.ensure_inputs(window, cx);
+        self.viewport = window.viewport_size();
         let bar = WindowBar::new()
             .ends(false, true)
             .h(px(BAR_H))
             .pl(px(36.))
             .pr(px(10.))
-            .border_b_1()
-            .border_color(p.line)
             .child(div().flex_1().text_size(px(17.)).font_weight(FontWeight::BOLD).child(self.section.title()));
         let notice = self.notice.clone().map(|n| notice_line(&p, n).mb(px(12.)));
         let pane = self.pane(&p, window, cx);
-        let body = div().id("settings-pane").flex_1().min_h_0().overflow_y_scroll().px(px(36.)).py(px(28.)).child(
-            div()
-                .max_w(px(760.))
-                .children(self.error.clone().map(|e| error_line(&p, e).mb(px(12.))))
-                .children(notice)
-                .child(pane),
-        );
+        let shown = div()
+            .max_w(px(760.))
+            .children(self.error.clone().map(|e| error_line(&p, e).mb(px(12.))))
+            .children(notice)
+            .child(pane);
+        let body =
+            div().id("settings-pane").flex_1().min_h_0().overflow_y_scroll().px(px(36.)).py(px(20.)).child(arrive(
+                shown,
+                ElementId::Name(SharedString::from(self.section.title())),
+                10.,
+                SMOOTH,
+            ));
         let page = div()
             .size_full()
             .flex()
             .text_color(p.ink)
             .child(self.rail(&p, window, cx))
             .child(div().flex_1().min_w_0().h_full().flex().flex_col().child(bar).child(body));
-        let close = cx.listener(|_, _: &(), _, cx| cx.emit(SettingsEvent::Close));
+        // Escape closes an open drop-down first, then Settings.
+        let close = cx.listener(|this, _: &(), _, cx| {
+            if this.open.take().is_some() {
+                cx.notify();
+            } else {
+                cx.emit(SettingsEvent::Close);
+            }
+        });
         on_escape(page, &self.focus, move |window, cx| close(&(), window, cx))
     }
 }

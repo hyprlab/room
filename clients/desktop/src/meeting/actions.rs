@@ -218,7 +218,7 @@ impl MeetingView {
     pub fn share_clicked(&mut self, window: &mut gpui_kit::Window, cx: &mut Context<Self>) {
         let showing = self.call.as_ref().is_some_and(|c| c.sharing() || c.film().is_some());
         if self.is_theater() && !showing {
-            return self.open_pop(super::Pop::Share, window, cx);
+            return self.open_pop(super::Pop::Share, "btn-share", window, cx);
         }
         if let Some(call) = self.call.clone().filter(|c| c.film().is_some()) {
             return self.run(

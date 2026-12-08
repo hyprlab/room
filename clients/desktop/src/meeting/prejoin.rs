@@ -40,7 +40,7 @@ impl MeetingView {
             .items_center()
             .justify_center()
             .cursor_pointer()
-            .bg(if off { p.leave } else { gpui_kit::rgba(0x29313BD9).into() })
+            .bg(if off { p.leave } else { gpui_kit::rgba(0x292929D9).into() })
             .border_1()
             .border_color(if off { p.leave } else { p.tile_line })
             .child(icon(glyph, 22., gpui_kit::white()))
@@ -49,7 +49,8 @@ impl MeetingView {
     fn preview(&self, p: &Palette, cx: &mut Context<Self>) -> Div {
         let picture: AnyElement = match self.image("preview").filter(|_| self.want_cam) {
             Some(image) => img(ImageSource::Render(image))
-                .size_full()
+                .w(px(558.))
+                .h(px(313.))
                 .rounded(px(15.))
                 .object_fit(ObjectFit::Cover)
                 .into_any_element(),

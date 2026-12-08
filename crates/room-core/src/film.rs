@@ -81,7 +81,8 @@ fn rate(text: Option<&str>) -> Option<f64> {
 
 pub fn probe(path: &Path) -> Result<Info, String> {
     let mut cmd = tool("ffprobe");
-    cmd.args(["-v", "error", "-show_entries", "stream=codec_type,width,height,avg_frame_rate,r_frame_rate"])
+    cmd.args(["-v", "error", "-show_entries"])
+        .arg("stream=codec_type,width,height,sample_aspect_ratio,avg_frame_rate,r_frame_rate")
         .args(["-show_entries", "format=duration", "-of", "json"])
         .arg(path);
     let out = cmd.output().map_err(|_| NO_FFMPEG.to_owned())?;
@@ -93,8 +94,11 @@ pub fn probe(path: &Path) -> Result<Info, String> {
         .find(|s| kind(s, "video") && s["width"].as_u64().is_some())
         .ok_or("That file has no picture to show.")?;
     let fps = rate(video["avg_frame_rate"].as_str()).or_else(|| rate(video["r_frame_rate"].as_str()));
+    let width = video["width"].as_u64().unwrap_or(0) as f64;
+    // Pixels that aren't square (a DVD's, say) are shown at the shape meant.
+    let shape = rate(video["sample_aspect_ratio"].as_str().map(|r| r.replace(':', "/")).as_deref()).unwrap_or(1.);
     Ok(Info {
-        width: video["width"].as_u64().unwrap_or(0) as u32,
+        width: (width * shape).round() as u32,
         height: video["height"].as_u64().unwrap_or(0) as u32,
         fps: fps.unwrap_or(30.),
         length: found["format"]["duration"].as_str().and_then(|d| d.parse().ok()).unwrap_or(0.),

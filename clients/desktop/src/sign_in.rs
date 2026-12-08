@@ -386,7 +386,7 @@ impl SignIn {
                         .absolute()
                         .inset_0()
                         .rounded(corner)
-                        .bg(gpui_kit::rgb(0x1B2128))
+                        .bg(gpui_kit::rgb(0x1A1A1A))
                         .opacity(ramp(0., 0.25))
                         .children(tunnel),
                 )

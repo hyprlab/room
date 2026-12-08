@@ -126,7 +126,7 @@ function speaker() {
 }
 
 function draw() {
-  g.fillStyle = "#13181E";
+  g.fillStyle = "#161616";
   g.fillRect(0, 0, WIDTH, HEIGHT);
   var screen = screenVideo();
   if (screen && ready(screen)) withScreen(screen);

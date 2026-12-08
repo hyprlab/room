@@ -16,6 +16,10 @@ impl MeetingView {
     /// Alt+S share, Alt+H chat, Alt+U participants, Alt+Y raise hand.
     fn shortcut(&mut self, ev: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         let keys = &ev.keystroke;
+        if keys.key == "escape" && self.pop.is_some() {
+            self.close_pop(cx);
+            return cx.stop_propagation();
+        }
         if self.phase != Phase::In || !keys.modifiers.alt || keys.modifiers.control || keys.modifiers.platform {
             return;
         }
@@ -49,7 +53,7 @@ impl Render for MeetingView {
         let body: AnyElement = match self.phase.clone() {
             Phase::In => {
                 let panel = self.panel_view(&p, window, cx);
-                let stage_w = w - if panel.is_some() { PANEL_W } else { 0. };
+                let stage_w = w - PANEL_W * self.panel_share();
                 div()
                     .size_full()
                     .flex()

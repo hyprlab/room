@@ -6,6 +6,24 @@ All notable changes to Room are documented here. The format follows
 
 ## Unreleased
 
+### Added
+- Desktop app: react to chat messages, in meetings and theaters: hover a message for a drawer of quick reactions, and click a reaction under it to add or take back yours
+- Desktop app: menus, lists, panels, dialogs and pages fade and slide into place instead of appearing at once, and menus close with a short fade
+
+### Changed
+- Room's colors are neutral greys instead of the slate that read as green, on the web and in the desktop app; hover and selection are grey, and the yellow is kept for the logo, the main button and what is chosen
+- Fewer dividing lines: the chat and participants panels, the meeting's bars, the sidebar and Settings are set apart by their shade instead
+- Web: the chat's reactions drawer slides out smoothly on hover with all six quick reactions, and new messages ease in
+- Desktop app: menus from the meeting's toolbar and top bar open centered on the button that opened them, with an arrow pointing at it, and stay inside the window
+- Desktop app: drop-down lists in Settings float over the page instead of pushing what is below them down
+- Desktop app: notices in a meeting are round pills at the foot of the stage, as GNOME's toasts
+- Desktop app: the New theater card on Home, and the other tiles there, lift smoothly when the pointer is over them
+
+### Fixed
+- Desktop app: a film or shared screen keeps its shape with black bars around it instead of growing past its frame and losing its foot; camera tiles stay centered the same way
+- Desktop app: a video file whose pixels aren't square, as on many DVDs, plays at the shape meant instead of squeezed
+- Web: a film or shared screen is fitted to its frame exactly, so phone browsers no longer stretch it or let it hang off the frame
+
 ## [1.3.0] — 2026-12-07
 
 ### Added

@@ -5,11 +5,12 @@
 //! Reactions and More, and Leave at the end.
 
 use gpui_kit::prelude::*;
-use gpui_kit::{Context, Div, FontWeight, Hsla, Pixels, Stateful, Window, div, px};
+use gpui_kit::{Context, Div, FontWeight, Hsla, Pixels, Stateful, div, px};
 
 use super::{MeetingView, Panel, Pop, View};
 use crate::chrome::WindowBar;
 use crate::palette::Palette;
+use crate::popover::anchor;
 use crate::ui::{icon, unbuilt};
 
 pub const TOP_H: f32 = 44.;
@@ -46,6 +47,8 @@ fn tbtn(p: &Palette, id: &'static str, glyph: &str, text: &str, ink: Hsla, badge
         .items_center()
         .justify_center()
         .gap(px(3.))
+        .relative()
+        .child(anchor(id))
         .cursor_pointer()
         .hover(|s| s.bg(gpui_kit::white().opacity(0.07)))
         .text_size(px(11.5))
@@ -64,26 +67,18 @@ fn caret(p: &Palette, id: &'static str) -> Stateful<Div> {
         .items_center()
         .justify_center()
         .cursor_pointer()
+        .relative()
+        .child(anchor(id))
         .hover(|s| s.bg(gpui_kit::white().opacity(0.07)))
         .child(icon("chevron-up", 14., p.muted))
 }
 
 impl MeetingView {
-    pub fn open_pop(&mut self, pop: Pop, window: &mut Window, cx: &mut Context<Self>) {
-        let at = window.mouse_position();
-        self.pop = if self.pop.as_ref().is_some_and(|(open, _)| *open == pop) { None } else { Some((pop, at)) };
-        cx.notify();
-    }
-
     pub fn toggle_panel(&mut self, panel: Panel, cx: &mut Context<Self>) {
-        self.panel = if self.panel == Some(panel) { None } else { Some(panel) };
-        if self.panel == Some(Panel::Chat) {
-            self.unread = 0;
-        }
+        self.set_panel(if self.panel == Some(panel) { None } else { Some(panel) }, cx);
         if self.panel == Some(Panel::People) && self.is_host() {
             self.load_waiting(cx);
         }
-        cx.notify();
     }
 
     pub fn timer(&self) -> String {
@@ -123,8 +118,10 @@ impl MeetingView {
             .rounded(px(8.))
             .cursor_pointer()
             .hover(|s| s.bg(gpui_kit::white().opacity(0.07)))
-            .on_click(cx.listener(|this, _, window, cx| this.open_pop(Pop::Info, window, cx)))
-            .child(icon("shield", 16., p.online))
+            .relative()
+            .child(anchor("info"))
+            .on_click(cx.listener(|this, _, window, cx| this.open_pop(Pop::Info, "info", window, cx)))
+            .child(icon("shield", 16., p.muted))
             .child(div().max_w(px(380.)).truncate().text_size(px(13.5)).font_weight(FontWeight::SEMIBOLD).child(topic));
         let view_name = if self.view == View::Gallery { "Gallery" } else { "Speaker" };
         let view = div()
@@ -138,7 +135,9 @@ impl MeetingView {
             .cursor_pointer()
             .hover(|s| s.bg(gpui_kit::white().opacity(0.07)))
             .text_size(px(13.))
-            .on_click(cx.listener(|this, _, window, cx| this.open_pop(Pop::View, window, cx)))
+            .relative()
+            .child(anchor("view"))
+            .on_click(cx.listener(|this, _, window, cx| this.open_pop(Pop::View, "view", window, cx)))
             .child(icon(if self.view == View::Gallery { "gallery" } else { "speaker" }, 17., p.ink))
             .child(view_name);
         let full = div()
@@ -158,8 +157,6 @@ impl MeetingView {
             .gap(px(10.))
             .bg(p.panel)
             .rounded_t(corner)
-            .border_b_1()
-            .border_color(p.line)
             .text_color(p.ink)
             .child(info)
             .when(self.is_theater(), |d| d.child(chip("film", "Theater", p.accent)))
@@ -200,12 +197,13 @@ impl MeetingView {
             .gap(px(2.))
             .child(mic_btn)
             .child(
-                caret(p, "caret-mic").on_click(cx.listener(|this, _, window, cx| this.open_pop(Pop::Mic, window, cx))),
+                caret(p, "caret-mic")
+                    .on_click(cx.listener(|this, _, window, cx| this.open_pop(Pop::Mic, "caret-mic", window, cx))),
             )
             .child(cam_btn)
             .child(
                 caret(p, "caret-cam")
-                    .on_click(cx.listener(|this, _, window, cx| this.open_pop(Pop::Camera, window, cx))),
+                    .on_click(cx.listener(|this, _, window, cx| this.open_pop(Pop::Camera, "caret-cam", window, cx))),
             )
     }
 
@@ -214,7 +212,7 @@ impl MeetingView {
         let waiting = (!self.waiting.is_empty() && self.is_host()).then(|| self.waiting.len().to_string());
         let unread = (self.unread > 0).then(|| self.unread.to_string());
         let sharing = self.call.as_ref().is_some_and(|c| c.sharing() || c.film().is_some());
-        let share_ink = if sharing { p.live } else { gpui_kit::rgb(0x3FB950).into() };
+        let share_ink = if sharing { p.live } else { p.ink };
         let middle = div()
             .flex_1()
             .flex()
@@ -222,10 +220,9 @@ impl MeetingView {
             .items_center()
             .gap(px(2.))
             .when(self.is_host(), |d| {
-                d.child(
-                    tbtn(p, "btn-security", "shield", "Security", p.ink, None)
-                        .on_click(cx.listener(|this, _, window, cx| this.open_pop(Pop::Security, window, cx))),
-                )
+                d.child(tbtn(p, "btn-security", "shield", "Security", p.ink, None).on_click(
+                    cx.listener(|this, _, window, cx| this.open_pop(Pop::Security, "btn-security", window, cx)),
+                ))
             })
             .child(
                 tbtn(p, "btn-people", "people", &format!("Participants {count}"), p.ink, waiting)
@@ -255,11 +252,11 @@ impl MeetingView {
             .child(unbuilt(tbtn(p, "btn-record", "record", "Record", p.ink, None)))
             .child(
                 tbtn(p, "btn-react", "smile", "Reactions", p.ink, None)
-                    .on_click(cx.listener(|this, _, window, cx| this.open_pop(Pop::React, window, cx))),
+                    .on_click(cx.listener(|this, _, window, cx| this.open_pop(Pop::React, "btn-react", window, cx))),
             )
             .child(
                 tbtn(p, "btn-more", "more", "More", p.ink, None)
-                    .on_click(cx.listener(|this, _, window, cx| this.open_pop(Pop::More, window, cx))),
+                    .on_click(cx.listener(|this, _, window, cx| this.open_pop(Pop::More, "btn-more", window, cx))),
             );
         let leave = div()
             .id("btn-leave")
@@ -271,11 +268,13 @@ impl MeetingView {
             .font_weight(FontWeight::BOLD)
             .text_size(px(14.))
             .cursor_pointer()
+            .relative()
+            .child(anchor("btn-leave"))
             .hover(|s| s.opacity(0.92))
             .on_click(cx.listener(|this, _, window, cx| {
                 // Ask first, unless Settings says not to; a host always has End to choose.
                 if this.choices.confirm_leave || this.is_host() {
-                    this.open_pop(Pop::Leave, window, cx)
+                    this.open_pop(Pop::Leave, "btn-leave", window, cx)
                 } else {
                     this.leave(false, window, cx)
                 }
@@ -290,8 +289,6 @@ impl MeetingView {
             .px(px(14.))
             .bg(p.panel)
             .rounded_b(corner)
-            .border_t_1()
-            .border_color(p.line)
             .text_color(p.ink)
             .child(self.av_buttons(p, cx))
             .child(middle)

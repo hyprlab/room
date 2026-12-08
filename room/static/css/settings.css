@@ -16,7 +16,7 @@
 
 .settings-nav {
   display: flex; flex-direction: column; min-height: 0;
-  background: var(--panel); border-right: 1px solid var(--line);
+  background: var(--panel);
   padding: 18px 12px 12px;
 }
 .settings-nav-head { display: flex; align-items: center; justify-content: space-between; flex: none; padding: 0 4px 12px 10px; }
@@ -29,13 +29,13 @@
 .settings-navitem { width: 100%; text-align: left; }
 .settings-navitem span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .settings-navitem-chev { display: none; }
-.settings-nav-foot { flex: none; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+.settings-nav-foot { flex: none; margin-top: 10px; padding-top: 10px; }
 .settings-nav-version { padding: 8px 10px 0; font-size: 11.5px; font-weight: 550; color: var(--faint); }
 
 .settings-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .settings-head {
   display: flex; align-items: center; gap: 8px; flex: none;
-  padding: 14px 14px 14px 26px; border-bottom: 1px solid var(--line);
+  padding: 14px 14px 14px 26px;
 }
 .settings-head-title { flex: 1; min-width: 0; font-size: 16px; font-weight: 750; letter-spacing: -0.02em; }
 .settings-back { display: none; margin-left: -8px; }
@@ -58,7 +58,7 @@
     padding-bottom: env(safe-area-inset-bottom);
   }
   .settings { grid-template-columns: minmax(0, 1fr); }
-  .settings-nav { border-right: 0; padding: 14px 12px 12px; }
+  .settings-nav { padding: 14px 12px 12px; }
   .settings-nav-close, .settings-back { display: inline-flex; }
   .settings-navitem { padding: 12px 10px; color: var(--ink); }
   .settings-navitem-chev { display: block; width: 16px; height: 16px; color: var(--faint); }

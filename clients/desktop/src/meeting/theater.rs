@@ -10,7 +10,7 @@ use std::collections::{HashMap, VecDeque};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, Context, Div, FontWeight, ImageSource, ObjectFit, SharedString, div, img, px};
+use gpui_kit::{AnyElement, Context, Div, FontWeight, SharedString, div, px};
 use room_core::call::Person;
 use serde_json::Value;
 
@@ -234,9 +234,7 @@ impl MeetingView {
         let bar_h = if sharer.is_some() { super::film_bar::BAR_H } else { 0. };
         let screen_h = h - strip_h - bar_h;
         let screen: AnyElement = match sharer.and_then(|s| self.image(&format!("{}:screen", s.identity))) {
-            Some(image) => {
-                img(ImageSource::Render(image)).size_full().object_fit(ObjectFit::Contain).into_any_element()
-            }
+            Some(image) => super::stage::fitted(image, w, screen_h),
             None if sharer.is_some() => self.waiting_for_picture(p),
             None => self.marquee(p, cx),
         };
@@ -304,7 +302,7 @@ impl MeetingView {
             .items_center()
             .justify_center()
             .p(px(24.))
-            .bg(gpui_kit::rgb(0x07090B))
+            .bg(gpui_kit::rgb(0x0A0A0A))
             .child(
                 div()
                     .max_w(px(540.))

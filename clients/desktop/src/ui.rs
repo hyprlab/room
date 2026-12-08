@@ -202,19 +202,10 @@ pub fn menu_heading(p: &Palette, text: impl Into<SharedString>) -> Div {
     label(p, text).px(px(10.)).pt(px(6.)).pb(px(4.))
 }
 
-/// The card a menu or popover is drawn on.
+/// The card a menu or popover is drawn on: no outline, as GNOME's, so its
+/// arrow joins it seamlessly; the shadow sets it apart.
 pub fn menu_panel(p: &Palette, width: f32) -> Div {
-    div()
-        .w(px(width))
-        .p(px(6.))
-        .rounded(px(12.))
-        .bg(p.surface)
-        .border_1()
-        .border_color(p.line_strong)
-        .shadow_lg()
-        .text_color(p.ink)
-        .flex()
-        .flex_col()
+    div().w(px(width)).p(px(6.)).rounded(px(14.)).bg(p.surface).shadow_lg().text_color(p.ink).flex().flex_col()
 }
 
 /// A row with a switch, which `toggle` turns over.
@@ -297,10 +288,13 @@ pub fn check(p: &Palette, id: impl Into<ElementId>, text: impl Into<SharedString
         .child(text.into())
 }
 
-/// A closed drop-down, as a field: what is chosen, and the arrow.
-pub fn select_box(p: &Palette, id: impl Into<ElementId>, text: impl Into<SharedString>, open: bool) -> Stateful<Div> {
+/// A drop-down's box, as a field: what is chosen, and the arrow. `key`
+/// names it, and its list opens under it (popover.rs).
+pub fn select_box(p: &Palette, key: &str, text: impl Into<SharedString>, open: bool) -> Stateful<Div> {
     div()
-        .id(id)
+        .id(ElementId::Name(SharedString::from(key.to_owned())))
+        .relative()
+        .child(crate::popover::anchor(key.to_owned()))
         .h(px(42.))
         .px(px(14.))
         .rounded(px(10.))

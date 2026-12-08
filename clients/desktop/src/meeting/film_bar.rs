@@ -67,7 +67,9 @@ impl MeetingView {
         };
         row.child(
             button(p, "film-react", "smile")
-                .on_click(cx.listener(|this, _, window, cx| this.open_pop(Pop::React, window, cx))),
+                .relative()
+                .child(crate::popover::anchor("film-react"))
+                .on_click(cx.listener(|this, _, window, cx| this.open_pop(Pop::React, "film-react", window, cx))),
         )
     }
 
@@ -133,7 +135,9 @@ impl MeetingView {
                 .hover(|s| s.bg(gpui_kit::white().opacity(0.12)))
                 .text_size(px(12.5))
                 .font_weight(FontWeight::BOLD)
-                .on_click(cx.listener(|this, _, window, cx| this.open_pop(Pop::Quality, window, cx)))
+                .relative()
+                .child(crate::popover::anchor("film-quality"))
+                .on_click(cx.listener(|this, _, window, cx| this.open_pop(Pop::Quality, "film-quality", window, cx)))
                 .child(quality),
         )
     }

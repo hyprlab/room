@@ -1,8 +1,9 @@
 # Design system
 
 The interface comes from Hyprfeed's "electric editorial" design: Inter
-everywhere, one theme, dark, in slates of the `#212830` family, and one
-accent color, yellow, spent sparingly. It is
+everywhere, one theme, dark, in neutral greys of the `#202020` family (as
+Flaq's dark theme), and one accent color, yellow, spent sparingly: hover and
+selection are neutral. It is
 hand-written in the stylesheets in `static/css/`, linked in a fixed order:
 `tokens` (the fonts and every token), `base` (the reset, type, icons and
 controls), `layout` (the shell), `records`, `overlays` (dialogs, the palette,
@@ -19,8 +20,11 @@ file's rules may override the ones before it. Icons are inline SVG, drawn by
   page, `--panel` for the sidebar and quiet containers, `--surface` for cards
   and dialogs, `--field` for inputs.
 - **Motion explains where something went.** The sheet rises in from below and
-  leaves through the top, toward the toast that confirms what happened. Every
+  leaves through the top, toward the toast that confirms what happened.
+  Menus fade in beside what opened them, nothing pops in or out. Every
   animation is off under `prefers-reduced-motion`.
+- **Few dividing lines.** Regions are told apart by their shade and spacing;
+  a rule appears only inside a menu, between its groups.
 - **Nothing shifts.** List rows keep their grid cells when a marker hides; the
   settings window keeps its size between sections; the scrollbar gutter is
   reserved so opening a dialog doesn't move the page.
@@ -35,11 +39,12 @@ in step.
 | Token | Use |
 | --- | --- |
 | `--accent`, `--accent-ink`, `--accent-glow` | The brand color, text on it, and its glow. The only brand values in the file. |
-| `--bg`, `--panel`, `--surface`, `--field` | The four surface levels |
+| `--bg`, `--panel`, `--surface`, `--field` | The four surface levels, neutral greys |
+| `--raised` | A surface under the pointer, opaque |
 | `--ink`, `--muted`, `--faint` | Text: primary, secondary, tertiary. Each reads at 4.5:1 or better (WCAG AA) on every surface; a new shade must too |
 | `--line`, `--line-strong` | Rules and borders |
-| `--wash` | The accent at low opacity: hover and active backgrounds |
-| `--selected`, `--hover` | The chosen row in the sidebar, settings and search, and a row under the pointer: the wash |
+| `--wash` | A neutral light at low opacity: quiet active backgrounds |
+| `--selected`, `--hover` | The chosen row in the sidebar, settings and search, and a row under the pointer: neutral, never the accent, which over grey reads as olive |
 | `--scrim` | Behind dialogs and the mobile sidebar |
 | `--danger` | Destructive actions and errors, light enough to read at 4.5:1 |
 | `--radius`, `--radius-sm` | 14px for cards and panels, 10px for controls |
@@ -47,8 +52,7 @@ in step.
 | `--sidebar-w`, `--topbar-h` | Shell dimensions |
 
 To rebrand, change the accent tokens in `tokens.css`: `--accent`,
-`--accent-ink`, `--accent-glow`, and `--wash`, which is the accent at low
-opacity. Then replace the logo: `static/img/logo-dark.svg`, and
+`--accent-ink` and `--accent-glow`. Then replace the logo: `static/img/logo-dark.svg`, and
 `logo-light.svg`, which only the README shows, on GitHub's light pages, the
 inline copy in `templates/partials/logo.html` (colored by
 `--logo`), the app icon `static/img/favicon.png` (and `favicon-32.png`, made

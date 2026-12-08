@@ -87,13 +87,14 @@ function fileBlock(f) {
 
 function tools(m) {
   var box = el("div", "msg-tools");
-  QUICK.slice(0, 3).forEach(function (emoji) {
+  QUICK.forEach(function (emoji) {
     var b = el("button", "", emoji);
     b.type = "button";
     b.title = "React " + emoji;
     b.addEventListener("click", function () { post("chat/" + m.id + "/react", { emoji: emoji }).catch(toastError); });
     box.appendChild(b);
   });
+  box.appendChild(el("span", "msg-tools-sep"));
   var reply = el("button", "", "↩");
   reply.type = "button";
   reply.title = "Reply";
@@ -146,7 +147,7 @@ function add(m) {
   messages.set(m.id, m);
   var stick = list.scrollHeight - list.scrollTop - list.clientHeight < 60;
   if (existing) existing.replaceWith(render(m));
-  else list.appendChild(render(m));
+  else list.appendChild(render(m)).classList.add("is-new");
   if (stick || m.from === M.me) list.scrollTop = list.scrollHeight;
 }
 

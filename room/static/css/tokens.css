@@ -32,28 +32,31 @@
 }
 
 :root {
-  /* Room has one theme, dark. Slate rather than black, from the #212830
-     family: lifted enough to read comfortably, with every text color still
-     at 5:1 or better on each surface. */
+  /* Room has one theme, dark, in neutral greys (as Flaq's dark theme):
+     lifted from black enough to read comfortably, with every text color
+     still at 5:1 or better on each surface. The accent is kept for the
+     mark, the main button and what is chosen; hover and selection are
+     neutral. */
   color-scheme: dark;
   --accent: #F7DF1E;
   --accent-ink: #171300;        /* text on the accent */
   --accent-glow: rgb(255 214 10 / .35);
   --logo: var(--accent);        /* static/img/logo-dark.svg */
-  --bg: #212830;
-  --panel: #1B2128;
-  --surface: #29313B;
-  --field: #1E252D;
-  --ink: #ECEFF2;
-  --muted: #B0B8C2;
-  --faint: #9AA4AF;
+  --bg: #202020;
+  --panel: #1A1A1A;
+  --surface: #292929;
+  --raised: #323232;            /* a surface under the pointer */
+  --field: #222222;
+  --ink: #ECECEC;
+  --muted: #B0B0B0;
+  --faint: #9A9A9A;
   --danger: #EC7A70;
-  --line: #343D48;
-  --line-strong: #45505D;
-  --wash: rgb(247 223 30 / .10);
-  --selected: var(--wash);
-  --hover: var(--wash);
-  --scrim: rgb(8 12 16 / .58);
+  --line: #373737;
+  --line-strong: #474747;
+  --wash: rgb(255 255 255 / .07);
+  --selected: rgb(255 255 255 / .09);
+  --hover: rgb(255 255 255 / .06);
+  --scrim: rgb(0 0 0 / .58);
   --font: "Inter", system-ui, -apple-system, sans-serif;
   --mono: ui-monospace, "SF Mono", Menlo, monospace;
   --radius: 14px;

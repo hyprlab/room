@@ -35,7 +35,7 @@
 .home-agenda { display: flex; flex-direction: column; gap: 6px; }
 .clock {
   padding: 22px 22px 18px; margin-bottom: 18px; border-radius: var(--radius);
-  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 22%, var(--surface)), var(--surface) 70%);
+  background: linear-gradient(135deg, var(--raised), var(--surface) 70%);
   border: 1px solid var(--line);
 }
 .clock-time { font-size: clamp(34px, 5vw, 46px); font-weight: 820; letter-spacing: -0.04em; line-height: 1.05; }

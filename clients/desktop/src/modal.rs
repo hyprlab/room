@@ -1,11 +1,14 @@
 //! A dialog over the window: a card on a dimmed layer, closed by Escape or
-//! a click outside it, as the web app's dialogs are.
+//! a click outside it, as the web app's dialogs are. The layer fades in and
+//! the card rises the last few pixels into place.
 
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Div, FocusHandle, FontWeight, KeyDownEvent, MouseButton, Pixels, SharedString, Window, div, px,
+    Animation, AnimationExt, AnyElement, App, Div, FocusHandle, FontWeight, KeyDownEvent, MouseButton, Pixels,
+    SharedString, Window, div, px,
 };
 
+use crate::motion::{SMOOTH, ease_out, pop_in};
 use crate::palette::Palette;
 use crate::ui::{clickable, icon};
 
@@ -48,8 +51,6 @@ pub fn dialog(
         .p(px(24.))
         .rounded(px(16.))
         .bg(p.surface)
-        .border_1()
-        .border_color(p.line)
         .shadow_lg()
         .text_color(p.ink)
         .flex()
@@ -81,6 +82,8 @@ pub fn layer(
         .p(px(24.))
         .occlude()
         .on_mouse_down(MouseButton::Left, move |_, window, cx| outside(window, cx))
-        .child(card);
-    on_escape(layer, focus, close).into_any_element()
+        .child(pop_in(card, "dialog-card"));
+    on_escape(layer, focus, close)
+        .with_animation("dialog-layer", Animation::new(SMOOTH).with_easing(ease_out), |el, t| el.opacity(t))
+        .into_any_element()
 }

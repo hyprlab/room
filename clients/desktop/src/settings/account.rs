@@ -11,7 +11,7 @@ use super::SettingsPage;
 use super::inputs::text;
 use crate::account_box::{fetch_picture, format_of};
 use crate::palette::Palette;
-use crate::ui::{avatar, field, ghost, hint, icon, label, primary, select_box, setting_label, text_box};
+use crate::ui::{avatar, field, ghost, hint, icon, label, menu_choice, primary, select_box, setting_label, text_box};
 
 impl SettingsPage {
     /// The account's picture, fetched to show it.
@@ -96,9 +96,9 @@ impl SettingsPage {
         let data = self.data.as_ref().expect("checked by the pane");
         let open = self.open == Some("timezone");
         let current = data.account.timezone.replace('_', " ");
-        let mut column = div().flex().flex_col().gap(px(7.)).child(label(p, "Timezone")).child(
+        let mut column = div().flex().flex_col().child(label(p, "Timezone").mb(px(7.))).child(
             select_box(p, "tz-select", current, open).on_click(cx.listener(move |this, _, window, cx| {
-                this.open = if open { None } else { Some("timezone") };
+                this.toggle_list("timezone", "tz-select", window, cx);
                 if !open {
                     let filter = this.inputs().tz_filter.clone();
                     filter.update(cx, |i, cx| i.focus(window, cx));
@@ -111,40 +111,23 @@ impl SettingsPage {
             let zones =
                 data.timezones.iter().filter(|z| filter.is_empty() || z.to_lowercase().contains(&filter)).take(200);
             let list =
-                div().id("tz-list").max_h(px(220.)).overflow_y_scroll().flex().flex_col().children(zones.map(|zone| {
+                div().id("tz-list").max_h(px(240.)).overflow_y_scroll().flex().flex_col().children(zones.map(|zone| {
                     let picked = zone.clone();
-                    div()
-                        .id(ElementId::Name(SharedString::from(format!("tz-{zone}"))))
-                        .px(px(10.))
-                        .py(px(6.))
-                        .rounded(px(7.))
-                        .text_size(px(14.))
-                        .cursor_pointer()
-                        .hover(|s| s.bg(p.hover))
-                        .when(*zone == data.account.timezone, |d| d.font_weight(FontWeight::BOLD))
-                        .on_click(cx.listener(move |this, _, _, cx| {
+                    let id = ElementId::Name(SharedString::from(format!("tz-{zone}")));
+                    menu_choice(p, id, zone.replace('_', " "), *zone == data.account.timezone).on_click(cx.listener(
+                        move |this, _, _, cx| {
                             this.open = None;
                             if let Some(data) = &mut this.data {
                                 data.account.timezone = picked.clone();
                             }
                             let body = json!({"timezone": picked});
                             this.post("/settings".into(), body, cx, |this, _, cx| this.say("Timezone saved.", cx));
-                        }))
-                        .child(zone.replace('_', " "))
+                        },
+                    ))
                 }));
-            column = column.child(
-                div()
-                    .p(px(6.))
-                    .rounded(px(10.))
-                    .border_1()
-                    .border_color(p.line_strong)
-                    .bg(p.surface)
-                    .flex()
-                    .flex_col()
-                    .gap(px(6.))
-                    .child(text_box(p, &self.inputs().tz_filter).h(px(36.)))
-                    .child(list),
-            );
+            let rows =
+                div().flex().flex_col().gap(px(6.)).child(text_box(p, &self.inputs().tz_filter).h(px(36.))).child(list);
+            column = column.children(self.list_pop(p, "timezone", rows, cx));
         }
         column
     }

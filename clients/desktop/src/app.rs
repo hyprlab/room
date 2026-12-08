@@ -6,7 +6,7 @@
 use std::sync::Arc;
 
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, Context, Entity, FocusHandle, FontWeight, Subscription, Window, div, px};
+use gpui_kit::{AnimationExt, AnyElement, Context, Entity, FocusHandle, FontWeight, Subscription, Window, div, px};
 use room_core::api::Server;
 use room_core::rt::io;
 
@@ -275,6 +275,19 @@ impl Render for RoomApp {
             (Some(page), _) => (page.clone().into_any_element(), false),
             (None, screen) => self.screen_view(screen, &p, cx),
         };
+        // Each screen fades in as it replaces another.
+        let name = match (&self.settings, &self.screen) {
+            (Some(_), _) => "settings",
+            (None, Screen::Loading) => "loading",
+            (None, Screen::Welcome) => "welcome",
+            (None, Screen::SignIn(_)) => "sign-in",
+            (None, Screen::Portal(_)) => "portal",
+        };
+        let main = div().size_full().flex().child(main).with_animation(
+            gpui_kit::SharedString::from(format!("screen-{name}")),
+            gpui_kit::Animation::new(crate::motion::SMOOTH).with_easing(crate::motion::ease_out),
+            |el, t| el.opacity(t),
+        );
         let bar = WindowBar::new().h(px(46.)).pr(px(6.));
         div()
             .relative()

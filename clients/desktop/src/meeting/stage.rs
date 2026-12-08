@@ -4,7 +4,9 @@
 //! and the rest in a strip above.
 
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, Context, Div, FontWeight, ImageSource, ObjectFit, SharedString, div, img, px};
+use std::sync::Arc;
+
+use gpui_kit::{AnyElement, Context, Div, FontWeight, ImageSource, ObjectFit, RenderImage, SharedString, div, img, px};
 use room_core::call::Person;
 
 use super::{MeetingView, View};
@@ -12,6 +14,23 @@ use crate::palette::Palette;
 use crate::ui::{avatar, icon};
 
 const GAP: f32 = 8.;
+
+/// A picture as large as fits in `w` by `h` at its own shape, centered, the
+/// rest black (letterboxed). Sized here, not left to the layout: GPUI gives
+/// an image its own aspect ratio, so one stretched to its box's width grew
+/// taller than the box and lost its foot.
+pub fn fitted(image: Arc<RenderImage>, w: f32, h: f32) -> AnyElement {
+    let size = image.size(0);
+    let (iw, ih) = (size.width.0.max(1) as f32, size.height.0.max(1) as f32);
+    let scale = (w / iw).min(h / ih).max(0.);
+    div()
+        .size_full()
+        .flex()
+        .items_center()
+        .justify_center()
+        .child(img(ImageSource::Render(image)).flex_none().w(px(iw * scale)).h(px(ih * scale)))
+        .into_any_element()
+}
 
 /// The tile size for `n` tiles in `w` by `h`: the columns that make them
 /// largest at 16:9.
@@ -73,7 +92,8 @@ impl MeetingView {
         let picture = person.camera.as_ref().and_then(|_| self.image(&format!("{}:cam", person.identity)));
         let face: AnyElement = match picture {
             Some(image) => img(ImageSource::Render(image))
-                .size_full()
+                .w(px(w - 4.))
+                .h(px(h - 4.))
                 .rounded(px(8.))
                 .object_fit(ObjectFit::Cover)
                 .into_any_element(),
@@ -190,10 +210,10 @@ impl MeetingView {
 
     fn share_view(&self, p: &Palette, sharer: &Person, w: f32, h: f32) -> Div {
         let picture = self.image(&format!("{}:screen", sharer.identity));
+        let side_w = if w > 900. { 220. } else { 0. };
+        let screen_w = if side_w > 0. { w - side_w - GAP } else { w };
         let screen: AnyElement = match picture {
-            Some(image) => {
-                img(ImageSource::Render(image)).size_full().object_fit(ObjectFit::Contain).into_any_element()
-            }
+            Some(image) => fitted(image, screen_w, h),
             None => div()
                 .size_full()
                 .flex()
@@ -203,7 +223,6 @@ impl MeetingView {
                 .child("Loading the shared screen…")
                 .into_any_element(),
         };
-        let side_w = if w > 900. { 220. } else { 0. };
         let side = div().w(px(side_w)).flex_none().flex().flex_col().gap(px(GAP)).children(
             self.tiles()
                 .into_iter()
@@ -289,28 +308,8 @@ impl MeetingView {
                     cx.notify();
                 })))
             })
-            .children(self.notice_stack(p))
+            .children(self.toasts(p))
             .children(self.ask_card(p, cx))
-    }
-
-    fn notice_stack(&self, p: &Palette) -> Option<Div> {
-        (!self.notices.is_empty()).then(|| {
-            div().absolute().top(px(10.)).left_0().right_0().flex().flex_col().items_center().gap(px(6.)).children(
-                self.notices.iter().map(|(text, _)| {
-                    div()
-                        .px(px(14.))
-                        .py(px(8.))
-                        .rounded(px(9.))
-                        .bg(p.surface)
-                        .border_1()
-                        .border_color(p.line_strong)
-                        .shadow_lg()
-                        .text_size(px(13.5))
-                        .font_weight(FontWeight::MEDIUM)
-                        .child(text.clone())
-                }),
-            )
-        })
     }
 
     /// The host asked me to unmute or start my video.

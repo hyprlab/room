@@ -7,10 +7,12 @@
 
 mod actions;
 mod bar;
+mod chat;
 mod choices;
 mod events;
 mod film_bar;
 mod menus;
+mod motion;
 mod panels;
 mod prejoin;
 mod render;
@@ -24,8 +26,8 @@ use std::time::Instant;
 use gpui_kit::component::input::InputState;
 use gpui_kit::component::slider::{SliderEvent, SliderState};
 use gpui_kit::{
-    AnyWindowHandle, App, AppContext, Bounds, Context, Entity, FocusHandle, Global, Pixels, Point, RenderImage,
-    Subscription, TitlebarOptions, Window, WindowBounds, WindowDecorations, WindowOptions, px, size,
+    AnyWindowHandle, App, AppContext, Bounds, Context, Entity, FocusHandle, Global, Pixels, RenderImage, Subscription,
+    TitlebarOptions, Window, WindowBounds, WindowDecorations, WindowOptions, px, size,
 };
 use room_core::api::Server;
 use room_core::call::{Call, Person};
@@ -36,6 +38,7 @@ use room_core::protocol::Meta;
 use room_core::rt::io;
 
 use self::choices::Choices;
+use crate::motion::Leaving;
 use crate::store::prefs;
 
 /// Which meeting to join, on which server, as whom.
@@ -73,8 +76,8 @@ pub enum Panel {
     Chat,
 }
 
-/// What opens over the meeting at a point: a toolbar button's menu, or the
-/// menu of someone in Participants.
+/// What opens over the meeting beside the control that opened it: a
+/// toolbar button's menu, or the menu of someone in Participants.
 #[derive(Clone, PartialEq)]
 pub enum Pop {
     Mic,
@@ -119,7 +122,15 @@ pub struct MeetingView {
     pub view: View,
     pub page: usize,
     pub panel: Option<Panel>,
-    pub pop: Option<(Pop, Point<Pixels>)>,
+    /// The open menu, and where its control is.
+    pub pop: Option<(Pop, Bounds<Pixels>)>,
+    /// The menu just closed, fading out.
+    pub pop_leaving: Option<Leaving<(Pop, Bounds<Pixels>)>>,
+    /// When the side panel began to slide in, and the one sliding out.
+    pub panel_since: Instant,
+    pub panel_leaving: Option<Leaving<Panel>>,
+    /// The chat message under the pointer, whose reactions drawer is out.
+    pub hovered_message: Option<i64>,
     pub chat: Vec<ChatMessage>,
     pub unread: usize,
     pub waiting: Vec<Waiting>,
@@ -230,6 +241,10 @@ impl MeetingView {
             page: 0,
             panel: None,
             pop: None,
+            pop_leaving: None,
+            panel_since: Instant::now(),
+            panel_leaving: None,
+            hovered_message: None,
             chat: Vec::new(),
             unread: 0,
             waiting: Vec::new(),
@@ -327,7 +342,7 @@ impl MeetingView {
                 let Ok(()) = this.update(cx, |this, cx| {
                     fast = this.is_theater();
                     let fresh = this.refresh_images(cx);
-                    let moving = fast && this.theater.step();
+                    let moving = (fast && this.theater.step()) | this.in_motion();
                     if second {
                         this.expire();
                         this.each_second();
@@ -353,11 +368,11 @@ impl MeetingView {
     }
 
     fn expire(&mut self) {
-        self.notices.retain(|(_, at)| at.elapsed().as_secs() < 6);
+        self.notices.retain(|(_, at)| at.elapsed() < motion::TOAST_LIFE);
         self.reactions.retain(|_, (_, at)| at.elapsed().as_secs() < 10);
     }
 
-    /// Shows a line at the top of the stage for a few seconds.
+    /// Shows a notice at the foot of the stage for a few seconds (motion.rs).
     pub fn say(&mut self, text: impl Into<String>, cx: &mut Context<Self>) {
         self.notices.push((text.into(), Instant::now()));
         if self.notices.len() > 3 {

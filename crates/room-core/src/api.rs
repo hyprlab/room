@@ -346,6 +346,16 @@ impl Server {
         let answer = self.post_value(&format!("/api/m/{code}/chat"), &json!({"to": to, "body": body})).await?;
         serde_json::from_value(answer["message"].clone()).map_err(|_| ApiError::NotRoom)
     }
+
+    /// Puts my `emoji` on a message, or takes it off when it is there.
+    pub async fn react_chat(&self, code: &str, id: i64, emoji: &str) -> ApiResult<Value> {
+        self.post_value(&format!("/api/m/{code}/chat/{id}/react"), &json!({"emoji": emoji})).await
+    }
+
+    /// Deletes a message: my own, or anyone's for a host.
+    pub async fn delete_chat(&self, code: &str, id: i64) -> ApiResult<Value> {
+        self.post_value(&format!("/api/m/{code}/chat/{id}/delete"), &json!({})).await
+    }
 }
 
 #[cfg(test)]

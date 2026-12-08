@@ -5,34 +5,53 @@
 
 use chrono::Local;
 use gpui_kit::prelude::*;
-use gpui_kit::{Context, Div, ElementId, FontWeight, SharedString, Stateful, div, px};
+use gpui_kit::{
+    AnyElement, App, ClickEvent, Context, Div, ElementId, FontWeight, Hsla, SharedString, Stateful, Window, div, px,
+};
 use room_core::models::Meeting;
 
+use crate::motion::ease_bg;
 use crate::palette::Palette;
 use crate::portal::{Portal, PortalEvent};
 use crate::ui::{card, clickable, icon, icon_button, label, tip};
 
+/// The shade a Home tile eases to under the pointer.
+fn lifted(p: &Palette, lit: bool) -> (Hsla, Hsla) {
+    if lit { (p.accent, p.accent.blend(gpui_kit::white().opacity(0.14))) } else { (p.surface, p.raised) }
+}
+
 impl Portal {
+    /// Notes the tile under the pointer, so it eases to its hover shade.
+    fn hover_tile(&self, id: &'static str, el: Stateful<Div>, cx: &mut Context<Self>) -> Stateful<Div> {
+        el.on_hover(cx.listener(move |this, over: &bool, _, cx| {
+            if *over {
+                this.hovered = Some(id);
+            } else if this.hovered == Some(id) {
+                this.hovered = None;
+            }
+            cx.notify();
+        }))
+    }
+
     fn tile(
         &self,
         p: &Palette,
         id: &'static str,
-        glyph: &str,
-        title: &str,
-        note: Option<&str>,
+        (glyph, title, note): (&str, &str, Option<&str>),
         lit: bool,
-    ) -> Stateful<Div> {
-        let (bg, ink, chip) =
-            if lit { (p.accent, p.accent_ink, p.accent_ink.opacity(0.08)) } else { (p.surface, p.ink, p.field) };
-        div()
+        click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let (ink, chip) = if lit { (p.accent_ink, p.accent_ink.opacity(0.08)) } else { (p.ink, p.field) };
+        let (rest, raised) = lifted(p, lit);
+        let tile = div()
             .id(id)
             .w(px(196.))
             .h(px(166.))
             .p(px(18.))
             .rounded(px(14.))
-            .bg(bg)
-            .when(!lit, |d| d.border_1().border_color(p.line).hover(|s| s.bg(p.hover)))
             .cursor_pointer()
+            .on_click(click)
             .flex()
             .flex_col()
             .text_color(ink)
@@ -50,18 +69,20 @@ impl Portal {
             .child(div().text_size(px(16.)).font_weight(FontWeight::BOLD).child(title.to_owned()))
             .children(note.map(|n| {
                 div().mt(px(10.)).text_size(px(12.5)).font_weight(FontWeight::SEMIBOLD).opacity(0.8).child(n.to_owned())
-            }))
+            }));
+        let on = self.hovered == Some(id);
+        ease_bg(self.hover_tile(id, tile, cx), SharedString::from(format!("{id}-shade")), on, rest, raised)
+            .into_any_element()
     }
 
     /// New theater: the width of two tiles, a meeting for watching a video
-    /// together, started now; or scheduled.
-    fn theater_tile(&self, p: &Palette, cx: &mut Context<Self>) -> Div {
-        div()
+    /// together, started now; or scheduled. The whole card lifts on hover.
+    fn theater_tile(&self, p: &Palette, cx: &mut Context<Self>) -> AnyElement {
+        let on = self.hovered == Some("tile-theater");
+        let card = div()
+            .id("theater-card")
             .w_full()
             .rounded(px(14.))
-            .bg(p.surface)
-            .border_1()
-            .border_color(p.line)
             .child(
                 div()
                     .id("tile-theater")
@@ -99,16 +120,21 @@ impl Portal {
             .child(
                 div()
                     .id("schedule-theater")
-                    .px(px(18.))
-                    .pb(px(14.))
+                    .mx(px(10.))
+                    .mb(px(8.))
+                    .px(px(8.))
+                    .py(px(5.))
+                    .rounded(px(8.))
                     .cursor_pointer()
                     .text_size(px(12.5))
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(p.muted)
-                    .hover(|s| s.text_color(p.ink))
+                    .hover(|s| s.text_color(p.ink).bg(p.hover))
                     .on_click(cx.listener(|this, _, _, cx| cx.emit(PortalEvent::ScheduleTheater(this.account.clone()))))
                     .child("Schedule a theater"),
-            )
+            );
+        let (rest, raised) = lifted(p, false);
+        ease_bg(self.hover_tile("tile-theater", card, cx), "tile-theater-shade", on, rest, raised).into_any_element()
     }
 
     fn tiles(&self, p: &Palette, cx: &mut Context<Self>) -> Div {
@@ -120,25 +146,42 @@ impl Portal {
             .gap(px(14.))
             .w(px(406.))
             .flex_none()
-            .child(
-                self.tile(p, "tile-new", "video", "New meeting", Some("Starts now, with its own link"), true)
-                    .on_click(cx.listener(|this, _, _, cx| this.new_meeting(cx))),
-            )
-            .child(
-                self.tile(p, "tile-join", "plus", "Join", None, false)
-                    .on_click(cx.listener(|_, _, _, cx| cx.emit(PortalEvent::Join(None)))),
-            )
-            .child(
-                self.tile(p, "tile-schedule", "calendar", "Schedule", Some("Or create with no set time"), false)
-                    .on_click(cx.listener(|this, _, _, cx| cx.emit(PortalEvent::Schedule(this.account.clone())))),
-            )
-            .child(self.tile(p, "tile-copy", "link", "Copy my room link", None, false).on_click(cx.listener(
-                move |this, _, _, cx| {
+            .child(self.tile(
+                p,
+                "tile-new",
+                ("video", "New meeting", Some("Starts now, with its own link")),
+                true,
+                cx.listener(|this, _, _, cx| this.new_meeting(cx)),
+                cx,
+            ))
+            .child(self.tile(
+                p,
+                "tile-join",
+                ("plus", "Join", None),
+                false,
+                cx.listener(|_, _, _, cx| cx.emit(PortalEvent::Join(None))),
+                cx,
+            ))
+            .child(self.tile(
+                p,
+                "tile-schedule",
+                ("calendar", "Schedule", Some("Or create with no set time")),
+                false,
+                cx.listener(|this, _, _, cx| cx.emit(PortalEvent::Schedule(this.account.clone()))),
+                cx,
+            ))
+            .child(self.tile(
+                p,
+                "tile-copy",
+                ("link", "Copy my room link", None),
+                false,
+                cx.listener(move |this, _, _, cx| {
                     if let Some(room) = &copy {
                         this.copy_link(room, cx);
                     }
-                },
-            )))
+                }),
+                cx,
+            ))
             .child(self.theater_tile(p, cx))
             .children(personal.map(|room| {
                 let started = room.clone();
@@ -167,7 +210,7 @@ impl Portal {
         let now = Local::now();
         let glow = gpui_kit::linear_gradient(
             110.,
-            gpui_kit::linear_color_stop(p.accent.opacity(0.16), 0.),
+            gpui_kit::linear_color_stop(p.raised, 0.),
             gpui_kit::linear_color_stop(p.surface, 1.),
         );
         card(p)
