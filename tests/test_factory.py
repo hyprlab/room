@@ -55,7 +55,8 @@ def test_the_globals_every_template_reads(app):
         out = render_template_string(
             "{{ app_name }}|{{ app_tagline }}|{{ app_version }}|{{ app_package }}|{{ source_url }}|"
             "{{ allow_registration }}|{{ turnstile_site_key }}|{{ csrf_token()|length }}|"
-            "{{ app_changelog()[0].version }}"
+            # Before the first stable, main's changelog has no release section.
+            "{{ app_changelog()[0].version if app_changelog() else app_version }}"
         )
     assert out == (
         f"Room|Self-hosted video meetings|{room.__version__}|room|"

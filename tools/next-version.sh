@@ -6,7 +6,9 @@
 #   tools/next-version.sh --why     # also list the commits that decided it
 #
 # The Conventional Commit types decide it: a "!" or a BREAKING CHANGE footer is
-# MAJOR, a feat is MINOR, anything else (fix, perf, ...) is PATCH. Commits that
+# MAJOR, a feat is MINOR, anything else (fix, perf, ...) is PATCH. Before the
+# first stable there is nothing to measure from: every release leads to 1.0.0,
+# so betas are 1.0.0-beta.N (main's version is 0.0.0 until then). Commits that
 # change nothing a user sees (docs, test, ci, style, chore, build, refactor)
 # do not force a release at all. docs/RELEASING.md has the judgment calls this
 # cannot make: a schema change an older version can't read is MAJOR however
@@ -54,7 +56,9 @@ while IFS=$'\x1f' read -r -d $'\x1e' subject body; do
     [ "$WHY" = 1 ] && [ "$this" != none ] && printf '  %-5s %s\n' "$this" "$subject" >&2
 done <<<"$log"
 
+[ -z "$last" ] && level=first
 case "$level" in
+    first) next="1.0.0" ;;
     major) next="$((MA + 1)).0.0" ;;
     minor) next="$MA.$((MI + 1)).0" ;;
     patch) next="$MA.$MI.$((PA + 1))" ;;

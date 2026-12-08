@@ -35,6 +35,12 @@ the newest `CHANGELOG.md` section must match it (`tools/check-docs.py`).
 
 ## Channels and cadence
 
+**Until the first stable, there are betas only.** The numbering started over
+on 2026-12-08: every earlier release, tag and Docker tag was removed, `main`
+carries `0.0.0`, and each "ship it to beta" publishes `1.0.0-beta.K`
+(`tools/next-version.sh` knows). The first stable is `1.0.0`, when the
+maintainer is satisfied; from then on the table below applies.
+
 | | Branch | Version | Docker tags | GitHub release |
 | --- | --- | --- | --- | --- |
 | Development | `main` | the last stable, plus `## Unreleased` in the changelog | none | none |
