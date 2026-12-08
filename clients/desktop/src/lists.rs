@@ -34,7 +34,6 @@ impl Portal {
                 .id(ElementId::Name(SharedString::from(format!("tab-{}", tab.key()))))
                 .px(px(14.))
                 .py(px(10.))
-                .cursor_pointer()
                 .text_size(px(14.))
                 .font_weight(if chosen { FontWeight::BOLD } else { FontWeight::MEDIUM })
                 .text_color(if chosen { p.ink } else { p.muted })
@@ -160,7 +159,11 @@ impl Portal {
         match &self.recordings {
             None => page.child(div().text_color(p.faint).child(self.error.clone().unwrap_or("Loading…".into()))),
             Some(list) if list.is_empty() => {
-                page.child(self.empty(p, "No recordings yet", "Recordings made in your meetings are kept here."))
+                page.child(self.empty(
+                    p,
+                    "No recordings here",
+                    "Meetings are end-to-end encrypted, so a recording is saved on the computer of the person who records it. Recordings made before then are listed here until you delete them.",
+                ))
             }
             Some(list) => {
                 for r in list.clone() {

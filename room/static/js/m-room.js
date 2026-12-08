@@ -1,10 +1,12 @@
 /* The connection to the meeting: joining LiveKit's room with the token the
- * server issued, turning LiveKit's events into the bus's, moving between
- * the main room and breakout rooms, and leaving. */
+ * server issued, encrypted end to end (m-e2ee.js), turning LiveKit's events
+ * into the bus's, moving between the main room and breakout rooms, and
+ * leaving. */
 import { Room, RoomEvent, DisconnectReason, Track } from "livekit-client";
 import { M, emit, post, fetchJson } from "./m-core.js";
 import { media, publishPreview, publishOptions } from "./m-media.js";
 import { local } from "./m-prefs.js";
+import { encryption, prepare, start } from "./m-e2ee.js";
 
 var leaving = false;
 var moving = false;
@@ -25,7 +27,9 @@ function newRoom() {
     stopLocalTrackOnUnpublish: false,
     publishDefaults: publishOptions(),
     audioOutput: local("speaker") ? { deviceId: local("speaker") } : undefined,
-    reconnectPolicy: undefined
+    reconnectPolicy: undefined,
+    // Media and data messages both: LiveKit encrypts each with my key.
+    encryption: encryption()
   });
 }
 
@@ -86,10 +90,14 @@ export function connect(info) {
   var room = newRoom();
   bind(room);
   M.roomName = info.room;
-  return room.connect(signalUrl(), info.token, { autoSubscribe: true }).then(function () {
+  return prepare().then(function () { return room.setE2EEEnabled(true); }).then(function () {
+    return room.connect(signalUrl(), info.token, { autoSubscribe: true });
+  }).then(function () {
     M.room = room;
     M.me = room.localParticipant.identity;
     setMeta(room.metadata);
+    return start();
+  }).then(function () {
     emit("connected");
     if (!room.canPlaybackAudio) emit("audio-blocked", true);
     post("presence", { here: true }).catch(function () {});

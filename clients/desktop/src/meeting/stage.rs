@@ -4,14 +4,33 @@
 //! and the rest in a strip above.
 
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, Context, Div, FontWeight, ImageSource, ObjectFit, SharedString, div, img, px};
+use std::sync::Arc;
+
+use gpui_kit::{AnyElement, Context, Div, FontWeight, ImageSource, ObjectFit, RenderImage, SharedString, div, img, px};
 use room_core::call::Person;
 
-use super::{MeetingView, View};
+use super::{MeetingView, Pop, View};
 use crate::palette::Palette;
 use crate::ui::{avatar, icon};
 
 const GAP: f32 = 8.;
+
+/// A picture as large as fits in `w` by `h` at its own shape, centered, the
+/// rest black (letterboxed). Sized here, not left to the layout: GPUI gives
+/// an image its own aspect ratio, so one stretched to its box's width grew
+/// taller than the box and lost its foot.
+pub fn fitted(image: Arc<RenderImage>, w: f32, h: f32) -> AnyElement {
+    let size = image.size(0);
+    let (iw, ih) = (size.width.0.max(1) as f32, size.height.0.max(1) as f32);
+    let scale = (w / iw).min(h / ih).max(0.);
+    div()
+        .size_full()
+        .flex()
+        .items_center()
+        .justify_center()
+        .child(img(ImageSource::Render(image)).flex_none().w(px(iw * scale)).h(px(ih * scale)))
+        .into_any_element()
+}
 
 /// The tile size for `n` tiles in `w` by `h`: the columns that make them
 /// largest at 16:9.
@@ -68,12 +87,13 @@ impl MeetingView {
             .or_else(|| self.people.first())
     }
 
-    pub fn tile(&self, p: &Palette, person: &Person, w: f32, h: f32) -> Div {
+    pub fn tile(&self, p: &Palette, person: &Person, w: f32, h: f32, cx: &Context<Self>) -> Div {
         let small = h < 140.;
         let picture = person.camera.as_ref().and_then(|_| self.image(&format!("{}:cam", person.identity)));
         let face: AnyElement = match picture {
             Some(image) => img(ImageSource::Render(image))
-                .size_full()
+                .w(px(w - 4.))
+                .h(px(h - 4.))
                 .rounded(px(8.))
                 .object_fit(ObjectFit::Cover)
                 .into_any_element(),
@@ -126,7 +146,7 @@ impl MeetingView {
             room_core::protocol::FEEDBACK.iter().find(|(v, ..)| *v == person.attrs.feedback).map(|(_, e, _)| {
                 crate::assets::emoji_fallback(div()).absolute().top(px(6.)).right(px(8.)).text_size(px(20.)).child(*e)
             });
-        div()
+        self.with_menu(div(), Pop::Person(person.identity.clone()), cx)
             .w(px(w))
             .h(px(h))
             .flex_none()
@@ -142,7 +162,7 @@ impl MeetingView {
             .children(reaction.or(feedback))
     }
 
-    fn gallery(&self, p: &Palette, w: f32, h: f32) -> Div {
+    fn gallery(&self, p: &Palette, w: f32, h: f32, cx: &Context<Self>) -> Div {
         let tiles = self.tiles();
         let page = self.page_of(&tiles);
         let (cols, tw, th) = fit(page.len(), w, h);
@@ -153,13 +173,13 @@ impl MeetingView {
                     .flex()
                     .justify_center()
                     .gap(px(GAP))
-                    .children(row.iter().map(|person| self.tile(p, person, tw, th)))
+                    .children(row.iter().map(|person| self.tile(p, person, tw, th, cx)))
             })
             .collect();
         div().size_full().flex().flex_col().justify_center().gap(px(GAP)).children(rows)
     }
 
-    fn speaker_view(&self, p: &Palette, w: f32, h: f32) -> Div {
+    fn speaker_view(&self, p: &Palette, w: f32, h: f32, cx: &Context<Self>) -> Div {
         let main = self.speaker();
         let others: Vec<&Person> = self
             .tiles()
@@ -172,7 +192,7 @@ impl MeetingView {
             .flex()
             .justify_center()
             .gap(px(GAP))
-            .children(others.iter().take(fits).map(|t| self.tile(p, t, strip_h * 16. / 9., strip_h)));
+            .children(others.iter().take(fits).map(|t| self.tile(p, t, strip_h * 16. / 9., strip_h, cx)));
         let (mw, mh) = {
             let room_h = h - strip_h - if strip_h > 0. { GAP } else { 0. };
             let mw = w.min(room_h * 16. / 9.);
@@ -185,15 +205,15 @@ impl MeetingView {
             .items_center()
             .gap(px(GAP))
             .when(strip_h > 0., |d| d.child(strip))
-            .child(div().flex_1().flex().items_center().children(main.map(|m| self.tile(p, m, mw, mh))))
+            .child(div().flex_1().flex().items_center().children(main.map(|m| self.tile(p, m, mw, mh, cx))))
     }
 
-    fn share_view(&self, p: &Palette, sharer: &Person, w: f32, h: f32) -> Div {
+    fn share_view(&self, p: &Palette, sharer: &Person, w: f32, h: f32, cx: &Context<Self>) -> Div {
         let picture = self.image(&format!("{}:screen", sharer.identity));
+        let side_w = if w > 900. { 220. } else { 0. };
+        let screen_w = if side_w > 0. { w - side_w - GAP } else { w };
         let screen: AnyElement = match picture {
-            Some(image) => {
-                img(ImageSource::Render(image)).size_full().object_fit(ObjectFit::Contain).into_any_element()
-            }
+            Some(image) => fitted(image, screen_w, h),
             None => div()
                 .size_full()
                 .flex()
@@ -203,12 +223,11 @@ impl MeetingView {
                 .child("Loading the shared screen…")
                 .into_any_element(),
         };
-        let side_w = if w > 900. { 220. } else { 0. };
         let side = div().w(px(side_w)).flex_none().flex().flex_col().gap(px(GAP)).children(
             self.tiles()
                 .into_iter()
                 .take(((h + GAP) / (side_w * 9. / 16. + GAP)).max(1.) as usize)
-                .map(|t| self.tile(p, t, side_w, side_w * 9. / 16.)),
+                .map(|t| self.tile(p, t, side_w, side_w * 9. / 16., cx)),
         );
         div()
             .size_full()
@@ -247,9 +266,9 @@ impl MeetingView {
         let (iw, ih) = (w - 2. * pad, h - 2. * pad);
         let body = match (self.sharer(), self.view) {
             _ if self.is_theater() => self.theater_stage(p, iw, ih, cx),
-            (Some(sharer), _) => self.share_view(p, sharer, iw, ih),
-            (None, View::Speaker) => self.speaker_view(p, iw, ih),
-            (None, View::Gallery) => self.gallery(p, iw, ih),
+            (Some(sharer), _) => self.share_view(p, sharer, iw, ih, cx),
+            (None, View::Speaker) => self.speaker_view(p, iw, ih, cx),
+            (None, View::Gallery) => self.gallery(p, iw, ih, cx),
         };
         let pages = self.pages();
         let arrow = |id: &'static str, glyph: &'static str, left: bool| {
@@ -265,11 +284,10 @@ impl MeetingView {
                 .flex()
                 .items_center()
                 .justify_center()
-                .cursor_pointer()
                 .child(icon(glyph, 22., gpui_kit::white()))
         };
         let gallery_pages = self.sharer().is_none() && self.view == View::Gallery && pages > 1;
-        div()
+        self.with_menu(div(), Pop::Stage, cx)
             .relative()
             .w(px(w))
             .h(px(h))
@@ -289,28 +307,8 @@ impl MeetingView {
                     cx.notify();
                 })))
             })
-            .children(self.notice_stack(p))
+            .children(self.toasts(p))
             .children(self.ask_card(p, cx))
-    }
-
-    fn notice_stack(&self, p: &Palette) -> Option<Div> {
-        (!self.notices.is_empty()).then(|| {
-            div().absolute().top(px(10.)).left_0().right_0().flex().flex_col().items_center().gap(px(6.)).children(
-                self.notices.iter().map(|(text, _)| {
-                    div()
-                        .px(px(14.))
-                        .py(px(8.))
-                        .rounded(px(9.))
-                        .bg(p.surface)
-                        .border_1()
-                        .border_color(p.line_strong)
-                        .shadow_lg()
-                        .text_size(px(13.5))
-                        .font_weight(FontWeight::MEDIUM)
-                        .child(text.clone())
-                }),
-            )
-        })
     }
 
     /// The host asked me to unmute or start my video.

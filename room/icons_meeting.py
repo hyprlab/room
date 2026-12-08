@@ -3,6 +3,9 @@ same 24px grid and stroke as icons.py, which merges this table into its own."""
 
 # fmt: off
 MEETING_PATHS = {
+    "reply": '<path d="M9.5 6 4 11.5 9.5 17M4.5 11.5H14a6 6 0 0 1 6 6v1"/>',
+    "smile-plus": '<path d="M20.4 11A8.5 8.5 0 1 1 13 3.6M8.5 14.5a4.5 4.5 0 0 0 7 0M9.2 9.5v.1M14.8 9.5v.1M18.5 2.5v6M15.5 5.5h6"/>',
+    "sidebar": '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M14.5 4.5v15"/>',
     "mic": '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/>',
     "mic-off": '<path d="M15 9.5V6a3 3 0 0 0-5.7-1.3M9 9v2a3 3 0 0 0 4.6 2.5M5.5 11a6.5 6.5 0 0 0 10.4 5.2M18.5 11a6.4 6.4 0 0 1-.6 2.7M12 17.5V21M8.5 21h7M3.5 3.5l17 17"/>',
     "video": '<rect x="3" y="6" width="12.5" height="12" rx="2.5"/><path d="m15.5 10.5 5-3v9l-5-3"/>',

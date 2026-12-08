@@ -7,6 +7,7 @@ import { local, pref, setPref } from "./m-prefs.js";
 import { join, leave, park } from "./m-room.js";
 import { setBusy } from "./api.js";
 import { formError } from "./dom.js";
+import { supported } from "./m-e2ee.js";
 
 var $ = function (id) { return document.getElementById(id); };
 var screens = ["prejoin", "lobby", "mtg", "ended"];
@@ -73,13 +74,14 @@ function handle(answer) {
 function requestJoin() {
   var name = $("pj-name").value.trim();
   local("name", name);
-  return post("join", { name: name, pwd: $("pj-pwd").value.trim() }).then(handle);
+  return post("join", { name: name, pwd: $("pj-pwd").value.trim(), e2ee: 1 }).then(handle);
 }
 
 function submit(e) {
   if (e) e.preventDefault();
   var btn = $("pj-join");
   if (!$("pj-name").value.trim()) { errorText("Enter your name to join."); $("pj-name").focus(); return; }
+  if (!supported()) { errorText(unsupported()); return; }
   errorText(null);
   setBusy(btn, true);
   if (pref("always_preview") === $("pj-skip").checked) setPref("always_preview", !$("pj-skip").checked);
@@ -88,6 +90,13 @@ function submit(e) {
     errorText(err.message);
     if (/passcode/i.test(err.message)) { $("pj-pwd-field").hidden = false; $("pj-pwd").focus(); }
   }).finally(function () { setBusy(btn, false); });
+}
+
+// Every meeting is end-to-end encrypted, which needs a secure page and a
+// browser that can encrypt each frame.
+function unsupported() {
+  if (!window.isSecureContext) return "This meeting is end-to-end encrypted, which needs a secure connection. Open the link with https://.";
+  return "This browser can't join end-to-end encrypted meetings. Use a current Chrome, Edge, Firefox or Safari, or the Room app.";
 }
 
 var ENDED = {

@@ -1,0 +1,140 @@
+name: ARM builds
+
+# The desktop app for ARM computers, Linux and Windows, built from a release
+# tag on GitHub's ARM runners, since none of the machines that build the
+# x86_64 files is ARM (tools/build-desktop.sh, build-windows.sh). Each is
+# then installed and started on the runner, the one test it gets on ARM.
+# tools/fetch-arm.sh waits for this run and takes its two files for the
+# release (docs/RELEASING.md).
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Tag or branch to build
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    name: Linux AppImage (aarch64)
+    runs-on: ubuntu-22.04-arm
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+      - name: Build the AppImage
+        run: clients/desktop/packaging/linux/build-appimage.sh
+      - name: Start it
+        run: |
+          app="$(ls clients/desktop/dist/Room-*-aarch64.AppImage)"
+          file "$app"
+          clients/desktop/packaging/linux/try-appimage.sh "$app" linux-aarch64
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-aarch64
+          path: clients/desktop/dist/Room-*-aarch64.AppImage
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: linux-aarch64-screenshot
+          path: |
+            linux-aarch64.png
+            linux-aarch64.log
+          if-no-files-found: ignore
+
+  ffmpeg-windows:
+    name: FFmpeg for Windows (ARM64)
+    runs-on: ubuntu-22.04-arm
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+      - name: Cross-compile it with llvm-mingw
+        run: |
+          P=clients/desktop/packaging
+          E="$(command -v podman || command -v docker)"
+          $E build -q -t room-desktop-build -f $P/linux/Containerfile $P/linux >/dev/null
+          $E run --rm -v "$PWD:/w:Z" room-desktop-build sh /w/$P/ffmpeg/build.sh windows-arm64 /w/ffmpeg
+          file ffmpeg/*.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ffmpeg-windows-aarch64
+          path: ffmpeg/
+          if-no-files-found: error
+          retention-days: 1
+
+  windows:
+    name: Windows installer (ARM64)
+    needs: ffmpeg-windows
+    runs-on: windows-11-arm
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: ffmpeg-windows-aarch64
+          path: clients/desktop/packaging/windows/ffmpeg
+      - name: Rust, for ARM64
+        shell: pwsh
+        run: |
+          if (-not (Get-Command rustup -ErrorAction SilentlyContinue)) {
+            Invoke-WebRequest https://static.rust-lang.org/rustup/dist/aarch64-pc-windows-msvc/rustup-init.exe -OutFile rustup-init.exe
+            ./rustup-init.exe -y --profile minimal --default-toolchain stable
+            "$env:USERPROFILE\.cargo\bin" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
+          }
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: WiX
+        shell: pwsh
+        run: dotnet tool install --global wix --version 5.0.2
+      - name: Build the installer
+        shell: pwsh
+        run: |
+          rustc -vV
+          ./clients/desktop/packaging/windows/build-msi.ps1
+      - name: Install it and start it
+        shell: pwsh
+        run: |
+          $Msi = (Get-ChildItem clients/desktop/dist/Room-*-aarch64.msi).FullName
+          $p = Start-Process msiexec -ArgumentList "/i", "`"$Msi`"", "/qn", "/l*v", "msi.log" -Wait -PassThru
+          if ($p.ExitCode) { Get-Content msi.log -Tail 40; throw "The installer failed: $($p.ExitCode)" }
+          $Dir = "$env:LOCALAPPDATA\Programs\Room"
+          & "$Dir\ffmpeg.exe" -hide_banner -version | Select-Object -First 1
+          $env:ROOM_LOG = "$PWD\windows-aarch64.log"; $env:ROOM_LOG_LEVEL = "info"
+          $App = Start-Process "$Dir\room.exe" -PassThru
+          Start-Sleep 30
+          $App.Refresh()
+          "Window: '$($App.MainWindowTitle)' ($($App.MainWindowHandle))"
+          Get-Content windows-aarch64.log -ErrorAction SilentlyContinue | Select-String -Pattern "gpui|error|warn|panic" | Select-Object -First 40
+          if ($App.HasExited) { throw "room.exe exited with $($App.ExitCode)" }
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+          [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+          $bmp.Save("$PWD\windows-aarch64.png")
+          Stop-Process -Id $App.Id
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-aarch64
+          path: clients/desktop/dist/Room-*-aarch64.msi
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-aarch64-screenshot
+          path: |
+            windows-aarch64.png
+            windows-aarch64.log
+          if-no-files-found: ignore

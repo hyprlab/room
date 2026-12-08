@@ -1,5 +1,7 @@
-# Builds Room-<version>-x86_64.msi in clients/desktop/dist on Windows: the
-# app in release mode, then the installer (room.wxs) with WiX 5.
+# Builds Room-<version>-<arch>.msi in clients/desktop/dist on Windows: the
+# app in release mode, then the installer (room.wxs) with WiX 5, for the
+# processor Rust builds for here: x86_64 on the ThinkPad, aarch64 on
+# GitHub's ARM runner (arm.yml).
 #
 #   powershell -ExecutionPolicy Bypass -File clients\desktop\packaging\windows\build-msi.ps1
 #
@@ -23,6 +25,10 @@ foreach ($Part in "ffmpeg.exe", "ffprobe.exe", "LICENSE-ffmpeg.txt", "LICENSE-da
     if (-not (Test-Path "$Ffmpeg\$Part")) { throw "FFmpeg is missing ($Ffmpeg\$Part): run clients/desktop/packaging/ffmpeg/windows.sh" }
 }
 
+# The processor: Rust's host, and WiX's name for it.
+$Arch = if ((rustc -vV) -match "^host: aarch64") { "aarch64" } else { "x86_64" }
+$WixArch = @{ x86_64 = "x64"; aarch64 = "arm64" }[$Arch]
+
 Push-Location $Repo
 try {
     # Through cmd, which joins cargo's progress (on stderr) to its output:
@@ -31,12 +37,12 @@ try {
     if ($LASTEXITCODE) { throw "cargo build failed" }
     $Target = if ($env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR } else { "$Repo\target" }
     New-Item -ItemType Directory -Force "$Desktop\dist" | Out-Null
-    $Msi = "$Desktop\dist\Room-$Version-x86_64.msi"
-    & $Wix build "$Here\room.wxs" -arch x64 -o $Msi `
+    $Msi = "$Desktop\dist\Room-$Version-$Arch.msi"
+    & $Wix build "$Here\room.wxs" -arch $WixArch -o $Msi `
         -d "Version=$Version" -d "MsiVersion=$MsiVersion" `
         -d "Exe=$Target\release\room.exe" -d "Icon=$Here\org.hyprlab.Room.ico" -d "Ffmpeg=$Ffmpeg"
     if ($LASTEXITCODE) { throw "wix build failed" }
-    Remove-Item "$Desktop\dist\Room-$Version-x86_64.wixpdb" -ErrorAction SilentlyContinue
+    Remove-Item "$Desktop\dist\Room-$Version-$Arch.wixpdb" -ErrorAction SilentlyContinue
     $Msi
 } finally {
     Pop-Location

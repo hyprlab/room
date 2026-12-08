@@ -8,7 +8,8 @@
       <dt>Host</dt><dd id="info-host">{{ meeting.host.display_name }}</dd>
       <dt>Passcode</dt><dd id="info-passcode">{{ "Not needed" if not meeting.passcode else "Included in the link" }}</dd>
       <dt>Invite link</dt><dd class="facts-link" id="info-link"></dd>
-      <dt>Media</dt><dd>Encrypted in transit (DTLS-SRTP), through this server only</dd>
+      <dt>Encryption</dt><dd>End-to-end: audio, video, chat and files are sealed on each person's computer, and this server can't open them</dd>
+      <dt>Security code</dt><dd><span class="security-code" id="info-code"></span><span class="hint">Everyone in the meeting sees the same code. Compare it aloud: if someone's differs, someone may be listening in.</span></dd>
     </dl>
     <div class="row-actions">
       <button type="button" class="btn btn--primary" id="info-copy-link">{{ icon("copy") }}Copy invite link</button>

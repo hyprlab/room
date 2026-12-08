@@ -1,6 +1,8 @@
-/* The transcript panel: what has been said with captions on, saved lines
- * first and new ones as they come, with a search and a download. */
-import { M, on, el, fetchJson } from "./m-core.js";
+/* The transcript panel: what has been said with captions on since I joined,
+ * kept on this computer only (meetings are end-to-end encrypted), with a
+ * search and a download. */
+import { M, on, el } from "./m-core.js";
+import { saveBlob } from "./dom.js";
 
 var sec = document.getElementById("sec-transcript");
 var search = el("input", "panel-search");
@@ -16,7 +18,6 @@ foot.appendChild(save);
 sec.append(searchRow, list, foot);
 
 var lines = [];   // {name, text, at}
-var loaded = false;
 
 function matches(line) {
   var q = search.value.trim().toLowerCase();
@@ -52,35 +53,12 @@ export function addLine(name, text) {
   draw();
 }
 
-function load() {
-  return fetchJson("transcript").then(function (r) {
-    var live = lines.filter(function (l) { return !l.saved; });
-    lines = r.lines.map(function (l) { return { name: l.name, text: l.text, at: l.at, saved: true }; });
-    // Lines that arrived as data and are also saved show once.
-    var seen = new Set(lines.map(function (l) { return l.name + "\u0000" + l.text; }));
-    live.forEach(function (l) { if (!seen.has(l.name + "\u0000" + l.text)) lines.push(l); });
-    loaded = true;
-    draw();
-  }).catch(function () {});
-}
-
 save.addEventListener("click", function () {
   var text = lines.map(function (l) {
     return new Date(l.at).toLocaleTimeString() + " " + l.name + ": " + l.text;
   }).join("\n") + "\n";
-  var a = el("a");
-  a.href = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
-  a.download = "transcript-" + M.cfg.code + ".txt";
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+  saveBlob(new Blob([text], { type: "text/plain" }), "transcript-" + M.cfg.code + ".txt");
 });
 search.addEventListener("input", draw);
 
-on("panel", function (name) {
-  if (name !== "transcript") return;
-  if (!loaded) load();
-  else draw();
-});
-on("connected", function () { loaded = false; lines = []; });
+on("panel", function (name) { if (name === "transcript") draw(); });

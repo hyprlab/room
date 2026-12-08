@@ -1,36 +1,58 @@
-"""Recording in the browser, uploaded as it goes; the recordings page;
-captions kept as the transcript."""
+"""Recording on the recording person's computer: the server only shows
+everyone that it is happening. Recordings uploaded before meetings were
+end-to-end encrypted stay on the recordings page until deleted."""
 
 import pytest
+
+from room.meeting_models import MeetingSession, Recording
+from room.models import db
+from room.recordings import file_of
 
 from .test_join import set_state
 from .test_moderation import published, state
 
 
-def record(person, chunks=(b"abc", b"defg"), mime="video/webm;codecs=vp9"):
-    begun = person.api("recording", {"mime": mime})
-    token = begun.get_json()["id"]
-    for n, data in enumerate(chunks):
-        person.client.post(
-            f"/api/m/{person.code}/recording/{token}/chunk?t={n + 1}",
-            data=data,
-            headers={"X-CSRF": person.token, "Content-Type": "application/octet-stream"},
+def uploaded_before(app, data=b"12345", mime="video/mp4") -> str:
+    """A recording as versions before encryption kept one."""
+    with app.app_context():
+        live = MeetingSession.query.first()
+        rec = Recording(
+            meeting_id=live.meeting_id, session_id=live.id, by_identity="x", by_name="Ada", mime=mime
         )
-    person.api(f"recording/{token}/stop")
-    return token
+        db.session.add(rec)
+        db.session.commit()
+        file_of(rec).write_bytes(data)
+        return rec.token
 
 
-def test_recording_a_meeting(app, client, host, lk):
-    token = host.api("recording", {"mime": "video/mp4"}).get_json()["id"]
+def test_recording_shows_everyone(app, host, lk):
+    assert host.api("recording", {"on": True}).get_json() == {"ok": True}
     assert state(app)["recording"] == {host.identity: "Ada"}
     assert published(lk)["state"]["recording"] == {host.identity: "Ada"}
-    host.client.post(
-        f"/api/m/{host.code}/recording/{token}/chunk?t=4",
-        data=b"12345",
-        headers={"X-CSRF": host.token},
-    )
-    host.api(f"recording/{token}/stop")
+    host.api("recording", {"on": False})
     assert state(app)["recording"] == {}
+
+
+def test_nothing_is_uploaded(app, host):
+    host.api("recording", {"on": True})
+    assert host.api("recording/x/chunk").status_code == 404
+    assert list((app.config["DATA_DIR"] / "recordings").glob("*")) == []
+
+
+def test_participants_need_permission(app, host, guest):
+    bo = guest("Bo")
+    resp = bo.api("recording", {"on": True})
+    assert resp.status_code == 403 and resp.get_json() == {"error": "Ask the host for permission to record."}
+    assert bo.api("recording", {"on": False}).status_code == 200
+    host.do("allow", target=bo.identity, what="record", value=True)
+    assert bo.api("recording", {"on": True}).status_code == 200
+    cy = guest("Cy")
+    set_state(app, record="all")
+    assert cy.api("recording", {"on": True}).status_code == 200
+
+
+def test_a_recording_from_before(app, client, host):
+    token = uploaded_before(app)
     page = client.get("/recordings").data.decode()
     assert f"/recordings/{token}.mp4" in page and "Standup" in page
     played = client.get(f"/recordings/{token}.mp4")
@@ -39,44 +61,21 @@ def test_recording_a_meeting(app, client, host, lk):
     assert "attachment" in saved.headers["Content-Disposition"]
 
 
-def test_an_unknown_kind_records_as_webm(app, client, host):
-    token = record(host, mime="video/avi")
-    assert client.get(f"/recordings/{token}.webm").data == b"abcdefg"
-
-
-def test_participants_need_permission(app, host, guest):
-    bo = guest("Bo")
-    resp = bo.api("recording")
-    assert resp.status_code == 403 and resp.get_json() == {"error": "Ask the host for permission to record."}
-    host.do("allow", target=bo.identity, what="record", value=True)
-    assert bo.api("recording").status_code == 200
-    cy = guest("Cy")
-    set_state(app, record="all")
-    assert cy.api("recording").status_code == 200
-
-
-def test_only_the_recorder_adds_to_a_recording(app, host, guest):
-    token = host.api("recording").get_json()["id"]
-    set_state(app, record="all")
-    bo = guest("Bo")
-    assert bo.api(f"recording/{token}/stop").status_code == 404
-
-
 def test_deleting_a_recording(app, client, post, host):
-    token = record(host)
+    token = uploaded_before(app, mime="video/webm")
     assert post(f"/recordings/{token}/delete").get_json() == {"ok": True}
     assert client.get(f"/recordings/{token}.webm").status_code == 404
 
 
 def test_a_recording_whose_file_is_gone(app, client, host):
-    token = record(host)
+    token = uploaded_before(app, mime="video/webm")
     for path in (app.config["DATA_DIR"] / "recordings").iterdir():
         path.unlink()
     assert client.get(f"/recordings/{token}.webm").status_code == 404
 
 
 def test_recordings_are_the_hosts(app, host, second_user):
-    token = record(host)
+    token = uploaded_before(app, mime="video/webm")
     other, csrf = second_user
     assert other.get(f"/recordings/{token}.webm").status_code == 404
     assert other.post(f"/recordings/{token}/delete", headers={"X-CSRF": csrf}).status_code == 404
@@ -84,16 +83,11 @@ def test_recordings_are_the_hosts(app, host, second_user):
 
 
 def test_the_recordings_page_when_empty(client, admin):
-    assert "No recordings yet" in client.get("/recordings").data.decode()
+    assert "No recordings" in client.get("/recordings").data.decode()
 
 
-def test_captions_make_the_transcript(app, host, guest):
-    bo = guest("Bo")
-    assert bo.api("transcript", {"text": "  Hello everyone "}).get_json() == {"ok": True}
-    host.api("transcript", {"text": "Welcome"})
-    lines = host.get("transcript").get_json()["lines"]
-    assert [(ln["name"], ln["text"]) for ln in lines] == [("Bo", "Hello everyone"), ("Ada", "Welcome")]
-    assert bo.api("transcript", {"text": " "}).status_code == 400
+def test_no_transcript_on_the_server(host):
+    assert host.api("transcript", {"text": "hello"}).status_code in (404, 405)
 
 
 @pytest.mark.parametrize("url", ["/recordings/nothing.webm", "/recordings/nothing/delete"])

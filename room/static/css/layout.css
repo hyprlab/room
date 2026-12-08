@@ -6,7 +6,7 @@
 .sidebar {
   position: sticky; top: 0; height: 100dvh;
   display: flex; flex-direction: column;
-  background: var(--panel); border-right: 1px solid var(--line);
+  background: var(--panel);
   padding: 18px 14px 14px;
   overflow: hidden;
 }
@@ -62,7 +62,7 @@
 
 .sidebar-foot {
   display: flex; align-items: center; gap: 4px; flex: none;
-  padding: 12px 6px 0; border-top: 1px solid var(--line);
+  padding: 12px 6px 0;
 }
 .user {
   display: flex; align-items: center; gap: 9px; flex: 1; min-width: 0;
@@ -91,7 +91,7 @@
   background: color-mix(in srgb, var(--bg) 82%, transparent);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid transparent; /* kept for --topbar-h; no rule shows */
 }
 .topbar-menu { display: none; }
 .context-title {

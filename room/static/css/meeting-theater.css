@@ -20,7 +20,7 @@
 /* ————— Before the show ————— */
 .marquee {
   position: absolute; inset: 0; display: grid; place-items: safe center; padding: 24px; overflow: auto;
-  background: radial-gradient(ellipse at 50% -10%, var(--wash), transparent 65%), #07090B;
+  background: radial-gradient(ellipse at 50% -10%, var(--wash), transparent 65%), #131315;
 }
 .marquee-card { max-width: 540px; display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; }
 .marquee-mark {

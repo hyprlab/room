@@ -95,8 +95,11 @@ pub struct SettingsPage {
     /// Overview's numbers and the meetings running, while it is open.
     pub overview: Option<ServerOverview>,
     devices: Option<Devices>,
-    /// The drop-down that is open, by name.
+    /// The drop-down that is open, by name, and where its box is.
     pub open: Option<&'static str>,
+    pub open_at: Option<gpui_kit::Bounds<gpui_kit::Pixels>>,
+    /// The window's size at the last render, which drop-downs keep inside.
+    pub viewport: gpui_kit::Bounds<gpui_kit::Pixels>,
     inputs: Option<Inputs>,
     pub error: Option<String>,
     pub notice: Option<String>,
@@ -130,6 +133,11 @@ impl SettingsPage {
             overview: None,
             devices: None,
             open: None,
+            open_at: None,
+            viewport: gpui_kit::Bounds::new(
+                gpui_kit::point(gpui_kit::px(0.), gpui_kit::px(0.)),
+                gpui_kit::size(gpui_kit::px(1180.), gpui_kit::px(760.)),
+            ),
             inputs: None,
             error: None,
             notice: None,

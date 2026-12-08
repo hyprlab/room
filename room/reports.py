@@ -1,5 +1,5 @@
 """After a meeting, and while meetings run: a session's report (attendance,
-chat, transcript, polls, recordings), its attendance as CSV, and the admin
+polls, recordings from before encryption), its attendance as CSV, and the admin
 dashboard of what is live now. The routes join main's blueprint, which
 imports this module."""
 
@@ -14,7 +14,7 @@ from sqlalchemy import func
 
 from . import polls, sessions
 from .main import bp, render_page
-from .meeting_models import Attendee, ChatMessage, Meeting, MeetingSession, Poll, Recording, TranscriptLine
+from .meeting_models import Attendee, Meeting, MeetingSession, Poll, Recording
 from .models import User, db, utcnow
 from .security import admin_required
 
@@ -37,7 +37,6 @@ def attendance(live: MeetingSession) -> list[Attendee]:
 @login_required
 def report(session_id):
     live = _session(session_id)
-    messages = live.messages.filter(ChatMessage.to.in_(("everyone", "hosts")), ChatMessage.deleted.is_(False))
     polls_run = live.meeting.polls.filter(Poll.session_id == live.id).order_by(Poll.id)
     return render_page(
         "report.html",
@@ -45,8 +44,6 @@ def report(session_id):
         live=live,
         meeting=live.meeting,
         people=attendance(live),
-        messages=messages.order_by(ChatMessage.id).all(),
-        lines=TranscriptLine.query.filter_by(session_id=live.id).order_by(TranscriptLine.id).all(),
         polls=[polls.as_json(p, True) for p in polls_run],
         recordings=Recording.query.filter_by(session_id=live.id).order_by(Recording.created_at).all(),
     )

@@ -1,0 +1,34 @@
+# Room as a Flatpak, served from the downloads site's own repository
+# (room.hyprlab.co, a Flatout, which signs it and keeps installs updated).
+# The runtime comes from Flathub; Room itself is not on Flathub.
+#
+# It wraps the release build the AppImage carries (build-flatpak.sh stages
+# it in stage/): flatpak-builder has no network while building, and
+# LiveKit's WebRTC fetches its prebuilt library while it compiles. The
+# binary is built on Ubuntu 22.04's glibc, older than the runtime's, and
+# links only what the runtime has (glib, xcb, xkbcommon); FFmpeg beside it
+# is static.
+id: org.hyprlab.Room
+runtime: org.freedesktop.Platform
+runtime-version: '25.08'
+sdk: org.freedesktop.Sdk
+command: room
+finish-args:
+  - --share=network
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  # The GPU (Vulkan) and the camera (V4L2, /dev/video*).
+  - --device=all
+  # The microphone and speakers.
+  - --socket=pulseaudio
+  # Screen sharing, the file chooser for films and pictures and opening
+  # links go through the desktop's portals, which need no permission here.
+modules:
+  - name: room
+    buildsystem: simple
+    sources:
+      - type: dir
+        path: stage
+    build-commands:
+      - cp -a bin share /app/

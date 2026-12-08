@@ -44,7 +44,7 @@ function initials(tile, x, y, w, h) {
   g.beginPath();
   g.arc(x + w / 2, y + h / 2, r, 0, Math.PI * 2);
   g.fill();
-  g.fillStyle = "#ECECEC";
+  g.fillStyle = "#FFFFFF";
   g.font = "700 " + Math.round(r * 0.8) + "px Inter, system-ui, sans-serif";
   g.textAlign = "center";
   g.textBaseline = "middle";
@@ -126,7 +126,7 @@ function speaker() {
 }
 
 function draw() {
-  g.fillStyle = "#13181E";
+  g.fillStyle = "#222226";
   g.fillRect(0, 0, WIDTH, HEIGHT);
   var screen = screenVideo();
   if (screen && ready(screen)) withScreen(screen);

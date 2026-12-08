@@ -16,6 +16,10 @@ impl MeetingView {
     /// Alt+S share, Alt+H chat, Alt+U participants, Alt+Y raise hand.
     fn shortcut(&mut self, ev: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         let keys = &ev.keystroke;
+        if keys.key == "escape" && self.pop.is_some() {
+            self.close_pop(cx);
+            return cx.stop_propagation();
+        }
         if self.phase != Phase::In || !keys.modifiers.alt || keys.modifiers.control || keys.modifiers.platform {
             return;
         }
@@ -43,13 +47,15 @@ impl Render for MeetingView {
         if window.focused(cx).is_none() {
             self.focus.focus(window, cx);
         }
-        let size = window.viewport_size();
+        // What the view is given, inside the window's frame, not the
+        // viewport: on Linux the frame's shadow takes 20 pixels a side.
+        let size = crate::chrome::content_bounds(window).size;
         let (w, h) = (f32::from(size.width), f32::from(size.height));
         let framed_bar = || WindowBar::new().h(px(TOP_H)).px(px(8.)).text_color(p.ink);
         let body: AnyElement = match self.phase.clone() {
             Phase::In => {
                 let panel = self.panel_view(&p, window, cx);
-                let stage_w = w - if panel.is_some() { PANEL_W } else { 0. };
+                let stage_w = w - PANEL_W * self.panel_share();
                 div()
                     .size_full()
                     .flex()

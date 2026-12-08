@@ -312,7 +312,7 @@ impl Server {
     }
 
     pub async fn join(&self, code: &str, name: &str, passcode: &str) -> ApiResult<Entry> {
-        self.post(&format!("/api/m/{code}/join"), &json!({"name": name, "pwd": passcode})).await
+        self.post(&format!("/api/m/{code}/join"), &json!({"name": name, "pwd": passcode, "e2ee": 1})).await
     }
 
     pub async fn lobby(&self, code: &str) -> ApiResult<Entry> {
@@ -342,9 +342,22 @@ impl Server {
         Ok(self.get::<ChatHistory>(&format!("/api/m/{code}/chat")).await?.messages)
     }
 
-    pub async fn send_chat(&self, code: &str, to: &str, body: &str) -> ApiResult<ChatMessage> {
-        let answer = self.post_value(&format!("/api/m/{code}/chat"), &json!({"to": to, "body": body})).await?;
+    /// Sends `body` to `to` ("everyone", "hosts" or someone's identity),
+    /// as a reply to message `reply_to` when there is one.
+    pub async fn send_chat(&self, code: &str, to: &str, body: &str, reply_to: Option<i64>) -> ApiResult<ChatMessage> {
+        let data = json!({"to": to, "body": body, "replyTo": reply_to});
+        let answer = self.post_value(&format!("/api/m/{code}/chat"), &data).await?;
         serde_json::from_value(answer["message"].clone()).map_err(|_| ApiError::NotRoom)
+    }
+
+    /// Puts my `emoji` on a message, or takes it off when it is there.
+    pub async fn react_chat(&self, code: &str, id: i64, emoji: &str) -> ApiResult<Value> {
+        self.post_value(&format!("/api/m/{code}/chat/{id}/react"), &json!({"emoji": emoji})).await
+    }
+
+    /// Deletes a message: my own, or anyone's for a host.
+    pub async fn delete_chat(&self, code: &str, id: i64) -> ApiResult<Value> {
+        self.post_value(&format!("/api/m/{code}/chat/{id}/delete"), &json!({})).await
     }
 }
 

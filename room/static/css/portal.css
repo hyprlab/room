@@ -25,8 +25,16 @@
 .tile-action--primary, .tile-action--split { padding: 0; }
 .tile-action--primary .tile-action-icon { background: rgb(0 0 0 / .1); color: var(--accent-ink); }
 .tile-action-main { display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 18px; flex: 1; width: 100%; padding: 18px 18px 6px; text-align: left; color: inherit; }
-.tile-action-alt { padding: 0 18px 14px; text-align: left; font-size: 12.5px; font-weight: 650; color: inherit; opacity: .78; }
-.tile-action-alt:hover { opacity: 1; text-decoration: underline; }
+/* A second action inside a tile: a pill of its own, so it reads as a
+   separate thing to click. */
+.tile-action-alt {
+  margin: 0 18px 16px; padding: 6px 12px; border-radius: 999px;
+  background: rgb(255 255 255 / .08); color: inherit;
+  font-size: 12.5px; font-weight: 650; transition: background .15s;
+}
+.tile-action-alt:hover { background: rgb(255 255 255 / .15); }
+.tile-action--primary .tile-action-alt { background: rgb(0 0 0 / .1); }
+.tile-action--primary .tile-action-alt:hover { background: rgb(0 0 0 / .18); }
 .tile-action--wide { grid-column: 1 / -1; min-height: 0; }
 .tile-action--wide .tile-action-main { flex-direction: row; align-items: center; gap: 16px; padding-bottom: 8px; }
 .tile-action-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
@@ -35,7 +43,7 @@
 .home-agenda { display: flex; flex-direction: column; gap: 6px; }
 .clock {
   padding: 22px 22px 18px; margin-bottom: 18px; border-radius: var(--radius);
-  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 22%, var(--surface)), var(--surface) 70%);
+  background: linear-gradient(135deg, var(--raised), var(--surface) 70%);
   border: 1px solid var(--line);
 }
 .clock-time { font-size: clamp(34px, 5vw, 46px); font-weight: 820; letter-spacing: -0.04em; line-height: 1.05; }
@@ -132,7 +140,7 @@
   .tile-action { min-height: 112px; padding: 14px; }
   .tile-action--primary, .tile-action--split { padding: 0; }
   .tile-action-main { padding: 14px 14px 4px; }
-  .tile-action-alt { padding: 0 14px 12px; }
+  .tile-action-alt { margin: 0 14px 12px; }
   .form-grid { grid-template-columns: 1fr; }
   .panel-card { padding: 16px; }
   .panel-card-head { flex-direction: column; }

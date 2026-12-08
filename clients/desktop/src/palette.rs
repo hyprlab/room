@@ -1,6 +1,9 @@
 //! Room's design tokens (room/static/css/tokens.css), as a global the views
 //! read, and pushed into the component library's theme so its text boxes
-//! match. Room has one theme, dark, as on the web.
+//! match. Room has one theme, dark, as on the web: GNOME's dark greys
+//! (libadwaita's, as Hylki wears them), the sidebar and the bars a step
+//! lighter than the page and the stage, with the accent kept for the mark
+//! and what is chosen.
 
 use gpui_kit::component::theme::Theme;
 use gpui_kit::{App, Global, Hsla, Rgba, Window, WindowAppearance, px, rgb, rgba};
@@ -22,6 +25,8 @@ pub struct Palette {
     pub wash: Hsla,
     pub selected: Hsla,
     pub hover: Hsla,
+    /// A surface under the pointer: `surface` lifted, opaque.
+    pub raised: Hsla,
     pub scrim: Hsla,
     // The meeting window's own (meeting.css).
     pub stage: Hsla,
@@ -49,22 +54,23 @@ pub fn room() -> Palette {
         accent: c(0xF7DF1E),
         accent_ink: c(0x171300),
         danger: c(0xEC7A70),
-        bg: c(0x212830),
-        panel: c(0x1B2128),
-        surface: c(0x29313B),
-        field: c(0x1E252D),
-        ink: c(0xECEFF2),
-        muted: c(0xB0B8C2),
-        faint: c(0x9AA4AF),
-        line: c(0x343D48),
-        line_strong: c(0x45505D),
-        wash: ca(0xF7DF1E1A),
-        selected: ca(0xF7DF1E1A),
-        hover: ca(0xF7DF1E1A),
-        scrim: ca(0x080C1094),
-        stage: c(0x13181E),
-        tile: c(0x1C232B),
-        tile_line: c(0x2B333D),
+        bg: c(0x222226),
+        panel: c(0x2E2E32),
+        surface: c(0x343438),
+        field: c(0x2A2A2E),
+        ink: c(0xFFFFFF),
+        muted: c(0xBDBDBF),
+        faint: c(0xA8A8AA),
+        line: c(0x3A3A3E),
+        line_strong: c(0x48484C),
+        wash: ca(0xFFFFFF12),
+        selected: ca(0xFFFFFF17),
+        hover: ca(0xFFFFFF0F),
+        raised: c(0x3C3C40),
+        scrim: ca(0x00000094),
+        stage: c(0x222226),
+        tile: c(0x2E2E32),
+        tile_line: c(0x3A3A3E),
         leave: c(0xD93A2F),
         live: c(0xE5484D),
         online: c(0x3DD68C),
@@ -92,7 +98,7 @@ pub fn apply(window: &mut Window, cx: &mut App) {
         t.colors.input = p.line;
         t.colors.ring = p.accent;
         t.colors.caret = p.accent;
-        t.colors.selection = p.wash;
+        t.colors.selection = p.accent.opacity(0.28);
         t.colors.primary = p.accent;
         t.colors.primary_foreground = p.accent_ink;
         t.colors.muted_foreground = p.faint;

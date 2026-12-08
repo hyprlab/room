@@ -28,6 +28,7 @@ use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 use tokio::task::AbortHandle;
 
 use crate::camera::Camera;
+use crate::e2ee::Keys;
 use crate::film::Film;
 use crate::frames::{Feed, SCREEN_WIDTH, TILE_WIDTH};
 use crate::protocol::{Attrs, Meta, ServerMsg};
@@ -70,6 +71,8 @@ pub enum CallEvent {
     Rights,
     /// A shared screen stopped on its own (the picker was cancelled).
     ShareEnded,
+    /// Someone's media key came: messages it sealed can be read now.
+    KeyArrived,
     /// Out of the room: "removed", "ended", "elsewhere", "left" or "lost".
     Gone(String),
 }
@@ -102,7 +105,16 @@ pub struct Call {
     speakers: Mutex<Vec<String>>,
     /// My own camera, for the self view.
     pub self_view: Arc<Feed>,
+    /// The meeting's end-to-end encryption (e2ee.rs).
+    pub keys: Arc<Keys>,
     tx: UnboundedSender<CallEvent>,
+}
+
+/// A sealed key the server passed on (e2ee.py), which is the call's own
+/// business, not the window's.
+fn sealed_key(payload: &[u8]) -> Option<Value> {
+    let msg: Value = serde_json::from_slice(payload).ok()?;
+    (msg.get("type").and_then(Value::as_str) == Some("e2ee-key")).then_some(msg)
 }
 
 fn said(err: impl std::fmt::Display) -> String {
@@ -115,16 +127,19 @@ pub fn platform_audio() -> Option<PlatformAudio> {
     PlatformAudio::new().ok()
 }
 
+/// Into the room, encrypted end to end with `keys`: media and data both.
 pub async fn connect(
     url: &str,
     token: &str,
     self_view: Arc<Feed>,
+    keys: Arc<Keys>,
 ) -> Result<(Arc<Call>, UnboundedReceiver<CallEvent>), String> {
     let audio = platform_audio();
     let mut options = RoomOptions::default();
     options.auto_subscribe = true;
     options.adaptive_stream = false;
     options.dynacast = true;
+    options.encryption = Some(keys.options());
     let (room, events) = Room::connect(url, token, options)
         .await
         .map_err(|e| format!("Couldn't reach the meeting's media server ({e})."))?;
@@ -142,8 +157,10 @@ pub async fn connect(
         film_volume: Mutex::new(1.),
         speakers: Mutex::default(),
         self_view,
+        keys,
         tx,
     });
+    call.keys.start(&call.room);
     let _ = call.tx.send(CallEvent::Meta(Meta::parse(&call.room.metadata())));
     tokio::spawn(pump(call.clone(), events));
     Ok((call, rx))
@@ -196,6 +213,9 @@ impl Call {
             RoomEvent::DataReceived { payload, topic, participant, .. } => {
                 let topic = topic.unwrap_or_default();
                 match participant {
+                    None if topic == "room" && sealed_key(&payload).is_some() => {
+                        self.keys.received(&sealed_key(&payload)?).then_some(CallEvent::KeyArrived)
+                    }
                     None if topic == "room" => ServerMsg::parse(&payload).map(CallEvent::Server),
                     from => {
                         let data = serde_json::from_slice(&payload).ok()?;
@@ -210,12 +230,23 @@ impl Call {
             RoomEvent::Reconnecting => Some(CallEvent::Reconnecting(true)),
             RoomEvent::Reconnected => Some(CallEvent::Reconnecting(false)),
             RoomEvent::Disconnected { reason } => Some(CallEvent::Gone(gone_word(reason).into())),
-            RoomEvent::ParticipantConnected(_)
-            | RoomEvent::ParticipantDisconnected(_)
-            | RoomEvent::TrackPublished { .. }
+            RoomEvent::ParticipantConnected(participant)
+            | RoomEvent::ParticipantAttributesChanged { participant: Participant::Remote(participant), .. } => {
+                let key = participant.attributes().get("e2ee").cloned().unwrap_or_default();
+                self.keys.offer(&[(participant.identity().to_string(), key)]);
+                Some(CallEvent::People)
+            }
+            RoomEvent::ParticipantDisconnected(participant) => {
+                self.keys.rotate(participant.identity().as_str(), &self.room);
+                Some(CallEvent::People)
+            }
+            RoomEvent::LocalTrackPublished { .. } => {
+                self.keys.published(&self.room);
+                Some(CallEvent::People)
+            }
+            RoomEvent::TrackPublished { .. }
             | RoomEvent::TrackMuted { .. }
             | RoomEvent::TrackUnmuted { .. }
-            | RoomEvent::LocalTrackPublished { .. }
             | RoomEvent::LocalTrackUnpublished { .. }
             | RoomEvent::ParticipantNameChanged { .. }
             | RoomEvent::ParticipantAttributesChanged { .. }

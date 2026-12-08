@@ -5,22 +5,32 @@ Messages go through the server rather than straight between browsers, so
 the host's chat setting holds, the session keeps a record, and someone who
 joins late sees what was said. Each message is saved, then handed to
 LiveKit, which delivers it to exactly the people who should see it.
+
+Every body is sealed end to end (e2ee.py) before it leaves the sender, and a
+file is sealed before it is uploaded, its name and type inside the sealed
+body: the server keeps and passes on what it can't read, and refuses
+anything that isn't sealed.
 """
 
 import mimetypes
+import re
 from pathlib import Path
 
 from flask import Blueprint, abort, current_app, jsonify, request, send_file
 
 from . import sessions
-from .join import current, meeting_by_code
+from .join import current
 from .meeting_models import Attendee, ChatMessage, Upload
 from .models import db, dumps, loads
 from .validation import json_body, refuse
 
 bp = Blueprint("chat", __name__)
 
-MAX_BODY = 4000
+#: A sealed body: e2ee1, "s" (the sender's key) or "p" (private, between
+#: two people), the key's index, the nonce and the ciphertext. 4000
+#: characters of text seal to about 22000.
+SEALED = re.compile(r"^e2ee1\.[sp]\.\d{1,2}\.[A-Za-z0-9_-]{16}\.[A-Za-z0-9_-]{22,}$")
+MAX_BODY = 24000
 EMOJI_MAX = 16
 
 
@@ -126,14 +136,19 @@ def _new_message(
 def send_message(code):
     me = current(code)
     data = json_body()
-    body = str(data.get("body") or "").strip()
-    if not body:
-        refuse("Type a message first.")
-    if len(body) > MAX_BODY:
-        refuse(f"Messages are limited to {MAX_BODY} characters.")
+    body = _sealed(data.get("body"))
     reply_to = data.get("replyTo") if isinstance(data.get("replyTo"), int) else None
     msg = _new_message(me, str(data.get("to") or "everyone"), body, reply_to=reply_to)
     return jsonify(ok=True, message=as_json(msg))
+
+
+def _sealed(body) -> str:
+    body = str(body or "")
+    if len(body) > MAX_BODY:
+        refuse("Messages are limited to 4000 characters.")
+    if not SEALED.match(body):
+        refuse("This meeting is end-to-end encrypted. Update Room to send messages.", 426)
+    return body
 
 
 def _own(me: Attendee, message_id: int) -> ChatMessage:
@@ -190,14 +205,15 @@ def send_file_message(code):
     sent = request.files.get("file")
     if sent is None or not sent.filename:
         refuse("Choose a file to send.")
-    name = Path(sent.filename).name[:200]
-    upload = Upload(session_id=me.session_id, name=name, mime=sent.mimetype or "application/octet-stream")
+    body = _sealed(request.form.get("body"))
+    # Sealed: its name and type are in the sealed body, not here.
+    upload = Upload(session_id=me.session_id, name="sealed", mime="application/octet-stream")
     db.session.add(upload)
     db.session.flush()
     path = upload_dir() / upload.token
     sent.save(path)
     upload.size = path.stat().st_size
-    msg = _new_message(me, request.form.get("to", "everyone"), "", upload)
+    msg = _new_message(me, request.form.get("to", "everyone"), body, upload)
     return jsonify(ok=True, message=as_json(msg))
 
 
@@ -213,18 +229,3 @@ def download(token):
     return send_file(
         path, mimetype=guessed or upload.mime, as_attachment=not inline, download_name=upload.name
     )
-
-
-@bp.get("/api/m/<code>/chat/export")
-def export(code):
-    """The chat as text, the way "Save chat" saves it."""
-    me = current(code)
-    meeting = meeting_by_code(code)
-    lines = [f"{meeting.topic}, meeting {meeting.pretty_code}"]
-    for msg in _visible(me).filter(ChatMessage.deleted.is_(False)).order_by(ChatMessage.id):
-        to = {"everyone": "Everyone", "hosts": "Hosts"}.get(msg.to, msg.to_name)
-        text = msg.body or (f"[file] {msg.file.name}" if msg.file else "")
-        lines.append(f"{msg.created_at:%H:%M:%S} From {msg.sender_name} to {to}: {text}")
-    resp = current_app.response_class("\n".join(lines) + "\n", mimetype="text/plain")
-    resp.headers["Content-Disposition"] = f'attachment; filename="chat-{meeting.code}.txt"'
-    return resp

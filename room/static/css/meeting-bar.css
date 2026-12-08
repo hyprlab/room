@@ -3,7 +3,7 @@
 
 .mtg-bar {
   position: relative; display: flex; align-items: center; gap: 10px;
-  padding: 0 14px env(safe-area-inset-bottom); background: var(--panel); border-top: 1px solid var(--line);
+  padding: 0 14px env(safe-area-inset-bottom); background: var(--panel);
 }
 .bar-group { display: flex; align-items: center; gap: 2px; }
 .bar-mid { flex: 1; justify-content: center; }
@@ -28,7 +28,6 @@
 .tbtn-badge.is-count { background: rgb(255 255 255 / .16); color: var(--ink); }
 .tbtn--flat { flex-direction: row; min-width: 0; height: 32px; gap: 6px; font-size: 13px; }
 .tbtn--flat svg { width: 18px; height: 18px; }
-.tbtn--share .tbtn-icon { color: #3FB950; }
 .tbtn--share.is-active .tbtn-icon { color: var(--live); }
 .tbtn-split { display: inline-flex; align-items: center; }
 .tbtn-caret {

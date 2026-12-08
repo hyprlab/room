@@ -19,6 +19,9 @@ join.
 
 ## Features
 
+- **End-to-end encrypted**, always: audio, video, screens, chat and files are
+  sealed on each person's computer and opened only on the others', never on
+  the server, with a security code to compare ([docs/SECURITY.md](docs/SECURITY.md#end-to-end-encryption))
 - **Meetings for 50**: gallery view of 9 to 49 per page, speaker view, pinning
   and spotlight, hide self or non-video tiles, full screen, picture in picture
 - **Joining by link**: the passcode travels in the link; a camera and
@@ -36,13 +39,14 @@ join.
   file from their computer at its own quality and frame rate, up to 60 a
   second, with chat beside it and reactions raining down over the picture
 - **Polls**, **breakout rooms** (automatic, manual or by choice, with
-  broadcasts, help requests, a timer and a countdown) and **live captions**
-  with a saved transcript
-- **Recording** in the browser, uploaded to the server as it goes
+  broadcasts, help requests, a timer and a countdown) and **live captions**,
+  made on each speaker's computer, with a transcript to save
+- **Recording** in the browser, saved to a file on the recording person's
+  computer
 - **Backgrounds**: blur, pictures or your own image, and low-light correction
 - **For hosts**: instant and scheduled meetings (repeating, calendar files,
-  invitations), a personal room with a permanent ID, recordings, attendance
-  reports with chat, polls and transcripts
+  invitations), a personal room with a permanent ID, and attendance reports
+  with polls
 - **For admins**: a setup wizard, users, a dashboard of live meetings
 - Works on phones: a two-by-two gallery, swiping between pages, and a toolbar
   that fits

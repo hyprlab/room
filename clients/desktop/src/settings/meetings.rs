@@ -1,14 +1,15 @@
 //! Meetings, as the web app's section (settings/meetings.html): how new
-//! meetings start out. And the drop-down the settings window uses, which
-//! opens in place under its box.
+//! meetings start out. And the drop-down the settings window uses, whose
+//! list floats under its box (popover.rs).
 
 use gpui_kit::prelude::*;
-use gpui_kit::{Context, Div, ElementId, FontWeight, SharedString, div, px};
+use gpui_kit::{AnyElement, App, Context, Div, ElementId, SharedString, Window, div, px};
 use serde_json::{Value, json};
 
 use super::SettingsPage;
 use crate::palette::Palette;
-use crate::ui::{check, hint, label, select_box, setting_label};
+use crate::popover::{Place, Popover, bounds_of};
+use crate::ui::{check, hint, label, menu_choice, menu_panel, select_box, setting_label};
 
 const JOINING: [&str; 7] = [
     "waiting_room",
@@ -59,46 +60,62 @@ impl SettingsPage {
     ) -> Div {
         let open = self.open == Some(name);
         let words = options.iter().find(|(v, _)| v == current).map_or(current.to_owned(), |(_, w)| w.clone());
-        let mut column = div().flex().flex_col().gap(px(7.)).child(label(p, title.to_owned())).child(
-            select_box(p, ElementId::Name(SharedString::from(format!("dd-{name}"))), words, open).on_click(
-                cx.listener(move |this, _, _, cx| {
-                    this.open = if open { None } else { Some(name) };
-                    cx.notify();
-                }),
-            ),
+        let key = format!("dd-{name}");
+        // No gap: the open list adds a child, which must not move the page.
+        let mut column = div().flex().flex_col().child(label(p, title.to_owned()).mb(px(7.))).child(
+            select_box(p, &key, words, open)
+                .on_click(cx.listener(move |this, _, window, cx| this.toggle_list(name, &key, window, cx))),
         );
         if open {
             let rows = options.into_iter().enumerate().map(|(i, (value, words))| {
                 let chosen = value == current;
-                div()
-                    .id(ElementId::Name(SharedString::from(format!("dd-{name}-{i}"))))
-                    .px(px(10.))
-                    .py(px(7.))
-                    .rounded(px(7.))
-                    .text_size(px(14.))
-                    .cursor_pointer()
-                    .hover(|s| s.bg(p.hover))
-                    .when(chosen, |d| d.font_weight(FontWeight::BOLD))
-                    .on_click(cx.listener(move |this, _, _, cx| {
+                menu_choice(p, ElementId::Name(SharedString::from(format!("dd-{name}-{i}"))), words, chosen).on_click(
+                    cx.listener(move |this, _, _, cx| {
                         this.open = None;
                         pick(this, value.clone(), cx);
                         cx.notify();
-                    }))
-                    .child(words)
+                    }),
+                )
             });
-            column = column.child(
-                div()
-                    .p(px(5.))
-                    .rounded(px(10.))
-                    .border_1()
-                    .border_color(p.line_strong)
-                    .bg(p.surface)
-                    .flex()
-                    .flex_col()
-                    .children(rows),
-            );
+            let list = div().id(ElementId::Name(SharedString::from(format!("dd-{name}-list"))));
+            column =
+                column.children(self.list_pop(p, name, list.max_h(px(300.)).overflow_y_scroll().children(rows), cx));
         }
         column
+    }
+
+    /// Opens the drop-down `name`, whose box is drawn under `key`, or closes
+    /// it when it is open.
+    pub fn toggle_list(&mut self, name: &'static str, key: &str, window: &mut Window, cx: &mut Context<Self>) {
+        if self.open == Some(name) {
+            self.open = None;
+        } else {
+            self.open = Some(name);
+            self.open_at = Some(bounds_of(key, window, cx));
+        }
+        cx.notify();
+    }
+
+    /// The open drop-down's list, `rows`, floating under its box as wide.
+    pub fn list_pop(
+        &self,
+        p: &Palette,
+        name: &'static str,
+        rows: impl IntoElement,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        let at = self.open_at.filter(|_| self.open == Some(name))?;
+        let weak = cx.entity().downgrade();
+        let close = move |_: &mut Window, cx: &mut App| {
+            let _ = weak.update(cx, |this, cx| {
+                this.open = None;
+                cx.notify();
+            });
+        };
+        let place = Place::list(at);
+        let panel = menu_panel(p, place.width).child(rows);
+        let id = ElementId::Name(SharedString::from(format!("list-{name}")));
+        Some(Popover { id, place, panel, leaving: None }.render(p, self.viewport, close))
     }
 
     /// A check box for one preference or meeting default, saved when changed.

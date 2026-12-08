@@ -5,8 +5,11 @@ native window, drawn with [GPUI](https://gpui.rs) (Zed's GPU-accelerated
 interface framework) rather than a browser. It speaks to the server through
 the same calls as the web app ([API.md](API.md)) and to LiveKit through
 LiveKit's own Rust SDK, so a meeting can hold web and desktop people at once.
-Linux comes first, as an AppImage; Windows follows, as an installer (MSI),
-and macOS will from the same code.
+Linux comes first, as an AppImage and, on x86_64, as a Flatpak from the
+downloads site's repository, which keeps it up to date; Windows follows, as
+an installer (MSI), and macOS will from the same code. The AppImage and the
+installer are built for x86_64 and for ARM (aarch64), the ARM ones on
+GitHub's ARM runners ([RELEASING.md](RELEASING.md#desktop-app)).
 
 ## What it does
 
@@ -52,7 +55,12 @@ and macOS will from the same code.
     name, the passcode when the link didn't carry it;
   - the waiting room, and waiting for the host;
   - the top bar: the meeting's information (ID, host, passcode, invite
-    link), Recording and Locked, the timer, Speaker or Gallery, full screen;
+    link, and the security code everyone compares), Recording and Locked,
+    the timer, Speaker or Gallery, full screen;
+  - end-to-end encryption, always (room-core's `e2ee.rs`, the same exchange
+    as the browser's, [SECURITY.md](SECURITY.md#end-to-end-encryption)):
+    media and data sealed with LiveKit's per-participant keys, chat sealed
+    before it is sent;
   - the stage: Gallery (25 a page, tiles as large as fit), Speaker (whoever
     speaks or is spotlighted, the rest above), and a shared screen large
     with the cameras beside it. Tiles show the name, a muted microphone, a
@@ -62,22 +70,34 @@ and macOS will from the same code.
     (Auto, 720p, 360p) and reactions raining down; the host plays a file
     (room-core's `film.rs`) with play, pause, a jump back, their own
     volume, another file and stop;
-  - the toolbar: Mute and Video with their device menus, Security (hosts),
-    Participants, Chat, Share screen, Reactions (emoji, raise hand,
-    feedback), More (copy the invite link, hide self view, hide non-video
-    participants), and Leave, or End for the host;
+  - the toolbar: Mute and Video with their device menus (which also open
+    Settings at Audio & video), Security (hosts),
+    Share screen, Reactions (emoji, raise hand, feedback), More (copy the
+    invite link, hide self view, hide non-video participants), Sidebar,
+    and Leave, or End for the host;
+  - the sidebar, open from joining, with Chat and Participants switched by
+    a segmented control at its head;
   - Participants: everyone, with the waiting room for hosts (Admit, Admit
     all, Remove), and a host's menu per person (mute, ask to unmute or
-    start video, spotlight, make host or co-host, lower hand, put in the
-    waiting room, remove), Mute all, Lower hands, Invite;
-  - Chat with everyone;
+    start video, rename, spotlight, make host or co-host, lower hand, put
+    in the waiting room, remove), Mute all, Lower hands, Invite;
+  - Chat with everyone, or privately with one person, in pills as
+    iMessage has them (mine on the right): replies quote the
+    message they answer, and a drawer on hover reacts with six quick
+    emoji or any emoji from the picker (`meeting/picker.rs`, its list
+    made by `dev/emoji-list.py` from Unicode's emoji-test.txt);
+  - right-click menus (`meeting/context.rs`), in meetings and theaters: on
+    someone's tile or row (message privately; my own microphone, camera,
+    hand and name; a host's moderation), on a chat message (reply, react,
+    copy, message the sender privately, delete), on someone waiting
+    (admit, remove), and on the stage (the view, full screen, what shows;
+    in a theater, play, share, stop or the picture's quality);
   - what the server says: muted, asked to unmute, made host, moved to the
     waiting room or a breakout room, the meeting ended.
 
 Not yet in the app, and marked so where the web app has them: recording,
 polls, breakout rooms run by a host, the whiteboard and annotation,
-captions, virtual backgrounds, private chat and files in chat, and a
-meeting's report.
+captions, virtual backgrounds, files in chat, and a meeting's report.
 
 ## How it is built
 
@@ -106,7 +126,7 @@ clients/desktop/            the app (binary `room`)
   assets/                   Inter, the icons (dev/icons.py), the logo, the emoji font
   dev/                      sync, fmt, headless, icons, emoji-font, windows (the ThinkPad)
   packaging/ffmpeg/         FFmpeg for Linux and Windows, built from source
-  packaging/linux/          the AppImage, and the icon in every size (icons/hicolor)
+  packaging/linux/          the AppImage, the Flatpak (flatpak/), and the icon in every size
   packaging/windows/        the installer (WiX), its build script and the icon
   packaging/macos/          the icon as .icns
   build.rs                  room.exe's icon and version details, on Windows
@@ -138,8 +158,10 @@ clients/desktop/            the app (binary `room`)
   builds them from the release tarballs, pinned by hash, static, under the
   LGPL, with only what reading a film takes (the common containers and
   their decoders, AV1 through dav1d): about 12 MB each. Linux's is built in
-  the AppImage's container, Windows' cross-compiled there with MinGW
-  (`packaging/ffmpeg/windows.sh`); each is kept in a volume and built once.
+  the AppImage's container for the machine's own processor, Windows'
+  cross-compiled there, x64 with MinGW (`packaging/ffmpeg/windows.sh`) and
+  ARM64 with llvm-mingw (`build.sh windows-arm64`, pinned by hash, since
+  MinGW's GCC can't target it); each is kept in a volume and built once.
 - **The film volume** sets how loud films play, apart from voices: others'
   through a remote track's own playout volume, the host's own through its
   source in the playout. LiveKit's Rust SDK has neither, so `webrtc-sys` and
@@ -163,11 +185,21 @@ ssh jason@10.0.1.23 'cd Dev/room && clients/desktop/packaging/linux/build-appima
 `tools/check.sh desktop` runs `cargo fmt --check`, clippy with warnings as
 errors and the tests. The AppImage is built in an Ubuntu 22.04 container,
 so it runs on any distribution with glibc 2.35 or newer, and lands in
-`clients/desktop/dist/`.
+`clients/desktop/dist/`. `packaging/linux/build-flatpak.sh` then makes the
+Flatpak from it: the same binary and FFmpeg on the Freedesktop runtime,
+since flatpak-builder has no network for WebRTC's prebuilt library. Its
+permissions are the network, the display, the GPU and camera
+(`--device=all`) and PulseAudio; screen sharing and file choosers go through
+the desktop's portals. A Flatpak keeps its settings in
+`~/.var/app/org.hyprlab.Room`, apart from an AppImage's, so moving from one
+to the other means signing in again.
 
 For screenshots without a screen, `dev/headless.sh start target/debug/room`
 runs it on Xvfb with software Vulkan (`shot FILE`, `stop`); drive it with
-xdotool. With `PORTAL=1` it runs in a D-Bus session of its own with the
+xdotool. `packaging/linux/try-appimage.sh APPIMAGE NAME` does
+the same for a built AppImage in a clean Ubuntu 24.04 container, as a fresh
+desktop would run it, and fails unless it starts and draws; the ARM build
+is checked that way. With `PORTAL=1` it runs in a D-Bus session of its own with the
 desktop portal, so a file chooser opens there too. `ROOM_FAKE_CAMERA=1` adds a test camera that draws moving bands,
 and `cargo run --example sign-in -- URL EMAIL PASSWORD` (with the same
 `XDG_CONFIG_HOME`) opens it signed in. `cargo run --example smoke -- URL
@@ -187,8 +219,10 @@ cargo run -p room-desktop
 powershell -ExecutionPolicy Bypass -File clients\desktop\packaging\windows\build-msi.ps1
 ```
 
-The second leaves `clients/desktop/dist/Room-<version>-x86_64.msi`. A
-release builds it from the tag with `tools/build-windows.sh` over ssh
+The second leaves `clients/desktop/dist/Room-<version>-<arch>.msi`, for
+the processor Rust builds for: `x86_64` there, `aarch64` on an ARM machine.
+A release builds the x86_64 one from the tag with `tools/build-windows.sh`
+over ssh, and the ARM one on GitHub's ARM runner
 ([RELEASING.md](RELEASING.md#desktop-app)).
 
 - **The installer** (`room.wxs`) installs for the one user, with no
@@ -196,8 +230,9 @@ release builds it from the tag with `tools/build-windows.sh` over ssh
   carrying the app's identity (`org.hyprlab.Room`, which its taskbar button
   uses), and opens the app once it is in. Its version is the release's
   numbers only, so same-version upgrades are allowed for the betas.
-- **The C runtime is linked statically** (`.cargo/config.toml`): LiveKit's
-  WebRTC is prebuilt that way, and the link fails otherwise.
+- **The C runtime is linked statically** (`.cargo/config.toml`, for x64
+  and ARM64): LiveKit's WebRTC is prebuilt that way, and the link fails
+  otherwise.
 - **The window** keeps Room's own buttons; Windows draws the corners and
   works them as its caption buttons, so snapping and dragging behave as in
   any Windows app (`chrome.rs`).

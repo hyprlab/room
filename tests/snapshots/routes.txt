@@ -26,9 +26,10 @@
 /api/m/<code>/chat POST chat.send_message
 /api/m/<code>/chat/<int:message_id>/delete POST chat.delete_message
 /api/m/<code>/chat/<int:message_id>/react POST chat.react
-/api/m/<code>/chat/export GET chat.export
 /api/m/<code>/chat/file POST chat.send_file_message
 /api/m/<code>/do POST control.do
+/api/m/<code>/e2ee POST e2ee.publish
+/api/m/<code>/e2ee/keys POST e2ee.hand_out
 /api/m/<code>/join POST join.join
 /api/m/<code>/lobby GET join.lobby
 /api/m/<code>/polls GET polls.in_meeting
@@ -36,12 +37,8 @@
 /api/m/<code>/polls/<int:poll_id>/<step> POST polls.run
 /api/m/<code>/polls/<int:poll_id>/vote POST polls.vote
 /api/m/<code>/presence POST join.presence
-/api/m/<code>/recording POST recordings.begin
-/api/m/<code>/recording/<token>/chunk POST recordings.chunk
-/api/m/<code>/recording/<token>/stop POST recordings.stop
+/api/m/<code>/recording POST recordings.recording
 /api/m/<code>/token GET join.fresh_token
-/api/m/<code>/transcript GET recordings.transcript
-/api/m/<code>/transcript POST recordings.transcript_line
 /api/v1/forgot POST api.forgot_link
 /api/v1/hello GET api.hello
 /api/v1/home GET api.home

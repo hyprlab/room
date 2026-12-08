@@ -1,17 +1,22 @@
 //! A meeting, in a window of its own as Zoom has it: the preview before
 //! joining (prejoin.rs), the waiting room, then the meeting (the stage,
-//! stage.rs; the bars, bar.rs; menus, menus.rs; Participants and Chat,
-//! panels.rs). It joins as the web app's meeting page does (join.py and
+//! stage.rs; the bars, bar.rs; menus, menus.rs, and right-click menus,
+//! context.rs; Participants and Chat, panels.rs and chat.rs; the emoji
+//! picker, picker.rs). It joins as the web app's meeting page does (join.py and
 //! m-room.js): the server lets the person in and signs a LiveKit token,
 //! and room-core's call carries the media.
 
 mod actions;
 mod bar;
+mod chat;
 mod choices;
+mod context;
 mod events;
 mod film_bar;
 mod menus;
+mod motion;
 mod panels;
+mod picker;
 mod prejoin;
 mod render;
 mod stage;
@@ -24,8 +29,8 @@ use std::time::Instant;
 use gpui_kit::component::input::InputState;
 use gpui_kit::component::slider::{SliderEvent, SliderState};
 use gpui_kit::{
-    AnyWindowHandle, App, AppContext, Bounds, Context, Entity, FocusHandle, Global, Pixels, Point, RenderImage,
-    Subscription, TitlebarOptions, Window, WindowBounds, WindowDecorations, WindowOptions, px, size,
+    AnyWindowHandle, App, AppContext, Bounds, Context, Entity, FocusHandle, Global, Pixels, RenderImage, Subscription,
+    TitlebarOptions, UniformListScrollHandle, Window, WindowBounds, WindowDecorations, WindowOptions, px, size,
 };
 use room_core::api::Server;
 use room_core::call::{Call, Person};
@@ -36,6 +41,7 @@ use room_core::protocol::Meta;
 use room_core::rt::io;
 
 use self::choices::Choices;
+use crate::motion::Leaving;
 use crate::store::prefs;
 
 /// Which meeting to join, on which server, as whom.
@@ -73,8 +79,8 @@ pub enum Panel {
     Chat,
 }
 
-/// What opens over the meeting at a point: a toolbar button's menu, or the
-/// menu of someone in Participants.
+/// What opens over the meeting beside the control that opened it: a
+/// toolbar button's menu, or the menu of someone in Participants.
 #[derive(Clone, PartialEq)]
 pub enum Pop {
     Mic,
@@ -85,11 +91,31 @@ pub enum Pop {
     Security,
     View,
     Info,
+    /// What can be done to someone, from Participants or their tile.
     Person(String),
+    /// A chat message's right-click menu.
+    Message(i64),
+    /// Someone in the waiting room: admit or deny.
+    Waiting(String),
+    /// The stage's right-click menu: the view and what it shows.
+    Stage,
+    /// The box to rename someone (or myself).
+    Rename(String),
+    /// Every emoji, for a reaction or the message being written.
+    Emoji(EmojiFor),
     /// In a theater: a video file or a screen.
     Share,
     /// The quality of someone else's film or screen.
     Quality,
+}
+
+/// Where a picked emoji goes.
+#[derive(Clone, Copy, PartialEq)]
+pub enum EmojiFor {
+    /// A reaction on this message.
+    Message(i64),
+    /// Into the message being written.
+    Composer,
 }
 
 /// A picture on screen, and which frame of its feed it is.
@@ -106,6 +132,13 @@ pub struct MeetingView {
     name_input: Option<Entity<InputState>>,
     pass_input: Option<Entity<InputState>>,
     chat_input: Option<Entity<InputState>>,
+    /// The emoji picker's search, and the rename box, while open.
+    emoji_search: Option<Entity<InputState>>,
+    rename_input: Option<Entity<InputState>>,
+    /// Where the emoji picker is scrolled to.
+    emoji_scroll: UniformListScrollHandle,
+    /// What the open picker or rename box listens to.
+    pop_sub: Option<Subscription>,
     /// The preferences it runs with (choices.rs).
     pub choices: Choices,
     pub want_mic: bool,
@@ -119,7 +152,24 @@ pub struct MeetingView {
     pub view: View,
     pub page: usize,
     pub panel: Option<Panel>,
-    pub pop: Option<(Pop, Point<Pixels>)>,
+    /// The sidebar's last choice, where it opens again.
+    pub side_tab: Panel,
+    /// The open menu, and where its control is.
+    pub pop: Option<(Pop, Bounds<Pixels>)>,
+    /// The menu just closed, fading out.
+    pub pop_leaving: Option<Leaving<(Pop, Bounds<Pixels>)>>,
+    /// When the side panel began to slide in, and the one sliding out.
+    pub panel_since: Instant,
+    pub panel_leaving: Option<Leaving<Panel>>,
+    /// The chat message under the pointer, whose reactions drawer is out.
+    pub hovered_message: Option<i64>,
+    /// The message whose drawer is under the pointer, which keeps it out.
+    pub drawer_hovered: Option<i64>,
+    /// The message the next one answers.
+    pub replying: Option<i64>,
+    /// Whom the next message goes to privately (identity, name); else
+    /// everyone.
+    pub chat_to: Option<(String, String)>,
     pub chat: Vec<ChatMessage>,
     pub unread: usize,
     pub waiting: Vec<Waiting>,
@@ -218,6 +268,10 @@ impl MeetingView {
             name_input: None,
             pass_input: None,
             chat_input: None,
+            emoji_search: None,
+            rename_input: None,
+            emoji_scroll: UniformListScrollHandle::default(),
+            pop_sub: None,
             want_mic: !choices.mute_on_join,
             want_cam: !choices.video_off_on_join,
             preview: None,
@@ -229,7 +283,15 @@ impl MeetingView {
             view: View::Gallery,
             page: 0,
             panel: None,
+            side_tab: Panel::Chat,
             pop: None,
+            pop_leaving: None,
+            panel_since: Instant::now(),
+            panel_leaving: None,
+            hovered_message: None,
+            drawer_hovered: None,
+            replying: None,
+            chat_to: None,
             chat: Vec::new(),
             unread: 0,
             waiting: Vec::new(),
@@ -327,7 +389,7 @@ impl MeetingView {
                 let Ok(()) = this.update(cx, |this, cx| {
                     fast = this.is_theater();
                     let fresh = this.refresh_images(cx);
-                    let moving = fast && this.theater.step();
+                    let moving = (fast && this.theater.step()) | this.in_motion();
                     if second {
                         this.expire();
                         this.each_second();
@@ -353,11 +415,11 @@ impl MeetingView {
     }
 
     fn expire(&mut self) {
-        self.notices.retain(|(_, at)| at.elapsed().as_secs() < 6);
+        self.notices.retain(|(_, at)| at.elapsed() < motion::TOAST_LIFE);
         self.reactions.retain(|_, (_, at)| at.elapsed().as_secs() < 10);
     }
 
-    /// Shows a line at the top of the stage for a few seconds.
+    /// Shows a notice at the foot of the stage for a few seconds (motion.rs).
     pub fn say(&mut self, text: impl Into<String>, cx: &mut Context<Self>) {
         self.notices.push((text.into(), Instant::now()));
         if self.notices.len() > 3 {

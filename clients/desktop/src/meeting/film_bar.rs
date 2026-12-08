@@ -36,7 +36,6 @@ fn button(p: &Palette, id: impl Into<ElementId>, glyph: &str) -> Stateful<Div> {
         .flex()
         .items_center()
         .justify_center()
-        .cursor_pointer()
         .hover(|s| s.bg(gpui_kit::white().opacity(0.12)))
         .child(icon(glyph, 19., p.ink))
 }
@@ -67,7 +66,9 @@ impl MeetingView {
         };
         row.child(
             button(p, "film-react", "smile")
-                .on_click(cx.listener(|this, _, window, cx| this.open_pop(Pop::React, window, cx))),
+                .relative()
+                .child(crate::popover::anchor("film-react"))
+                .on_click(cx.listener(|this, _, window, cx| this.open_pop(Pop::React, "film-react", window, cx))),
         )
     }
 
@@ -129,11 +130,12 @@ impl MeetingView {
                 .px(px(10.))
                 .py(px(6.))
                 .rounded(px(9.))
-                .cursor_pointer()
                 .hover(|s| s.bg(gpui_kit::white().opacity(0.12)))
                 .text_size(px(12.5))
                 .font_weight(FontWeight::BOLD)
-                .on_click(cx.listener(|this, _, window, cx| this.open_pop(Pop::Quality, window, cx)))
+                .relative()
+                .child(crate::popover::anchor("film-quality"))
+                .on_click(cx.listener(|this, _, window, cx| this.open_pop(Pop::Quality, "film-quality", window, cx)))
                 .child(quality),
         )
     }

@@ -22,7 +22,7 @@ case "$1" in
       run="dbus-run-session -- sh -c '/usr/libexec/xdg-desktop-portal-gtk & /usr/libexec/xdg-desktop-portal & sleep 1; exec \"$2\"'"
     fi
     DISPLAY="$DISPLAY_NUM" WAYLAND_DISPLAY= XDG_CONFIG_HOME="$STATE/config" XDG_CURRENT_DESKTOP=X-Room \
-      VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.x86_64.json \
+      VK_ICD_FILENAMES="$(ls /usr/share/vulkan/icd.d/lvp_icd*.json | head -1)" \
       setsid sh -c "$run" >"$STATE/app.log" 2>&1 &
     echo $! >"$STATE/app.pid"
     ;;

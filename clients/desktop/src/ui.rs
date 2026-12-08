@@ -6,7 +6,8 @@ use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    ClickEvent, Div, ElementId, Entity, FontWeight, Hsla, SharedString, Stateful, Svg, Window, div, hsla, px, svg,
+    ClickEvent, Div, ElementId, Entity, FontWeight, Hsla, SharedString, Stateful, Svg, Window, div, hsla, px, relative,
+    svg,
 };
 
 use crate::palette::Palette;
@@ -92,9 +93,10 @@ pub fn label(p: &Palette, text: impl Into<SharedString>) -> Div {
     div().text_size(px(11.)).font_weight(FontWeight::BOLD).text_color(p.faint).child(text.into().to_uppercase())
 }
 
-/// A control that works: the hand cursor and the hover background.
+/// A control that works: the hover background. The pointer stays the arrow, as
+/// in any desktop app; only a bare text link shows the hand.
 pub fn clickable(el: Stateful<Div>, hover: Hsla) -> Stateful<Div> {
-    el.cursor_pointer().hover(move |s| s.bg(hover))
+    el.hover(move |s| s.bg(hover))
 }
 
 /// Says what a control does, under the pointer.
@@ -132,7 +134,6 @@ pub fn primary(p: &Palette, id: impl Into<ElementId>, text: impl Into<SharedStri
         .items_center()
         .justify_center()
         .gap(px(8.))
-        .cursor_pointer()
         .child(text.into())
 }
 
@@ -202,19 +203,10 @@ pub fn menu_heading(p: &Palette, text: impl Into<SharedString>) -> Div {
     label(p, text).px(px(10.)).pt(px(6.)).pb(px(4.))
 }
 
-/// The card a menu or popover is drawn on.
+/// The card a menu or popover is drawn on: no outline, as GNOME's, so its
+/// arrow joins it seamlessly; the shadow sets it apart.
 pub fn menu_panel(p: &Palette, width: f32) -> Div {
-    div()
-        .w(px(width))
-        .p(px(6.))
-        .rounded(px(12.))
-        .bg(p.surface)
-        .border_1()
-        .border_color(p.line_strong)
-        .shadow_lg()
-        .text_color(p.ink)
-        .flex()
-        .flex_col()
+    div().w(px(width)).p(px(6.)).rounded(px(14.)).bg(p.surface).shadow_lg().text_color(p.ink).flex().flex_col()
 }
 
 /// A row with a switch, which `toggle` turns over.
@@ -242,7 +234,6 @@ pub fn switch(
         .items_center()
         .gap(px(12.))
         .py(px(6.))
-        .cursor_pointer()
         .on_click(toggle)
         .child(track)
         .child(div().text_size(px(14.)).font_weight(FontWeight::MEDIUM).child(text.into()))
@@ -263,6 +254,87 @@ pub fn error_line(p: &Palette, text: impl Into<SharedString>) -> Div {
 /// A line saying something went as asked, on the accent's wash.
 pub fn notice_line(p: &Palette, text: impl Into<SharedString>) -> Div {
     div().px(px(12.)).py(px(9.)).rounded(px(9.)).bg(p.wash).text_size(px(13.5)).child(text.into())
+}
+
+/// A notice as GNOME's toasts: a dark round pill, shown at the top of the
+/// window (the portal's and the meeting's).
+pub fn toast(p: &Palette, text: impl Into<SharedString>) -> Div {
+    div()
+        .min_h(px(40.))
+        .max_w(px(560.))
+        .px(px(20.))
+        .py(px(10.))
+        .rounded_full()
+        .bg(gpui_kit::rgb(0x3C3C40))
+        .shadow_lg()
+        .flex()
+        .items_center()
+        .text_color(p.ink)
+        .text_size(px(14.))
+        .font_weight(FontWeight::MEDIUM)
+        .child(crate::assets::emoji_fallback(div()).child(text.into()))
+}
+
+/// A count in a red pill: unread messages, people waiting.
+pub fn count(p: &Palette, n: usize) -> Div {
+    div()
+        .min_w(px(18.))
+        .h(px(18.))
+        .px(px(5.))
+        .rounded_full()
+        .bg(p.live)
+        .text_color(gpui_kit::white())
+        .text_size(px(10.5))
+        .font_weight(FontWeight::BOLD)
+        .flex()
+        .items_center()
+        .justify_center()
+        .child(n.to_string())
+}
+
+/// The space between a segmented control's segments.
+const SEG_GAP: f32 = 3.;
+
+/// A segmented control, as the web app's `.seg`: its segments (`segment`),
+/// equal and side by side on the field's shade, and under the chosen one a
+/// lighter grey that slides across when the choice changes. `id` keeps the
+/// slide's place between frames.
+pub fn segmented(p: &Palette, id: impl Into<ElementId>, chosen: usize, segments: Vec<Stateful<Div>>) -> Div {
+    let share = 1. / segments.len().max(1) as f32;
+    // Each segment, and the grey under the chosen one, keeps SEG_GAP / 2 to
+    // either side, so a hovered segment never touches the chosen one.
+    let grey = div().size_full().rounded(px(7.)).bg(p.line_strong).shadow_sm();
+    let thumb = div().absolute().top_0().bottom_0().w(relative(share)).px(px(SEG_GAP / 2.)).child(grey);
+    let thumb = crate::motion::spring_to(thumb, id, chosen as f32, move |el, at| el.left(relative(at * share)));
+    div()
+        .px(px(3. - SEG_GAP / 2.))
+        .py(px(3.))
+        .rounded(px(10.))
+        .bg(p.field)
+        .border_1()
+        .border_color(p.line)
+        .child(div().relative().flex().child(thumb).children(segments))
+}
+
+/// One choice in a segmented control, the chosen one in white over the
+/// sliding grey: quieter than the web's accent, as GNOME's.
+pub fn segment(p: &Palette, id: impl Into<ElementId>, text: impl Into<SharedString>, chosen: bool) -> Stateful<Div> {
+    div()
+        .id(id)
+        .flex_1()
+        .mx(px(SEG_GAP / 2.))
+        .flex()
+        .items_center()
+        .justify_center()
+        .gap(px(6.))
+        .px(px(12.))
+        .py(px(6.))
+        .rounded(px(7.))
+        .text_size(px(13.))
+        .font_weight(FontWeight::SEMIBOLD)
+        .when(chosen, |d| d.text_color(p.ink))
+        .when(!chosen, |d| d.text_color(p.muted).hover(|s| s.bg(p.hover)))
+        .child(text.into())
 }
 
 /// A card as the web app's: surface, outline, round corners.
@@ -290,17 +362,19 @@ pub fn check(p: &Palette, id: impl Into<ElementId>, text: impl Into<SharedString
         .items_center()
         .gap(px(11.))
         .py(px(6.))
-        .cursor_pointer()
         .text_size(px(14.5))
         .text_color(p.muted)
         .child(tick)
         .child(text.into())
 }
 
-/// A closed drop-down, as a field: what is chosen, and the arrow.
-pub fn select_box(p: &Palette, id: impl Into<ElementId>, text: impl Into<SharedString>, open: bool) -> Stateful<Div> {
+/// A drop-down's box, as a field: what is chosen, and the arrow. `key`
+/// names it, and its list opens under it (popover.rs).
+pub fn select_box(p: &Palette, key: &str, text: impl Into<SharedString>, open: bool) -> Stateful<Div> {
     div()
-        .id(id)
+        .id(ElementId::Name(SharedString::from(key.to_owned())))
+        .relative()
+        .child(crate::popover::anchor(key.to_owned()))
         .h(px(42.))
         .px(px(14.))
         .rounded(px(10.))
@@ -311,7 +385,6 @@ pub fn select_box(p: &Palette, id: impl Into<ElementId>, text: impl Into<SharedS
         .items_center()
         .justify_between()
         .gap(px(8.))
-        .cursor_pointer()
         .text_size(px(14.5))
         .child(div().truncate().child(text.into()))
         .child(icon(if open { "chevron-up" } else { "chevron-down" }, 16., p.muted))

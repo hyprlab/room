@@ -24,5 +24,6 @@ cp /src/clients/desktop/assets/img/icon-512.png "$APPDIR/org.hyprlab.Room.png"
 cp -r "$P/icons/hicolor" "$APPDIR/usr/share/icons/"
 ln -sf org.hyprlab.Room.png "$APPDIR/.DirIcon"
 cd /src/clients/desktop/dist
-ARCH=x86_64 appimagetool --appimage-extract-and-run --no-appstream \
-  --runtime-file /usr/local/share/appimage-runtime-x86_64 "$APPDIR" "Room-$VERSION-x86_64.AppImage" >/dev/null
+ARCH="$(uname -m)"
+ARCH="$ARCH" appimagetool --appimage-extract-and-run --no-appstream \
+  --runtime-file "/usr/local/share/appimage-runtime-$ARCH" "$APPDIR" "Room-$VERSION-$ARCH.AppImage" >/dev/null

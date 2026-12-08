@@ -1,5 +1,6 @@
 # The Linux build environment: Ubuntu 22.04's glibc (2.35), so the
-# AppImage runs on every distribution at least that new. FFmpeg for both
+# AppImage runs on every distribution at least that new. It builds for the
+# machine it runs on, x86_64 or aarch64 (GitHub's ARM runner, arm.yml). FFmpeg for both
 # Linux and Windows is built here too (../ffmpeg/build.sh): nasm, meson and
 # MinGW are for that.
 FROM docker.io/library/ubuntu:22.04
@@ -23,10 +24,10 @@ ENV CC=clang-21 CXX=clang++-21
 RUN curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable
 ENV PATH=/root/.cargo/bin:$PATH
 RUN curl -sSfL -o /usr/local/bin/appimagetool \
-      "https://github.com/AppImage/appimagetool/releases/download/${APPIMAGETOOL}/appimagetool-x86_64.AppImage" \
+      "https://github.com/AppImage/appimagetool/releases/download/${APPIMAGETOOL}/appimagetool-$(uname -m).AppImage" \
     && chmod +x /usr/local/bin/appimagetool
 # The runtime each AppImage starts with, kept in the image: appimagetool
 # would otherwise fetch it from GitHub on every build, which fails at times.
-RUN curl -sSfL --retry 5 -o /usr/local/share/appimage-runtime-x86_64 \
-      "https://github.com/AppImage/type2-runtime/releases/download/continuous/runtime-x86_64"
+RUN curl -sSfL --retry 5 -o "/usr/local/share/appimage-runtime-$(uname -m)" \
+      "https://github.com/AppImage/type2-runtime/releases/download/continuous/runtime-$(uname -m)"
 WORKDIR /src

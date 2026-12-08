@@ -6,7 +6,10 @@
 use std::sync::Arc;
 
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, Context, Entity, FocusHandle, FontWeight, Subscription, Window, div, px};
+use gpui_kit::{
+    AnimationExt, AnyElement, AnyWindowHandle, App, Context, Entity, FocusHandle, FontWeight, Global, Subscription,
+    WeakEntity, Window, div, px,
+};
 use room_core::api::Server;
 use room_core::rt::io;
 
@@ -15,7 +18,7 @@ use crate::join_dialog::{JoinDialog, JoinEvent};
 use crate::palette::{Palette, palette};
 use crate::portal::{Portal, PortalEvent};
 use crate::schedule_dialog::{ScheduleDialog, ScheduleEvent};
-use crate::settings::{SettingsEvent, SettingsPage};
+use crate::settings::{Section, SettingsEvent, SettingsPage};
 use crate::sign_in::{SignIn, SignInEvent};
 use crate::store::{Account, saved, update};
 use crate::ui::{logo, primary};
@@ -42,8 +45,24 @@ pub struct RoomApp {
     _subs: Vec<Subscription>,
 }
 
+/// The main window, so a meeting's window can open Settings in it.
+struct Main(WeakEntity<RoomApp>, AnyWindowHandle);
+
+impl Global for Main {}
+
+/// Brings the main window forward with Settings open at `section` (the
+/// meeting's Mic and Video menus open Audio & video this way).
+pub fn show_settings(section: Section, cx: &mut App) {
+    let Some(Main(app, handle)) = cx.try_global::<Main>().map(|m| Main(m.0.clone(), m.1)) else { return };
+    let _ = handle.update(cx, |_, window, cx| {
+        window.activate_window();
+        let _ = app.update(cx, |app, cx| app.settings_at(section, cx));
+    });
+}
+
 impl RoomApp {
-    pub fn new(_: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        cx.set_global(Main(cx.entity().downgrade(), window.window_handle()));
         let mut app =
             Self { screen: Screen::Loading, dialog: None, settings: None, focus: cx.focus_handle(), _subs: Vec::new() };
         app.restore(cx);
@@ -117,11 +136,15 @@ impl RoomApp {
                 }
                 self.dialog = Some(Dialog::Join(self.join_dialog(typed.clone(), cx)));
             }
-            PortalEvent::Schedule(account) | PortalEvent::ScheduleTheater(account) => {
+            PortalEvent::Schedule(account)
+            | PortalEvent::ScheduleTheater(account)
+            | PortalEvent::ScheduleAnytime(account) => {
                 let theater = matches!(ev, PortalEvent::ScheduleTheater(_));
+                let anytime = matches!(ev, PortalEvent::ScheduleAnytime(_));
                 let dialog = cx.new(|cx| {
                     let mut dialog = ScheduleDialog::new(account.clone(), cx);
                     dialog.theater = theater;
+                    dialog.anytime = anytime;
                     dialog
                 });
                 self._subs.push(cx.subscribe(&dialog, |this, _, ev: &ScheduleEvent, cx| {
@@ -134,6 +157,21 @@ impl RoomApp {
                 self.dialog = Some(Dialog::Schedule(dialog));
             }
             PortalEvent::Settings(account) => self.open_settings(Some(account.clone()), cx),
+        }
+        cx.notify();
+    }
+
+    /// Settings at `section`, opened when it isn't open already.
+    fn settings_at(&mut self, section: Section, cx: &mut Context<Self>) {
+        if self.settings.is_none() {
+            let account = match &self.screen {
+                Screen::Portal(portal) => Some(portal.read(cx).account.clone()),
+                _ => None,
+            };
+            self.open_settings(account, cx);
+        }
+        if let Some(page) = &self.settings {
+            page.update(cx, |page, cx| page.open_section(section, cx));
         }
         cx.notify();
     }
@@ -206,7 +244,6 @@ impl RoomApp {
             .justify_center()
             .font_weight(FontWeight::BOLD)
             .text_size(px(14.5))
-            .cursor_pointer()
             .hover(|s| s.bg(p.hover))
             .on_click(cx.listener(|this, _, window, cx| this.sign_in(window, cx)))
             .child("Sign in");
@@ -275,6 +312,19 @@ impl Render for RoomApp {
             (Some(page), _) => (page.clone().into_any_element(), false),
             (None, screen) => self.screen_view(screen, &p, cx),
         };
+        // Each screen fades in as it replaces another.
+        let name = match (&self.settings, &self.screen) {
+            (Some(_), _) => "settings",
+            (None, Screen::Loading) => "loading",
+            (None, Screen::Welcome) => "welcome",
+            (None, Screen::SignIn(_)) => "sign-in",
+            (None, Screen::Portal(_)) => "portal",
+        };
+        let main = div().size_full().flex().child(main).with_animation(
+            gpui_kit::SharedString::from(format!("screen-{name}")),
+            gpui_kit::Animation::new(crate::motion::SMOOTH).with_easing(crate::motion::ease_out),
+            |el, t| el.opacity(t),
+        );
         let bar = WindowBar::new().h(px(46.)).pr(px(6.));
         div()
             .relative()

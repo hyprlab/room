@@ -1,15 +1,16 @@
-//! What opens above the toolbar and under the top bar: the microphone's and
+//! What opens above the toolbar and under the top bar, as popovers pointing
+//! at the button that opened them (popover.rs): the microphone's and
 //! camera's devices, reactions, More, Leave, Security, the view, the
-//! meeting's information, and a participant's menu for hosts.
+//! meeting's information; and the right-click menus (context.rs) and the
+//! emoji picker (picker.rs), placed the same way.
 
 use gpui_kit::prelude::*;
-use gpui_kit::{
-    Anchor, AnyElement, Context, Div, ElementId, MouseButton, SharedString, Window, anchored, deferred, div, point, px,
-};
+use gpui_kit::{AnyElement, Context, Div, ElementId, SharedString, Stateful, Window, div, px};
 use serde_json::json;
 
 use super::{MeetingView, Pop, View};
 use crate::palette::Palette;
+use crate::popover::{LEAVE, Place, Popover, Side};
 use crate::store::{prefs, update};
 use crate::ui::{menu_choice, menu_heading, menu_item, menu_panel, menu_separator};
 
@@ -18,17 +19,14 @@ fn key(prefix: &str, n: impl std::fmt::Display) -> ElementId {
 }
 
 impl MeetingView {
-    fn close_pop(&mut self, cx: &mut Context<Self>) {
-        self.pop = None;
-        cx.notify();
-    }
-
     fn mic_menu(&self, p: &Palette, cx: &mut Context<Self>) -> Div {
         let Some(call) = &self.call else {
-            return menu_panel(p, 300.).child(menu_heading(p, "Join to choose a microphone"));
+            return menu_panel(p, Pop::Mic.width())
+                .child(menu_heading(p, "Join to choose a microphone"))
+                .child(self.settings_item(p, "mic-settings", "Audio settings", cx));
         };
         let chosen = prefs(cx);
-        let mut menu = menu_panel(p, 320.).child(menu_heading(p, "Microphone"));
+        let mut menu = menu_panel(p, Pop::Mic.width()).child(menu_heading(p, "Microphone"));
         for (i, (id, name)) in call.microphones().into_iter().enumerate() {
             let on = chosen.microphone.as_deref().map_or(i == 0, |c| c == id);
             let c = call.clone();
@@ -50,13 +48,13 @@ impl MeetingView {
                 this.close_pop(cx);
             })));
         }
-        menu
+        menu.child(menu_separator(p)).child(self.settings_item(p, "mic-settings", "Audio settings", cx))
     }
 
     fn camera_menu(&self, p: &Palette, cx: &mut Context<Self>) -> Div {
         let chosen = prefs(cx);
         let current = self.call.as_ref().and_then(|c| c.camera_id()).or(chosen.camera.clone());
-        let mut menu = menu_panel(p, 300.).child(menu_heading(p, "Camera"));
+        let mut menu = menu_panel(p, Pop::Camera.width()).child(menu_heading(p, "Camera"));
         let cameras = room_core::camera::list();
         if cameras.is_empty() {
             menu = menu
@@ -76,16 +74,33 @@ impl MeetingView {
                 },
             )));
         }
-        menu.child(menu_separator(p)).child(menu_choice(p, "mirror", "Mirror my video", chosen.mirror).on_click(
-            cx.listener(|this, _, _, cx| {
-                let mirror = !prefs(cx).mirror;
-                update(cx, |s| s.prefs.mirror = mirror);
-                if let Some(call) = &this.call {
-                    call.set_mirror(mirror);
-                }
-                this.close_pop(cx);
-            }),
-        ))
+        menu.child(menu_separator(p))
+            .child(menu_choice(p, "mirror", "Mirror my video", chosen.mirror).on_click(cx.listener(
+                |this, _, _, cx| {
+                    let mirror = !prefs(cx).mirror;
+                    update(cx, |s| s.prefs.mirror = mirror);
+                    if let Some(call) = &this.call {
+                        call.set_mirror(mirror);
+                    }
+                    this.close_pop(cx);
+                },
+            )))
+            .child(menu_separator(p))
+            .child(self.settings_item(p, "cam-settings", "Video settings", cx))
+    }
+
+    /// Opens Settings at Audio & video, in the main window.
+    fn settings_item(
+        &self,
+        p: &Palette,
+        id: &'static str,
+        text: &'static str,
+        cx: &mut Context<Self>,
+    ) -> Stateful<Div> {
+        menu_item(p, id, Some("settings"), text, false).on_click(cx.listener(|this, _, _, cx| {
+            this.close_pop(cx);
+            crate::app::show_settings(crate::settings::Section::Media, cx);
+        }))
     }
 
     fn react_menu(&self, p: &Palette, cx: &mut Context<Self>) -> Div {
@@ -100,8 +115,7 @@ impl MeetingView {
                     .items_center()
                     .justify_center()
                     .text_size(px(24.))
-                    .cursor_pointer()
-                    .hover(|s| s.bg(p.wash))
+                    .hover(|s| s.bg(p.hover))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.react(e, cx);
                         this.close_pop(cx);
@@ -121,7 +135,7 @@ impl MeetingView {
             ))
         });
         let hand = self.my_hand();
-        menu_panel(p, 300.)
+        menu_panel(p, Pop::React.width())
             .child(emoji)
             .child(menu_separator(p))
             .child(menu_item(p, "hand", Some("hand"), if hand { "Lower hand" } else { "Raise hand" }, false).on_click(
@@ -134,7 +148,7 @@ impl MeetingView {
     }
 
     fn share_menu(&self, p: &Palette, cx: &mut Context<Self>) -> Div {
-        menu_panel(p, 280.)
+        menu_panel(p, Pop::Share.width())
             .child(menu_item(p, "share-film", Some("film"), "Play a video file", false).on_click(cx.listener(
                 |this, _, _, cx| {
                     this.close_pop(cx);
@@ -154,7 +168,7 @@ impl MeetingView {
         use room_core::call::Quality;
         let current = self.call.as_ref().map(|c| c.screen_quality());
         let choices = [(Quality::High, "Auto"), (Quality::Medium, "720p"), (Quality::Low, "360p")];
-        let mut menu = menu_panel(p, 220.).child(menu_heading(p, "Picture quality"));
+        let mut menu = menu_panel(p, Pop::Quality.width()).child(menu_heading(p, "Picture quality"));
         for (i, (quality, words)) in choices.into_iter().enumerate() {
             menu = menu.child(menu_choice(p, key("quality", i), words, current == Some(quality)).on_click(
                 cx.listener(move |this, _, _, cx| {
@@ -169,8 +183,7 @@ impl MeetingView {
     }
 
     fn more_menu(&self, p: &Palette, cx: &mut Context<Self>) -> Div {
-        let (hide_self, hide_no_video) = (self.hide_self, self.hide_no_video);
-        menu_panel(p, 290.)
+        menu_panel(p, Pop::More.width())
             .child(menu_item(p, "more-invite", Some("link"), "Copy invite link", false).on_click(cx.listener(
                 |this, _, _, cx| {
                     this.copy_invite(cx);
@@ -178,26 +191,11 @@ impl MeetingView {
                 },
             )))
             .child(menu_separator(p))
-            .child(menu_choice(p, "more-hide-self", "Hide self view", hide_self).on_click(cx.listener(
-                move |this, _, _, cx| {
-                    this.hide_self = !hide_self;
-                    update(cx, |s| s.prefs.hide_self = !hide_self);
-                    this.want_cameras();
-                    this.close_pop(cx);
-                },
-            )))
-            .child(menu_choice(p, "more-hide-novideo", "Hide non-video participants", hide_no_video).on_click(
-                cx.listener(move |this, _, _, cx| {
-                    this.hide_no_video = !hide_no_video;
-                    update(cx, |s| s.prefs.hide_no_video = !hide_no_video);
-                    this.want_cameras();
-                    this.close_pop(cx);
-                }),
-            ))
+            .child(self.view_choices(p, cx))
     }
 
     fn leave_menu(&self, p: &Palette, cx: &mut Context<Self>) -> Div {
-        let mut menu = menu_panel(p, 260.);
+        let mut menu = menu_panel(p, Pop::Leave.width());
         if self.is_host() {
             menu = menu.child(
                 menu_item(p, "end-all", None, "End meeting for all", true)
@@ -222,7 +220,7 @@ impl MeetingView {
         };
         let all_share = self.meta.state.get("share").and_then(|v| v.as_str()) != Some("host");
         let chat_on = self.meta.state.get("chat").and_then(|v| v.as_str()) != Some("none");
-        menu_panel(p, 300.)
+        menu_panel(p, Pop::Security.width())
             .child(flag("locked", "Lock meeting", self.meta.on("locked")))
             .child(flag("waiting_room", "Enable waiting room", self.meta.on("waiting_room")))
             .child(menu_separator(p))
@@ -249,7 +247,13 @@ impl MeetingView {
                 this.close_pop(cx);
             }))
         };
-        menu_panel(p, 220.).child(choice(View::Speaker, "Speaker")).child(choice(View::Gallery, "Gallery"))
+        menu_panel(p, Pop::View.width()).child(choice(View::Speaker, "Speaker")).child(choice(View::Gallery, "Gallery"))
+    }
+
+    /// The code everyone compares (e2ee.rs), or why there is none yet.
+    fn security_code(&self) -> String {
+        let code = self.call.as_ref().and_then(|c| c.keys.code(&c.room));
+        code.unwrap_or_else(|| "Waiting for everyone's keys".to_owned())
     }
 
     fn info_menu(&self, p: &Palette, cx: &mut Context<Self>) -> Div {
@@ -263,7 +267,7 @@ impl MeetingView {
                 .child(div().w(px(90.)).text_color(p.faint).child(k.to_owned()))
                 .child(v)
         };
-        menu_panel(p, 380.)
+        menu_panel(p, Pop::Info.width())
             .p(px(14.))
             .gap(px(4.))
             .child(
@@ -277,6 +281,15 @@ impl MeetingView {
             .child(row("Host", self.meta.host.clone()))
             .when(!self.meta.passcode.is_empty(), |d| d.child(row("Passcode", self.meta.passcode.clone())))
             .child(row("Server", self.target.server.url.clone()))
+            .child(row("Encryption", "End-to-end".to_owned()))
+            .child(row("Security code", self.security_code()))
+            .child(
+                div()
+                    .pt(px(2.))
+                    .text_size(px(12.5))
+                    .text_color(p.faint)
+                    .child("Everyone in the meeting sees the same code. Compare it aloud: if someone's differs, someone may be listening in."),
+            )
             .child(div().pt(px(8.)).child(menu_item(p, "info-copy", Some("link"), "Copy invite link", false).on_click(
                 cx.listener(|this, _, _, cx| {
                     this.copy_invite(cx);
@@ -285,85 +298,81 @@ impl MeetingView {
             )))
     }
 
-    /// What a host may do to someone (moderation.py, control.py).
-    fn person_menu(&self, p: &Palette, identity: &str, cx: &mut Context<Self>) -> Div {
-        let Some(person) = self.people.iter().find(|x| x.identity == identity) else { return menu_panel(p, 200.) };
-        let target = identity.to_owned();
-        let item = |id: &'static str, text: &str, danger: bool, action: &'static str, extra: serde_json::Value| {
-            let target = target.clone();
-            menu_item(p, id, None, text.to_owned(), danger).on_click(cx.listener(move |this, _, _, cx| {
-                let mut data = extra.clone();
-                data["target"] = json!(target);
-                this.act(action, data, cx);
-                this.close_pop(cx);
-            }))
+    /// The open menu, or the one fading out, beside its control.
+    pub fn render_pop(&self, p: &Palette, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let (leaving, (pop, target)) = match (&self.pop, &self.pop_leaving) {
+            (Some(open), _) => (None, open.clone()),
+            (None, Some(gone)) => (Some(gone.left(LEAVE)), gone.what.clone()),
+            _ => return None,
         };
-        let role = self.meta.role(identity).to_owned();
-        let mut menu = menu_panel(p, 260.);
-        if person.mic_on {
-            menu = menu.child(item("pm-mute", "Mute", false, "mute", json!({})));
-        } else {
-            menu = menu.child(item("pm-ask", "Ask to unmute", false, "ask", json!({"what": "unmute"})));
-        }
-        menu = if person.camera.is_some() {
-            menu.child(item("pm-stop-video", "Stop video", false, "mute", json!({"what": "video"})))
-        } else {
-            menu.child(item("pm-ask-video", "Ask to start video", false, "ask", json!({"what": "video"})))
+        let (panel, side) = match &pop {
+            Pop::Mic => (self.mic_menu(p, cx), Side::Above),
+            Pop::Camera => (self.camera_menu(p, cx), Side::Above),
+            Pop::React => (self.react_menu(p, cx), Side::Above),
+            Pop::More => (self.more_menu(p, cx), Side::Above),
+            Pop::Leave => (self.leave_menu(p, cx), Side::Above),
+            Pop::Security => (self.security_menu(p, cx), Side::Above),
+            Pop::View => (self.view_menu(p, cx), Side::Below),
+            Pop::Info => (self.info_menu(p, cx), Side::Below),
+            Pop::Person(id) => (self.person_menu(p, id, cx), Side::Auto),
+            Pop::Message(id) => (self.message_menu(p, *id, cx), Side::Auto),
+            Pop::Waiting(id) => (self.waiting_menu(p, id, cx), Side::Auto),
+            Pop::Stage => (self.stage_menu(p, window, cx), Side::Auto),
+            Pop::Rename(_) => (self.rename_menu(p, cx), Side::Auto),
+            Pop::Emoji(_) => (self.picker(p, cx), Side::Auto),
+            Pop::Share => (self.share_menu(p, cx), Side::Above),
+            Pop::Quality => (self.quality_menu(p, cx), Side::Above),
         };
-        menu =
-            menu.child(item("pm-spotlight", "Spotlight for everyone", false, "spotlight", json!({"mode": "replace"})));
-        if !person.attrs.hand.is_empty() {
-            menu = menu.child(item("pm-lower", "Lower hand", false, "lower_hands", json!({})));
+        let place = Place::menu(target, side, pop.width());
+        let weak = cx.entity().downgrade();
+        let close = move |_: &mut Window, cx: &mut gpui_kit::App| {
+            let _ = weak.update(cx, |this, cx| this.close_pop(cx));
+        };
+        Some(Popover { id: key("pop", pop.name()), place, panel, leaving }.render(
+            p,
+            crate::chrome::content_bounds(window),
+            close,
+        ))
+    }
+}
+
+impl Pop {
+    /// How wide its menu is.
+    pub fn width(&self) -> f32 {
+        match self {
+            Pop::Mic => 320.,
+            Pop::Info => 380.,
+            Pop::More => 290.,
+            Pop::Share => 280.,
+            Pop::Leave | Pop::Person(_) | Pop::Stage => 260.,
+            Pop::Message(_) => 250.,
+            Pop::Waiting(_) => 240.,
+            Pop::Rename(_) => 300.,
+            Pop::Emoji(_) => super::picker::PICKER_W,
+            Pop::View | Pop::Quality => 220.,
+            Pop::Camera | Pop::React | Pop::Security => 300.,
         }
-        if self.is_owner_host() {
-            menu = menu.child(menu_separator(p)).child(item(
-                "pm-host",
-                "Make host",
-                false,
-                "role",
-                json!({"role": "host"}),
-            ));
-            menu = if role == "cohost" {
-                menu.child(item("pm-uncohost", "Withdraw co-host", false, "role", json!({"role": "attendee"})))
-            } else {
-                menu.child(item("pm-cohost", "Make co-host", false, "role", json!({"role": "cohost"})))
-            };
-        }
-        menu.child(menu_separator(p))
-            .child(item("pm-waiting", "Put in waiting room", false, "to_waiting", json!({})))
-            .child(item("pm-remove", "Remove", true, "remove", json!({})))
     }
 
-    /// The open menu, over everything, with the layer that closes it.
-    pub fn render_pop(&self, p: &Palette, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let (pop, at) = self.pop.clone()?;
-        let (panel, corner) = match &pop {
-            Pop::Mic => (self.mic_menu(p, cx), Anchor::BottomLeft),
-            Pop::Camera => (self.camera_menu(p, cx), Anchor::BottomLeft),
-            Pop::React => (self.react_menu(p, cx), Anchor::BottomCenter),
-            Pop::More => (self.more_menu(p, cx), Anchor::BottomCenter),
-            Pop::Leave => (self.leave_menu(p, cx), Anchor::BottomRight),
-            Pop::Security => (self.security_menu(p, cx), Anchor::BottomCenter),
-            Pop::View => (self.view_menu(p, cx), Anchor::TopRight),
-            Pop::Info => (self.info_menu(p, cx), Anchor::TopLeft),
-            Pop::Person(id) => (self.person_menu(p, id, cx), Anchor::TopRight),
-            Pop::Share => (self.share_menu(p, cx), Anchor::BottomCenter),
-            Pop::Quality => (self.quality_menu(p, cx), Anchor::BottomRight),
-        };
-        let size = window.viewport_size();
-        let layer = div()
-            .w(size.width)
-            .h(size.height)
-            .occlude()
-            .on_mouse_down(MouseButton::Left, cx.listener(|this, _, _, cx| this.close_pop(cx)));
-        let panel = panel.occlude().on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation());
-        let offset = match corner {
-            Anchor::TopLeft | Anchor::TopRight => point(at.x, at.y + px(14.)),
-            _ => point(at.x, at.y - px(30.)),
-        };
-        let both = div()
-            .child(anchored().position(point(px(0.), px(0.))).child(layer))
-            .child(anchored().position(offset).anchor(corner).snap_to_window_with_margin(px(8.)).child(panel));
-        Some(deferred(both).with_priority(1).into_any_element())
+    /// A name for it, which keys its opening animation.
+    fn name(&self) -> String {
+        match self {
+            Pop::Mic => "mic".into(),
+            Pop::Camera => "camera".into(),
+            Pop::React => "react".into(),
+            Pop::More => "more".into(),
+            Pop::Leave => "leave".into(),
+            Pop::Security => "security".into(),
+            Pop::View => "view".into(),
+            Pop::Info => "info".into(),
+            Pop::Person(id) => format!("person-{id}"),
+            Pop::Message(id) => format!("message-{id}"),
+            Pop::Waiting(id) => format!("waiting-{id}"),
+            Pop::Stage => "stage".into(),
+            Pop::Rename(id) => format!("rename-{id}"),
+            Pop::Emoji(_) => "emoji".into(),
+            Pop::Share => "share".into(),
+            Pop::Quality => "quality".into(),
+        }
     }
 }

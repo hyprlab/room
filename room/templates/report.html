@@ -65,24 +65,7 @@
 {% endif %}
 
 <section class="panel-card">
-  <p class="setting-label">Chat</p>
-  {% if messages %}
-  <ol class="log">
-    {% for msg in messages %}
-    <li><span class="log-time">{{ msg.created_at|local("%-I:%M %p") }}</span> <strong>{{ msg.sender_name }}</strong>{% if msg.to == "hosts" %} <span class="chip chip--muted">to hosts</span>{% endif %}: {{ msg.body }}{% if msg.file %}<a class="link" href="/files/{{ msg.file.token }}">{{ msg.file.name }}</a>{% endif %}</li>
-    {% endfor %}
-  </ol>
-  {% else %}<p class="hint">No one wrote in the chat.</p>{% endif %}
-</section>
-
-<section class="panel-card">
-  <p class="setting-label">Transcript</p>
-  {% if lines %}
-  <ol class="log">
-    {% for line in lines %}
-    <li><span class="log-time">{{ line.created_at|local("%-I:%M:%S %p") }}</span> <strong>{{ line.name }}</strong>: {{ line.text }}</li>
-    {% endfor %}
-  </ol>
-  {% else %}<p class="hint">No captions were turned on, so there is no transcript.</p>{% endif %}
+  <p class="setting-label">Chat and transcript</p>
+  <p class="hint">Meetings are end-to-end encrypted, so what was said and written stays with the people who were there. Each of them can save the chat and the transcript from the meeting.</p>
 </section>
 {% endblock %}

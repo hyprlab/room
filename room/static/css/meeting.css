@@ -3,9 +3,9 @@
    panel, toolbar). Always dark: meeting.html sets the theme. */
 
 :root {
-  --stage: #13181E;
-  --tile: #1C232B;
-  --tile-line: #2B333D;
+  --stage: #222226;
+  --tile: #2E2E32;
+  --tile-line: #3A3A3E;
   --leave: #D93A2F;
   --leave-ink: #FFFFFF;
   --live: #E5484D;
@@ -33,7 +33,7 @@ html:has(.mtg:not([hidden])), html:has(.mtg:not([hidden])) body { overflow: hidd
 .prejoin, .lobby {
   min-height: 100dvh; display: grid; place-items: center;
   padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
-  background: radial-gradient(1200px 600px at 20% -10%, rgb(247 223 30 / .07), transparent 60%), var(--bg);
+  background: radial-gradient(1200px 600px at 20% -10%, rgb(255 255 255 / .04), transparent 60%), var(--bg);
   overflow-y: auto;
 }
 .prejoin-card {
@@ -51,7 +51,7 @@ html:has(.mtg:not([hidden])), html:has(.mtg:not([hidden])) body { overflow: hidd
 }
 .pj-avatar span, .tile-avatar span {
   display: grid; place-items: center; width: 96px; height: 96px; border-radius: 50%;
-  background: #2F3843; color: var(--ink); font-size: 34px; font-weight: 750; letter-spacing: -0.02em;
+  background: #333333; color: var(--ink); font-size: 34px; font-weight: 750; letter-spacing: -0.02em;
   background-size: cover; background-position: center;
 }
 .pj-camnote {
@@ -70,10 +70,10 @@ html:has(.mtg:not([hidden])), html:has(.mtg:not([hidden])) body { overflow: hidd
 }
 .rbtn {
   width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center;
-  background: rgb(41 49 59 / .85); color: var(--ink); backdrop-filter: blur(8px);
+  background: rgb(41 41 41 / .85); color: var(--ink); backdrop-filter: blur(8px);
   border: 1px solid rgb(255 255 255 / .08); transition: background .15s, transform .15s;
 }
-.rbtn:hover { background: rgb(58 68 81 / .9); }
+.rbtn:hover { background: rgb(60 60 60 / .9); }
 .rbtn.is-off { background: var(--leave); color: #fff; border-color: transparent; }
 
 .pj-side { display: flex; flex-direction: column; gap: 14px; }
@@ -117,7 +117,7 @@ html:has(.mtg:not([hidden])), html:has(.mtg:not([hidden])) body { overflow: hidd
   display: inline-flex; align-items: center; gap: 7px; min-width: 0; padding: 5px 8px; border-radius: 8px;
   color: var(--ink); font-weight: 650;
 }
-.mtg-info svg { width: 17px; height: 17px; color: #3FB950; }
+.mtg-info svg { width: 17px; height: 17px; color: var(--muted); }
 .mtg-info:hover { background: rgb(255 255 255 / .06); }
 .mtg-topic { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 34vw; }
 .mtg-timer { font-variant-numeric: tabular-nums; color: var(--faint); }
@@ -130,7 +130,7 @@ html:has(.mtg:not([hidden])), html:has(.mtg:not([hidden])) body { overflow: hidd
 .mtg-rec { color: #fff; background: rgb(229 72 77 / .22); }
 .mtg-rec svg { color: var(--live); animation: blink 1.6s steps(2, start) infinite; }
 @keyframes blink { to { visibility: hidden; } }
-.mtg-reconnecting { background: rgb(247 223 30 / .16); }
+.mtg-reconnecting { background: rgb(255 255 255 / .12); }
 .mtg-top-leave { display: none; padding: 6px 14px; }
 .view-speaker { display: none; }
 .mtg[data-view="speaker"] .view-gallery { display: none; }

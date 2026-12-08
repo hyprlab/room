@@ -14,6 +14,7 @@ from . import icons, livekit, sessions
 from .meeting_models import Attendee, Meeting
 from .models import User, db
 from .options import prefs_with_defaults
+from .templating import static_url
 from .validation import json_body, refuse
 
 bp = Blueprint("join", __name__)
@@ -60,6 +61,7 @@ def client_config(meeting: Meeting) -> dict:
         "participantVideo": meeting.options["participant_video"],
         "muteOnEntry": meeting.options["mute_on_entry"],
         "theater": meeting.options["theater"],
+        "e2eeWorker": static_url("vendor/livekit-client.e2ee.worker.mjs"),
     }
 
 
@@ -76,6 +78,10 @@ def page(code):
 
 
 def _check_entry(meeting: Meeting, data: dict, owner: bool) -> str:
+    # Every meeting is end-to-end encrypted (e2ee.py): an app too old to
+    # encrypt would join and see nothing, or show others its media unsealed.
+    if data.get("e2ee") != 1:
+        refuse("This meeting is end-to-end encrypted. Update Room to join it.", 426)
     name = " ".join(str(data.get("name") or "").split())[:MAX_NAME]
     if not name:
         refuse("Enter your name to join.")

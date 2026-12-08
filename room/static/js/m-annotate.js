@@ -8,6 +8,7 @@ import { publish, drawAll, chunks, firstToAnswer } from "./m-draw.js";
 import { Sketch } from "./m-sketch.js";
 import { toolbar, pad, toolButton } from "./m-drawpad.js";
 import { sharedVideo, sharer } from "./m-share.js";
+import { fitRect } from "./m-fit.js";
 
 var TOPIC = "anno";
 var COLORS = ["#E5484D", "#F5A524", "#30A46C", "#3E63DD", "#FFFFFF", "#111111"];
@@ -68,18 +69,13 @@ function setDrawing(on_) {
 }
 button.addEventListener("click", function () { setDrawing(true); });
 
-// Lay the canvas over the picture the video actually shows (object-fit: contain).
+// Lay the canvas over the picture the video shows (m-fit.js).
 function place() {
   var video = sharedVideo();
   if (!video || !overlay.isConnected) return;
   var fw = frame.clientWidth, fh = frame.clientHeight;
-  var vw = video.videoWidth || fw, vh = video.videoHeight || fh;
-  var scale = Math.min(fw / vw, fh / vh);
-  var w = vw * scale, h = vh * scale;
-  overlay.style.left = (fw - w) / 2 + "px";
-  overlay.style.top = (fh - h) / 2 + "px";
-  overlay.style.width = w + "px";
-  overlay.style.height = h + "px";
+  var r = fitRect(fw, fh, video.videoWidth || fw, video.videoHeight || fh);
+  ["left", "top", "width", "height"].forEach(function (k) { overlay.style[k] = r[k] + "px"; });
   redraw();
 }
 new ResizeObserver(place).observe(frame);

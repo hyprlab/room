@@ -10,11 +10,11 @@ use std::collections::{HashMap, VecDeque};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, Context, Div, FontWeight, ImageSource, ObjectFit, SharedString, div, img, px};
+use gpui_kit::{AnyElement, Context, Div, FontWeight, SharedString, div, px};
 use room_core::call::Person;
 use serde_json::Value;
 
-use super::{MeetingView, Panel};
+use super::MeetingView;
 use crate::palette::Palette;
 use crate::ui::{avatar, ghost, icon, primary};
 
@@ -65,7 +65,6 @@ pub struct Theater {
     queue: VecDeque<Pill>,
     pill: Option<(Pill, Instant)>,
     pub news: HashMap<String, News>,
-    pub chat_opened: bool,
     /// The film volume before it was muted, to come back to.
     pub unmuted: f32,
     seed: u64,
@@ -208,15 +207,6 @@ impl MeetingView {
         self.theater.news.insert(from, news);
     }
 
-    /// On joining a theater, Chat opens beside the screen, once.
-    pub fn dress_theater(&mut self) {
-        if self.is_theater() && !self.theater.chat_opened && self.panel.is_none() {
-            self.panel = Some(Panel::Chat);
-            self.unread = 0;
-        }
-        self.theater.chat_opened |= self.is_theater();
-    }
-
     /// Who shows under the screen: a camera, an open microphone, a host.
     fn on_stage_people(&self) -> Vec<&Person> {
         let hosts = |id: &str| matches!(self.meta.role(id), "host" | "cohost");
@@ -234,18 +224,16 @@ impl MeetingView {
         let bar_h = if sharer.is_some() { super::film_bar::BAR_H } else { 0. };
         let screen_h = h - strip_h - bar_h;
         let screen: AnyElement = match sharer.and_then(|s| self.image(&format!("{}:screen", s.identity))) {
-            Some(image) => {
-                img(ImageSource::Render(image)).size_full().object_fit(ObjectFit::Contain).into_any_element()
-            }
+            Some(image) => super::stage::fitted(image, w, screen_h),
             None if sharer.is_some() => self.waiting_for_picture(p),
-            None => self.marquee(p, cx),
+            None => self.marquee(p, screen_h, cx),
         };
         let strip = div()
             .h(px(STRIP_H))
             .flex()
             .justify_center()
             .gap(px(GAP))
-            .children(people.into_iter().map(|t| self.tile(p, t, STRIP_H * 16. / 9., STRIP_H)));
+            .children(people.into_iter().map(|t| self.tile(p, t, STRIP_H * 16. / 9., STRIP_H, cx)));
         div()
             .size_full()
             .flex()
@@ -277,7 +265,10 @@ impl MeetingView {
             .into_any_element()
     }
 
-    fn marquee(&self, p: &Palette, cx: &mut Context<Self>) -> AnyElement {
+    /// What shows before the show: in a short window, only the title and
+    /// the buttons, so nothing is cut off.
+    fn marquee(&self, p: &Palette, h: f32, cx: &mut Context<Self>) -> AnyElement {
+        let (roomy, tall) = (h >= 240., h >= 350.);
         let host = self.is_host();
         let text = if !host {
             "The show starts when the host plays something. Chat and react in the meantime."
@@ -304,7 +295,7 @@ impl MeetingView {
             .items_center()
             .justify_center()
             .p(px(24.))
-            .bg(gpui_kit::rgb(0x07090B))
+            .bg(gpui_kit::rgb(0x131315))
             .child(
                 div()
                     .max_w(px(540.))
@@ -312,24 +303,28 @@ impl MeetingView {
                     .flex_col()
                     .items_center()
                     .gap(px(10.))
-                    .child(
-                        div()
-                            .size(px(64.))
-                            .rounded(px(18.))
-                            .bg(p.accent)
-                            .flex()
-                            .items_center()
-                            .justify_center()
-                            .child(icon("film", 32., p.accent_ink)),
-                    )
-                    .child(
-                        div()
-                            .mt(px(6.))
-                            .text_size(px(11.))
-                            .font_weight(FontWeight::BOLD)
-                            .text_color(p.faint)
-                            .child("THEATER"),
-                    )
+                    .when(tall, |d| {
+                        d.child(
+                            div()
+                                .size(px(64.))
+                                .rounded(px(18.))
+                                .bg(p.accent)
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .child(icon("film", 32., p.accent_ink)),
+                        )
+                    })
+                    .when(tall, |d| {
+                        d.child(
+                            div()
+                                .mt(px(6.))
+                                .text_size(px(11.))
+                                .font_weight(FontWeight::BOLD)
+                                .text_color(p.faint)
+                                .child("THEATER"),
+                        )
+                    })
                     .child(
                         div()
                             .text_size(px(30.))
@@ -337,7 +332,7 @@ impl MeetingView {
                             .text_color(p.ink)
                             .child(self.meta.topic.clone()),
                     )
-                    .child(div().text_size(px(14.5)).text_color(p.muted).text_center().child(text))
+                    .when(roomy, |d| d.child(div().text_size(px(14.5)).text_color(p.muted).text_center().child(text)))
                     .children(actions),
             )
             .into_any_element()

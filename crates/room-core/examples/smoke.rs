@@ -45,8 +45,9 @@ async fn run(url: String, mode: String, a: String, b: String, seconds: u64) {
         return;
     }
     let feed = Feed::new();
+    let keys = room_core::e2ee::Keys::new(server.clone(), code.clone());
     let (call, mut events) =
-        call::connect(&server.signal_url(config.signal_port), &entry.token, feed.clone()).await.unwrap();
+        call::connect(&server.signal_url(config.signal_port), &entry.token, feed.clone(), keys).await.unwrap();
     server.presence(&code, true).await.unwrap();
     let camera = room_core::camera::start(None, feed.clone(), true, true).unwrap();
     call.publish_camera(camera).await.unwrap();

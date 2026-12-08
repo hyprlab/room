@@ -163,6 +163,38 @@ pub struct ChatMessage {
     pub reactions: Value,
     pub file: Option<ChatFile>,
     pub at: String,
+    /// The message this one answers.
+    #[serde(default)]
+    pub reply_to: Option<i64>,
+    /// What the sealed body says, once opened (e2ee.rs): {"t": text,
+    /// "f": a file's name, type, size and key}.
+    #[serde(skip)]
+    pub content: Option<Value>,
+}
+
+impl ChatMessage {
+    /// The text, once opened.
+    pub fn text(&self) -> Option<&str> {
+        self.content.as_ref()?.get("t").and_then(Value::as_str)
+    }
+
+    /// The sealed file's own name, once opened.
+    pub fn file_name(&self) -> Option<&str> {
+        self.content.as_ref()?.get("f")?.get("name").and_then(Value::as_str)
+    }
+
+    /// What it says, as a line: its text, else its file's name.
+    pub fn said(&self) -> String {
+        if self.deleted {
+            return "Message deleted".into();
+        }
+        match (self.text().filter(|t| !t.is_empty()), self.file_name()) {
+            (Some(text), _) => text.to_owned(),
+            (None, Some(name)) => name.to_owned(),
+            _ if self.content.is_some() => String::new(),
+            _ => "Encrypted message: it was sealed before you joined.".into(),
+        }
+    }
 }
 
 #[derive(Clone, Debug, Deserialize)]

@@ -20,6 +20,7 @@ from . import (
     chat,
     cli,
     control,
+    e2ee,
     errors,
     forgot,
     health,
@@ -46,7 +47,7 @@ from .models import db
 #: The single source of truth for the version. tools/bump-version.sh edits this
 #: line; the About section, /healthz, the release scripts and the Docker tags all
 #: read it from here.
-__version__ = "1.2.0-beta.11"
+__version__ = "1.4.0"
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
@@ -66,6 +67,7 @@ BLUEPRINTS = (
     join.bp,
     control.bp,
     chat.bp,
+    e2ee.bp,
     polls.bp,
     breakouts.bp,
     recordings.bp,

@@ -8,7 +8,7 @@ use std::sync::Arc;
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, ClipboardItem, Context, Div, Entity, EventEmitter, FontWeight, Image, Subscription, Window, div, px,
+    ClipboardItem, Context, Div, Entity, EventEmitter, FontWeight, Image, SharedString, Subscription, Window, div, px,
 };
 use room_core::models::{Home, Meeting, MeetingList, Recording};
 use room_core::rt::io;
@@ -17,6 +17,7 @@ use serde_json::json;
 use crate::account_box::{AccountBox, EDGE, fetch_picture};
 use crate::chrome::{WindowBar, drag_region};
 use crate::meeting::Target;
+use crate::motion::{SMOOTH, arrive};
 use crate::palette::{Palette, palette};
 use crate::store::Account;
 use crate::ui::{clickable, icon, icon_button, label, logo, marked, nav_row, primary, text_box, tip};
@@ -49,11 +50,14 @@ impl Tab {
     }
 }
 
+#[derive(Clone)]
 pub enum PortalEvent {
     SignedOut(String),
     Join(Option<String>),
     Schedule(Account),
     ScheduleTheater(Account),
+    /// Schedule, with no set time chosen.
+    ScheduleAnytime(Account),
     Settings(Account),
 }
 
@@ -69,6 +73,8 @@ pub struct Portal {
     picture: Option<Arc<Image>>,
     online: bool,
     join_input: Option<Entity<InputState>>,
+    /// The Home tile under the pointer, which eases to its hover shade.
+    pub hovered: Option<&'static str>,
     _subs: Vec<Subscription>,
 }
 
@@ -90,6 +96,7 @@ impl Portal {
             picture: None,
             online: account_reached,
             join_input: None,
+            hovered: None,
             _subs: Vec::new(),
         };
         portal.load_picture(picture, cx);
@@ -332,8 +339,6 @@ impl Portal {
             // The window's corners don't clip it (chrome.rs).
             .rounded_tl(crate::chrome::inner_radius(window))
             .rounded_bl(crate::chrome::inner_radius(window))
-            .border_r_1()
-            .border_color(p.line)
             .px(px(EDGE))
             .pb(px(EDGE))
             .child(head)
@@ -370,8 +375,6 @@ impl Portal {
             .pl(px(36.))
             .pr(px(10.))
             .gap(px(10.))
-            .border_b_1()
-            .border_color(p.line)
             .child(div().flex_1().text_size(px(17.)).font_weight(FontWeight::BOLD).child(title))
             .child(schedule)
             .child(new)
@@ -387,34 +390,29 @@ enum Loaded {
 impl Render for Portal {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let p = palette(cx);
-        let page: AnyElement = match self.page {
-            Page::Home => self.home_page(&p, cx).into_any_element(),
-            Page::Meetings(tab) => self.meetings_page(&p, tab, cx).into_any_element(),
-            Page::Recordings => self.recordings_page(&p, cx).into_any_element(),
+        let (page, name) = match self.page {
+            Page::Home => (self.home_page(&p, cx), "home"),
+            Page::Meetings(tab) => (self.meetings_page(&p, tab, cx), tab.key()),
+            Page::Recordings => (self.recordings_page(&p, cx), "recordings"),
         };
+        let page = arrive(page, SharedString::from(format!("page-{name}")), 10., SMOOTH);
         let notice = self.notice.clone().map(|text| {
-            div().absolute().bottom(px(24.)).left_0().right_0().flex().justify_center().child(
-                div()
-                    .px(px(16.))
-                    .py(px(10.))
-                    .rounded(px(10.))
-                    .bg(p.ink)
-                    .text_color(p.bg)
-                    .text_size(px(14.))
-                    .child(text),
-            )
+            div().absolute().top(px(16.)).left_0().right_0().flex().justify_center().child(arrive(
+                crate::ui::toast(&p, text.clone()),
+                SharedString::from(format!("notice-{text}")),
+                -12.,
+                SMOOTH,
+            ))
         });
         div().size_full().flex().child(self.sidebar(&p, window, cx)).child(
-            div()
-                .relative()
-                .flex_1()
-                .min_w_0()
-                .h_full()
-                .flex()
-                .flex_col()
-                .child(self.topbar(&p, cx))
-                .child(div().id("page").flex_1().min_h_0().overflow_y_scroll().px(px(36.)).py(px(32.)).child(page))
-                .children(notice),
+            div().relative().flex_1().min_w_0().h_full().flex().flex_col().child(self.topbar(&p, cx)).child(
+                div()
+                    .relative()
+                    .flex_1()
+                    .min_h_0()
+                    .child(div().id("page").size_full().overflow_y_scroll().px(px(36.)).py(px(32.)).child(page))
+                    .children(notice),
+            ),
         )
     }
 }

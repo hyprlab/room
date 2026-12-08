@@ -8,6 +8,7 @@ import { loadPrefs } from "./m-prefs.js";
 import "./m-audio.js";
 import "./m-layout.js";
 import "./m-share.js";
+import "./m-fit.js";
 import "./m-theater.js";
 import "./m-watch.js";
 import "./m-player.js";
