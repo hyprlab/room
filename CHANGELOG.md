@@ -7,6 +7,7 @@ All notable changes to Room are documented here. The format follows
 ## Unreleased
 
 ### Added
+- Desktop app: Room for Linux as a Flatpak too, installed from room.hyprlab.co, whose repository keeps it up to date
 - Desktop app: react to chat messages, in meetings and theaters: hover a message for a drawer of quick reactions, and click a reaction under it to add or take back yours
 - Desktop app: menus, lists, panels, dialogs and pages fade and slide into place instead of appearing at once, and menus close with a short fade
 

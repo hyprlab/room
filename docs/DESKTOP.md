@@ -5,10 +5,11 @@ native window, drawn with [GPUI](https://gpui.rs) (Zed's GPU-accelerated
 interface framework) rather than a browser. It speaks to the server through
 the same calls as the web app ([API.md](API.md)) and to LiveKit through
 LiveKit's own Rust SDK, so a meeting can hold web and desktop people at once.
-Linux comes first, as an AppImage; Windows follows, as an installer (MSI),
-and macOS will from the same code. Both are built for x86_64 and for ARM
-(aarch64), the ARM ones on GitHub's ARM runners
-([RELEASING.md](RELEASING.md#desktop-app)).
+Linux comes first, as an AppImage and, on x86_64, as a Flatpak from the
+downloads site's repository, which keeps it up to date; Windows follows, as
+an installer (MSI), and macOS will from the same code. The AppImage and the
+installer are built for x86_64 and for ARM (aarch64), the ARM ones on
+GitHub's ARM runners ([RELEASING.md](RELEASING.md#desktop-app)).
 
 ## What it does
 
@@ -108,7 +109,7 @@ clients/desktop/            the app (binary `room`)
   assets/                   Inter, the icons (dev/icons.py), the logo, the emoji font
   dev/                      sync, fmt, headless, icons, emoji-font, windows (the ThinkPad)
   packaging/ffmpeg/         FFmpeg for Linux and Windows, built from source
-  packaging/linux/          the AppImage, and the icon in every size (icons/hicolor)
+  packaging/linux/          the AppImage, the Flatpak (flatpak/), and the icon in every size
   packaging/windows/        the installer (WiX), its build script and the icon
   packaging/macos/          the icon as .icns
   build.rs                  room.exe's icon and version details, on Windows
@@ -167,7 +168,14 @@ ssh jason@10.0.1.23 'cd Dev/room && clients/desktop/packaging/linux/build-appima
 `tools/check.sh desktop` runs `cargo fmt --check`, clippy with warnings as
 errors and the tests. The AppImage is built in an Ubuntu 22.04 container,
 so it runs on any distribution with glibc 2.35 or newer, and lands in
-`clients/desktop/dist/`.
+`clients/desktop/dist/`. `packaging/linux/build-flatpak.sh` then makes the
+Flatpak from it: the same binary and FFmpeg on the Freedesktop runtime,
+since flatpak-builder has no network for WebRTC's prebuilt library. Its
+permissions are the network, the display, the GPU and camera
+(`--device=all`) and PulseAudio; screen sharing and file choosers go through
+the desktop's portals. A Flatpak keeps its settings in
+`~/.var/app/org.hyprlab.Room`, apart from an AppImage's, so moving from one
+to the other means signing in again.
 
 For screenshots without a screen, `dev/headless.sh start target/debug/room`
 runs it on Xvfb with software Vulkan (`shot FILE`, `stop`); drive it with
