@@ -15,6 +15,42 @@ use crate::palette::Palette;
 use crate::portal::{Portal, PortalEvent};
 use crate::ui::{card, clickable, icon, icon_button, label, tip};
 
+/// A second action inside a tile: a pill of its own, so it reads as a
+/// separate thing to click, dark on the yellow tile and light on the grey.
+/// Its click stays its own, not the tile's too.
+fn pill(
+    p: &Palette,
+    id: &'static str,
+    text: &'static str,
+    lit: bool,
+    click: impl Fn(&mut Window, &mut App) + 'static,
+) -> AnyElement {
+    let (rest, over) = if lit {
+        (gpui_kit::black().opacity(0.1), gpui_kit::black().opacity(0.18))
+    } else {
+        (gpui_kit::white().opacity(0.08), gpui_kit::white().opacity(0.15))
+    };
+    div()
+        .id(id)
+        .flex_none()
+        .px(px(12.))
+        .py(px(6.))
+        .rounded_full()
+        .bg(rest)
+        .hover(move |s| s.bg(over))
+        .cursor_pointer()
+        .text_size(px(12.5))
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_color(if lit { p.accent_ink } else { p.ink })
+        .on_mouse_down(gpui_kit::MouseButton::Left, |_, _, cx| cx.stop_propagation())
+        .on_click(move |_, window, cx| {
+            cx.stop_propagation();
+            click(window, cx);
+        })
+        .child(text)
+        .into_any_element()
+}
+
 /// The shade a Home tile eases to under the pointer.
 fn lifted(p: &Palette, lit: bool) -> (Hsla, Hsla) {
     if lit { (p.accent, p.accent.blend(gpui_kit::white().opacity(0.14))) } else { (p.surface, p.raised) }
@@ -33,11 +69,19 @@ impl Portal {
         }))
     }
 
+    /// A click that sends `event` up, to the app.
+    fn emits(&self, event: PortalEvent, cx: &mut Context<Self>) -> impl Fn(&mut Window, &mut App) + 'static {
+        let me = cx.entity().downgrade();
+        move |_, cx| {
+            let _ = me.update(cx, |_, cx| cx.emit(event.clone()));
+        }
+    }
+
     fn tile(
         &self,
         p: &Palette,
         id: &'static str,
-        (glyph, title, note): (&str, &str, Option<&str>),
+        (glyph, title, alt): (&str, &str, Option<AnyElement>),
         lit: bool,
         click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
         cx: &mut Context<Self>,
@@ -67,9 +111,7 @@ impl Portal {
             )
             .child(div().flex_1())
             .child(div().text_size(px(16.)).font_weight(FontWeight::BOLD).child(title.to_owned()))
-            .children(note.map(|n| {
-                div().mt(px(10.)).text_size(px(12.5)).font_weight(FontWeight::SEMIBOLD).opacity(0.8).child(n.to_owned())
-            }));
+            .children(alt.map(|alt| div().mt(px(10.)).flex().child(alt)));
         let on = self.hovered == Some(id);
         ease_bg(self.hover_tile(id, tile, cx), SharedString::from(format!("{id}-shade")), on, rest, raised)
             .into_any_element()
@@ -117,22 +159,13 @@ impl Portal {
                             )),
                     ),
             )
-            .child(
-                div()
-                    .id("schedule-theater")
-                    .mx(px(10.))
-                    .mb(px(8.))
-                    .px(px(8.))
-                    .py(px(5.))
-                    .rounded(px(8.))
-                    .cursor_pointer()
-                    .text_size(px(12.5))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(p.muted)
-                    .hover(|s| s.text_color(p.ink).bg(p.hover))
-                    .on_click(cx.listener(|this, _, _, cx| cx.emit(PortalEvent::ScheduleTheater(this.account.clone()))))
-                    .child("Schedule a theater"),
-            );
+            .child(div().flex().px(px(18.)).pt(px(4.)).pb(px(16.)).child(pill(
+                p,
+                "schedule-theater",
+                "Schedule a theater",
+                false,
+                self.emits(PortalEvent::ScheduleTheater(self.account.clone()), cx),
+            )));
         let (rest, raised) = lifted(p, false);
         ease_bg(self.hover_tile("tile-theater", card, cx), "tile-theater-shade", on, rest, raised).into_any_element()
     }
@@ -140,6 +173,19 @@ impl Portal {
     fn tiles(&self, p: &Palette, cx: &mut Context<Self>) -> Div {
         let personal = self.home.as_ref().map(|h| h.personal.clone());
         let copy = personal.clone();
+        let mine = personal.clone().map(|room| {
+            let me = cx.entity().downgrade();
+            pill(p, "tile-new-personal", "Use my personal room", true, move |_, cx| {
+                let _ = me.update(cx, |this, cx| this.start(&room, cx));
+            })
+        });
+        let anytime = pill(
+            p,
+            "tile-schedule-anytime",
+            "Create with no set time",
+            false,
+            self.emits(PortalEvent::ScheduleAnytime(self.account.clone()), cx),
+        );
         div()
             .flex()
             .flex_wrap()
@@ -149,7 +195,7 @@ impl Portal {
             .child(self.tile(
                 p,
                 "tile-new",
-                ("video", "New meeting", Some("Starts now, with its own link")),
+                ("video", "New meeting", mine),
                 true,
                 cx.listener(|this, _, _, cx| this.new_meeting(cx)),
                 cx,
@@ -165,7 +211,7 @@ impl Portal {
             .child(self.tile(
                 p,
                 "tile-schedule",
-                ("calendar", "Schedule", Some("Or create with no set time")),
+                ("calendar", "Schedule", Some(anytime)),
                 false,
                 cx.listener(|this, _, _, cx| cx.emit(PortalEvent::Schedule(this.account.clone()))),
                 cx,

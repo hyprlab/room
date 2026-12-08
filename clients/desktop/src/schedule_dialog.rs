@@ -29,7 +29,7 @@ struct Inputs {
 pub struct ScheduleDialog {
     account: Account,
     inputs: Option<Inputs>,
-    anytime: bool,
+    pub anytime: bool,
     waiting_room: bool,
     /// A theater (options.py's THEATER): for watching something together.
     pub theater: bool,

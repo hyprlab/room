@@ -50,11 +50,14 @@ impl Tab {
     }
 }
 
+#[derive(Clone)]
 pub enum PortalEvent {
     SignedOut(String),
     Join(Option<String>),
     Schedule(Account),
     ScheduleTheater(Account),
+    /// Schedule, with no set time chosen.
+    ScheduleAnytime(Account),
     Settings(Account),
 }
 

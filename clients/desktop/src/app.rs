@@ -117,11 +117,15 @@ impl RoomApp {
                 }
                 self.dialog = Some(Dialog::Join(self.join_dialog(typed.clone(), cx)));
             }
-            PortalEvent::Schedule(account) | PortalEvent::ScheduleTheater(account) => {
+            PortalEvent::Schedule(account)
+            | PortalEvent::ScheduleTheater(account)
+            | PortalEvent::ScheduleAnytime(account) => {
                 let theater = matches!(ev, PortalEvent::ScheduleTheater(_));
+                let anytime = matches!(ev, PortalEvent::ScheduleAnytime(_));
                 let dialog = cx.new(|cx| {
                     let mut dialog = ScheduleDialog::new(account.clone(), cx);
                     dialog.theater = theater;
+                    dialog.anytime = anytime;
                     dialog
                 });
                 self._subs.push(cx.subscribe(&dialog, |this, _, ev: &ScheduleEvent, cx| {

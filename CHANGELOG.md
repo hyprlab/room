@@ -18,6 +18,7 @@ All notable changes to Room are documented here. The format follows
 - Desktop app: drop-down lists in Settings float over the page instead of pushing what is below them down
 - Desktop app: notices in a meeting are round pills at the foot of the stage, as GNOME's toasts
 - Desktop app: the New theater card on Home, and the other tiles there, lift smoothly when the pointer is over them
+- Home: the second action inside a tile (Use my personal room, Create with no set time, Schedule a theater) is a pill button of its own, so it reads as separate from the tile; the desktop app now has all three, as the web does
 
 ### Fixed
 - Desktop app: a film or shared screen keeps its shape with black bars around it instead of growing past its frame and losing its foot; camera tiles stay centered the same way
