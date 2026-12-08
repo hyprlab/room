@@ -39,7 +39,9 @@ the newest `CHANGELOG.md` section must match it (`tools/check-docs.py`).
 on 2026-12-08: every earlier release, tag and Docker tag was removed, `main`
 carries `0.0.0`, and each "ship it to beta" publishes `1.0.0-beta.K`
 (`tools/next-version.sh` knows). The first stable is `1.0.0`, when the
-maintainer is satisfied; from then on the table below applies.
+maintainer is satisfied; from then on the table below applies, and the
+default `IMAGE_TAG` in `docker-compose.yml` and `.env.example` goes back to
+`latest` with that release.
 
 | | Branch | Version | Docker tags | GitHub release |
 | --- | --- | --- | --- | --- |

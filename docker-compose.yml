@@ -6,8 +6,9 @@ name: room
 
 services:
   room:
-    # IMAGE_TAG=beta follows the beta channel; a version (1.4.0) pins one.
-    image: hyprlab/room:${IMAGE_TAG:-latest}
+    # Room has only betas until its first stable (1.0.0): IMAGE_TAG=beta, the
+    # default, follows them; a version (1.0.0-beta.1) pins one.
+    image: hyprlab/room:${IMAGE_TAG:-beta}
     container_name: room
     ports:
       # host:container. Plain HTTP, for this machine only (camera and

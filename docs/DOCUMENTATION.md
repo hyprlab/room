@@ -177,7 +177,7 @@ them all), then run `docker compose up -d` to apply.
 | `ROOM_PORT` | `8104` | The app's plain HTTP port |
 | `MAX_PARTICIPANTS` | `50` | The most people in one meeting, the default for new meetings |
 | `MAX_UPLOAD_MB` | `2048` | The largest chat file or recording upload |
-| `IMAGE_TAG` | `latest` | The app image: `latest` for stable, `beta`, or a version to pin |
+| `IMAGE_TAG` | `beta` | The app image: `beta`, or a version to pin; `latest` for stable once there is one |
 | `APP_NAME` | `Room` | What the app calls itself |
 | `APP_TAGLINE` | `Self-hosted video meetings` | The line under the name on the sign-in page and in About |
 | `SECRET_KEY` | generated | Signs sessions. If unset, one is generated and kept in the volume |
@@ -246,11 +246,12 @@ empty server turns email off. A message that can't be sent is logged
 
 ## Channels
 
-`IMAGE_TAG=beta` follows the beta channel: previews of the next minor
-release, published whenever the maintainer asks. Betas can break things;
-back up first. `IMAGE_TAG=1.4.0` pins a version. Switching back from beta to
-`latest` works as long as the beta did not run a migration the stable can't
-read, which the changelog says.
+Room has only betas until its first stable release, 1.0.0, so
+`IMAGE_TAG=beta` is the default: builds published whenever the maintainer
+asks, which can break things; back up first. `IMAGE_TAG=1.0.0-beta.1` pins
+a version. Once 1.0.0 ships, `latest` follows the stable releases, and
+switching back from beta to `latest` works as long as the beta did not run
+a migration the stable can't read, which the changelog says.
 
 ## Behind a reverse proxy
 
