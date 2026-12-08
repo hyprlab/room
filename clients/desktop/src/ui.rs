@@ -297,7 +297,8 @@ pub fn segmented(p: &Palette) -> Div {
     div().flex().gap(px(2.)).p(px(3.)).rounded(px(10.)).bg(p.field).border_1().border_color(p.line)
 }
 
-/// One choice in a segmented control, the chosen one in the accent.
+/// One choice in a segmented control, the chosen one a lighter grey with
+/// white text: quieter than the web's accent, as GNOME's.
 pub fn segment(p: &Palette, id: impl Into<ElementId>, text: impl Into<SharedString>, chosen: bool) -> Stateful<Div> {
     div()
         .id(id)
@@ -311,7 +312,7 @@ pub fn segment(p: &Palette, id: impl Into<ElementId>, text: impl Into<SharedStri
         .rounded(px(7.))
         .text_size(px(13.))
         .font_weight(FontWeight::SEMIBOLD)
-        .when(chosen, |d| d.bg(p.accent).text_color(p.accent_ink).shadow_sm())
+        .when(chosen, |d| d.bg(p.line_strong).text_color(p.ink).shadow_sm())
         .when(!chosen, |d| d.text_color(p.muted).hover(|s| s.bg(p.hover)))
         .child(text.into())
 }
