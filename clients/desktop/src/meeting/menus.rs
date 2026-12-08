@@ -5,7 +5,7 @@
 //! emoji picker (picker.rs), placed the same way.
 
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, Context, Div, ElementId, SharedString, Window, div, px};
+use gpui_kit::{AnyElement, Context, Div, ElementId, SharedString, Stateful, Window, div, px};
 use serde_json::json;
 
 use super::{MeetingView, Pop, View};
@@ -21,7 +21,9 @@ fn key(prefix: &str, n: impl std::fmt::Display) -> ElementId {
 impl MeetingView {
     fn mic_menu(&self, p: &Palette, cx: &mut Context<Self>) -> Div {
         let Some(call) = &self.call else {
-            return menu_panel(p, Pop::Mic.width()).child(menu_heading(p, "Join to choose a microphone"));
+            return menu_panel(p, Pop::Mic.width())
+                .child(menu_heading(p, "Join to choose a microphone"))
+                .child(self.settings_item(p, "mic-settings", "Audio settings", cx));
         };
         let chosen = prefs(cx);
         let mut menu = menu_panel(p, Pop::Mic.width()).child(menu_heading(p, "Microphone"));
@@ -46,7 +48,7 @@ impl MeetingView {
                 this.close_pop(cx);
             })));
         }
-        menu
+        menu.child(menu_separator(p)).child(self.settings_item(p, "mic-settings", "Audio settings", cx))
     }
 
     fn camera_menu(&self, p: &Palette, cx: &mut Context<Self>) -> Div {
@@ -72,16 +74,33 @@ impl MeetingView {
                 },
             )));
         }
-        menu.child(menu_separator(p)).child(menu_choice(p, "mirror", "Mirror my video", chosen.mirror).on_click(
-            cx.listener(|this, _, _, cx| {
-                let mirror = !prefs(cx).mirror;
-                update(cx, |s| s.prefs.mirror = mirror);
-                if let Some(call) = &this.call {
-                    call.set_mirror(mirror);
-                }
-                this.close_pop(cx);
-            }),
-        ))
+        menu.child(menu_separator(p))
+            .child(menu_choice(p, "mirror", "Mirror my video", chosen.mirror).on_click(cx.listener(
+                |this, _, _, cx| {
+                    let mirror = !prefs(cx).mirror;
+                    update(cx, |s| s.prefs.mirror = mirror);
+                    if let Some(call) = &this.call {
+                        call.set_mirror(mirror);
+                    }
+                    this.close_pop(cx);
+                },
+            )))
+            .child(menu_separator(p))
+            .child(self.settings_item(p, "cam-settings", "Video settings", cx))
+    }
+
+    /// Opens Settings at Audio & video, in the main window.
+    fn settings_item(
+        &self,
+        p: &Palette,
+        id: &'static str,
+        text: &'static str,
+        cx: &mut Context<Self>,
+    ) -> Stateful<Div> {
+        menu_item(p, id, Some("settings"), text, false).on_click(cx.listener(|this, _, _, cx| {
+            this.close_pop(cx);
+            crate::app::show_settings(crate::settings::Section::Media, cx);
+        }))
     }
 
     fn react_menu(&self, p: &Palette, cx: &mut Context<Self>) -> Div {

@@ -46,6 +46,12 @@ fn soft() -> SpringConfig {
     SpringConfig::new(420., 41., 1.)
 }
 
+/// A quick spring for something that slides into place: settles in about
+/// a tenth of a second with no bounce.
+fn brisk() -> SpringConfig {
+    SpringConfig::new(1600., 80., 1.)
+}
+
 /// A surface that eases between `rest` and `lit` as `on` changes (hover,
 /// open, chosen). `id` keeps its place between frames.
 pub fn ease_bg(
@@ -60,15 +66,15 @@ pub fn ease_bg(
     })
 }
 
-/// `el` springing to `at` (a segmented control's choice) as hover colors
-/// do; `place` sets it where the spring has reached.
+/// `el` springing briskly to `at` (a segmented control's choice); `place`
+/// sets it where the spring has reached.
 pub fn spring_to(
     el: Div,
     id: impl Into<ElementId>,
     at: f32,
     place: impl FnOnce(Div, f32) -> Div + 'static,
 ) -> SpringAnimationElement<Div> {
-    el.with_spring(id, SpringAnimation::new(soft()).to(at), place)
+    el.with_spring(id, SpringAnimation::new(brisk()).to(at), place)
 }
 
 /// Something that is leaving: kept a moment so it can fade out.

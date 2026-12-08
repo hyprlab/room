@@ -18,6 +18,9 @@ use crate::palette::Palette;
 use crate::popover::anchor;
 use crate::ui::{icon, icon_button, text_box, tip};
 
+/// The widest a message's pill grows before its text wraps.
+const BUBBLE_W: f32 = 250.;
+
 fn key(what: &str, id: i64, n: impl std::fmt::Display) -> ElementId {
     ElementId::Name(SharedString::from(format!("chat-{what}-{id}-{n}")))
 }
@@ -105,12 +108,12 @@ impl MeetingView {
                 .child(div().text_size(px(14.)).child(emoji))
                 .child(people.len().to_string())
         });
-        Some(crate::assets::emoji_fallback(div()).mt(px(4.)).flex().flex_wrap().gap(px(5.)).children(pills))
+        Some(crate::assets::emoji_fallback(div()).max_w(px(BUBBLE_W)).flex().flex_wrap().gap(px(5.)).children(pills))
     }
 
     /// The drawer at a message's corner, out while the pointer is on the
     /// message or on the drawer itself: quick reactions, any emoji, Reply.
-    fn drawer(&self, p: &Palette, m: &ChatMessage, cx: &mut Context<Self>) -> Div {
+    fn drawer(&self, p: &Palette, m: &ChatMessage, mine: bool, cx: &mut Context<Self>) -> Div {
         let id = m.id;
         let more = format!("chat-more-{id}");
         let button = |what: &str, glyph: &str, text: &'static str| {
@@ -154,6 +157,7 @@ impl MeetingView {
             .on_hover(cx.listener(move |this, over: &bool, _, cx| {
                 if *over {
                     this.drawer_hovered = Some(id);
+                    this.hovered_message = Some(id);
                 } else if this.drawer_hovered == Some(id) {
                     this.drawer_hovered = None;
                 }
@@ -170,12 +174,9 @@ impl MeetingView {
                 button("reply", "reply", "Reply")
                     .on_click(cx.listener(move |this, _, window, cx| this.start_reply(id, window, cx))),
             );
-        div().absolute().top(px(-16.)).right(px(8.)).child(arrive(
-            div().child(drawer),
-            key("drawer", id, 0),
-            -5.,
-            QUICK,
-        ))
+        let placed = div().absolute().top(px(-14.));
+        let placed = if mine { placed.right(px(8.)) } else { placed.left(px(8.)) };
+        placed.child(arrive(div().child(drawer), key("drawer", id, 0), -5., QUICK))
     }
 
     /// The line a reply quotes from the message it answers.
@@ -193,7 +194,7 @@ impl MeetingView {
                 .my(px(2.))
                 .pl(px(8.))
                 .border_l_2()
-                .border_color(p.line_strong)
+                .border_color(p.faint)
                 .min_w_0()
                 .truncate()
                 .text_size(px(12.5))
@@ -202,51 +203,83 @@ impl MeetingView {
         )
     }
 
-    fn message(&self, p: &Palette, m: &ChatMessage, cx: &mut Context<Self>) -> Stateful<Div> {
+    /// Over the first of someone's messages in a row: their name (mine
+    /// go without), whom it went to when not everyone, and the time.
+    fn byline(&self, p: &Palette, m: &ChatMessage, mine: bool) -> Div {
         let when = local(&m.at).map(|t| t.format("%-I:%M %p").to_string()).unwrap_or_default();
         let to = match m.to.as_str() {
-            "everyone" => String::new(),
-            _ if m.to_name.is_empty() => " to hosts".into(),
-            _ => format!(" to {}", m.to_name),
+            "everyone" => None,
+            _ if m.to_name.is_empty() => Some("to the hosts".to_owned()),
+            _ if mine => Some(format!("to {}, privately", m.to_name)),
+            _ => Some("to you, privately".to_owned()),
         };
-        let name = if m.from == self.me { "Me".to_owned() } else { m.from_name.clone() };
-        let body = if m.deleted { "This message was deleted.".to_owned() } else { m.body.clone() };
+        div()
+            .flex()
+            .gap(px(6.))
+            .items_baseline()
+            .px(px(4.))
+            .when(!mine, |d| {
+                d.child(div().text_size(px(12.5)).font_weight(FontWeight::BOLD).child(m.from_name.clone()))
+            })
+            .children(to.map(|t| div().text_size(px(11.5)).text_color(p.muted).child(t)))
+            .child(div().text_size(px(11.5)).text_color(p.faint).child(when))
+    }
+
+    /// A message as iMessage draws one: a pill, mine on the right and
+    /// everyone else's on the left, its reactions under it. `prev` is the
+    /// message before, whose sender decides whether this one needs a byline.
+    fn message(
+        &self,
+        p: &Palette,
+        m: &ChatMessage,
+        prev: Option<&ChatMessage>,
+        cx: &mut Context<Self>,
+    ) -> Stateful<Div> {
+        let (id, mine) = (m.id, m.from == self.me);
+        let first = prev.is_none_or(|q| q.from != m.from || q.to != m.to);
+        let body = if m.deleted { "Message deleted".to_owned() } else { m.body.clone() };
         let file =
             m.file.as_ref().map(|f| div().text_size(px(13.)).text_color(p.accent).child(format!("📎 {}", f.name)));
-        let id = m.id;
-        let hovered = (self.hovered_message == Some(id) || self.drawer_hovered == Some(id)) && !m.deleted;
+        let bubble = div()
+            .max_w(px(BUBBLE_W))
+            .px(px(12.))
+            .py(px(7.))
+            .rounded(px(17.))
+            .bg(if mine { p.line_strong } else { p.raised })
+            .flex()
+            .flex_col()
+            .gap(px(2.))
+            .children(self.quote(p, m))
+            .child(div().text_size(px(14.)).text_color(if m.deleted { p.faint } else { p.ink }).child(body))
+            .children(file);
+        let shown = (self.hovered_message == Some(id) || self.drawer_hovered == Some(id)) && !m.deleted;
         let el = crate::assets::emoji_fallback(div()).id(key("msg", m.id, 0));
         let el = if m.deleted { el } else { self.with_menu(el, Pop::Message(id), cx) };
         el.relative()
-            .mx(px(8.))
-            .px(px(10.))
-            .py(px(7.))
-            .rounded(px(12.))
-            .when(hovered, |d| d.bg(p.hover))
+            .px(px(12.))
+            .pt(px(if first { 12. } else { 3. }))
+            .flex()
+            .flex_col()
+            .gap(px(3.))
+            .when(mine, |d| d.items_end())
+            .when(!mine, |d| d.items_start())
             .on_hover(cx.listener(move |this, over: &bool, _, cx| {
                 if *over {
                     this.hovered_message = Some(id);
+                    // One drawer at a time: another's, kept out by the
+                    // pointer resting on it, goes.
+                    if this.drawer_hovered != Some(id) {
+                        this.drawer_hovered = None;
+                    }
                 } else if this.hovered_message == Some(id) {
                     this.hovered_message = None;
                 }
                 cx.notify();
             }))
-            .flex()
-            .flex_col()
-            .gap(px(2.))
-            .child(
-                div()
-                    .flex()
-                    .gap(px(6.))
-                    .items_baseline()
-                    .child(div().text_size(px(13.)).font_weight(FontWeight::BOLD).child(format!("{name}{to}")))
-                    .child(div().text_size(px(11.5)).text_color(p.faint).child(when)),
-            )
-            .children(self.quote(p, m))
-            .child(div().text_size(px(14.)).text_color(if m.deleted { p.faint } else { p.ink }).child(body))
-            .children(file)
+            .when(first, |d| d.child(self.byline(p, m, mine)))
+            .child(bubble)
             .children(self.reaction_pills(p, m, cx))
-            .when(hovered, |d| d.child(self.drawer(p, m, cx)))
+            .when(shown, |d| d.child(self.drawer(p, m, mine, cx)))
     }
 
     /// A note over the message box (whom it goes to, what it answers),
@@ -351,7 +384,11 @@ impl MeetingView {
         let messages: Vec<_> = self
             .chat
             .iter()
-            .map(|m| arrive(div().child(self.message(p, m, cx)), key("in", m.id, 0), 8., SMOOTH))
+            .enumerate()
+            .map(|(i, m)| {
+                let prev = i.checked_sub(1).and_then(|j| self.chat.get(j));
+                arrive(div().child(self.message(p, m, prev, cx)), key("in", m.id, 0), 8., SMOOTH)
+            })
             .collect();
         let chat_off = !self.is_host() && self.meta.state.get("chat").and_then(|v| v.as_str()) == Some("none");
         let composer = if chat_off {
@@ -370,11 +407,10 @@ impl MeetingView {
                     .flex_1()
                     .min_h_0()
                     .overflow_y_scroll()
-                    .pt(px(18.))
+                    .pt(px(10.))
                     .pb(px(8.))
                     .flex()
                     .flex_col()
-                    .gap(px(2.))
                     .children(messages),
             )
             .child(composer)

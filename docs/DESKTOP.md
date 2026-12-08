@@ -65,7 +65,8 @@ GitHub's ARM runners ([RELEASING.md](RELEASING.md#desktop-app)).
     (Auto, 720p, 360p) and reactions raining down; the host plays a file
     (room-core's `film.rs`) with play, pause, a jump back, their own
     volume, another file and stop;
-  - the toolbar: Mute and Video with their device menus, Security (hosts),
+  - the toolbar: Mute and Video with their device menus (which also open
+    Settings at Audio & video), Security (hosts),
     Share screen, Reactions (emoji, raise hand, feedback), More (copy the
     invite link, hide self view, hide non-video participants), Sidebar,
     and Leave, or End for the host;
@@ -75,7 +76,8 @@ GitHub's ARM runners ([RELEASING.md](RELEASING.md#desktop-app)).
     all, Remove), and a host's menu per person (mute, ask to unmute or
     start video, rename, spotlight, make host or co-host, lower hand, put
     in the waiting room, remove), Mute all, Lower hands, Invite;
-  - Chat with everyone, or privately with one person: replies quote the
+  - Chat with everyone, or privately with one person, in pills as
+    iMessage has them (mine on the right): replies quote the
     message they answer, and a drawer on hover reacts with six quick
     emoji or any emoji from the picker (`meeting/picker.rs`, its list
     made by `dev/emoji-list.py` from Unicode's emoji-test.txt);

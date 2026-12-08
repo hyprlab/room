@@ -6,7 +6,10 @@
 use std::sync::Arc;
 
 use gpui_kit::prelude::*;
-use gpui_kit::{AnimationExt, AnyElement, Context, Entity, FocusHandle, FontWeight, Subscription, Window, div, px};
+use gpui_kit::{
+    AnimationExt, AnyElement, AnyWindowHandle, App, Context, Entity, FocusHandle, FontWeight, Global, Subscription,
+    WeakEntity, Window, div, px,
+};
 use room_core::api::Server;
 use room_core::rt::io;
 
@@ -15,7 +18,7 @@ use crate::join_dialog::{JoinDialog, JoinEvent};
 use crate::palette::{Palette, palette};
 use crate::portal::{Portal, PortalEvent};
 use crate::schedule_dialog::{ScheduleDialog, ScheduleEvent};
-use crate::settings::{SettingsEvent, SettingsPage};
+use crate::settings::{Section, SettingsEvent, SettingsPage};
 use crate::sign_in::{SignIn, SignInEvent};
 use crate::store::{Account, saved, update};
 use crate::ui::{logo, primary};
@@ -42,8 +45,24 @@ pub struct RoomApp {
     _subs: Vec<Subscription>,
 }
 
+/// The main window, so a meeting's window can open Settings in it.
+struct Main(WeakEntity<RoomApp>, AnyWindowHandle);
+
+impl Global for Main {}
+
+/// Brings the main window forward with Settings open at `section` (the
+/// meeting's Mic and Video menus open Audio & video this way).
+pub fn show_settings(section: Section, cx: &mut App) {
+    let Some(Main(app, handle)) = cx.try_global::<Main>().map(|m| Main(m.0.clone(), m.1)) else { return };
+    let _ = handle.update(cx, |_, window, cx| {
+        window.activate_window();
+        let _ = app.update(cx, |app, cx| app.settings_at(section, cx));
+    });
+}
+
 impl RoomApp {
-    pub fn new(_: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        cx.set_global(Main(cx.entity().downgrade(), window.window_handle()));
         let mut app =
             Self { screen: Screen::Loading, dialog: None, settings: None, focus: cx.focus_handle(), _subs: Vec::new() };
         app.restore(cx);
@@ -138,6 +157,21 @@ impl RoomApp {
                 self.dialog = Some(Dialog::Schedule(dialog));
             }
             PortalEvent::Settings(account) => self.open_settings(Some(account.clone()), cx),
+        }
+        cx.notify();
+    }
+
+    /// Settings at `section`, opened when it isn't open already.
+    fn settings_at(&mut self, section: Section, cx: &mut Context<Self>) {
+        if self.settings.is_none() {
+            let account = match &self.screen {
+                Screen::Portal(portal) => Some(portal.read(cx).account.clone()),
+                _ => None,
+            };
+            self.open_settings(account, cx);
+        }
+        if let Some(page) = &self.settings {
+            page.update(cx, |page, cx| page.open_section(section, cx));
         }
         cx.notify();
     }
