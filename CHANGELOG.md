@@ -8,6 +8,7 @@ All notable changes to Room are documented here. The format follows
 
 ### Changed
 - Desktop app: the pointer stays the arrow over buttons, tiles, tabs and menus, as in other desktop apps; only text links show the hand
+- Desktop app: notices appear at the top of the window instead of the bottom, where they covered the meeting's toolbar
 
 ## [1.4.0] — 2026-12-08
 

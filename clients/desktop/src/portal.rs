@@ -397,35 +397,22 @@ impl Render for Portal {
         };
         let page = arrive(page, SharedString::from(format!("page-{name}")), 10., SMOOTH);
         let notice = self.notice.clone().map(|text| {
-            let pill = div()
-                .min_h(px(40.))
-                .px(px(20.))
-                .py(px(10.))
-                .rounded_full()
-                .bg(gpui_kit::rgb(0x3C3C40))
-                .shadow_lg()
-                .text_color(p.ink)
-                .text_size(px(14.))
-                .font_weight(FontWeight::MEDIUM)
-                .child(text.clone());
-            div().absolute().bottom(px(24.)).left_0().right_0().flex().justify_center().child(arrive(
-                pill,
+            div().absolute().top(px(16.)).left_0().right_0().flex().justify_center().child(arrive(
+                crate::ui::toast(&p, text.clone()),
                 SharedString::from(format!("notice-{text}")),
-                12.,
+                -12.,
                 SMOOTH,
             ))
         });
         div().size_full().flex().child(self.sidebar(&p, window, cx)).child(
-            div()
-                .relative()
-                .flex_1()
-                .min_w_0()
-                .h_full()
-                .flex()
-                .flex_col()
-                .child(self.topbar(&p, cx))
-                .child(div().id("page").flex_1().min_h_0().overflow_y_scroll().px(px(36.)).py(px(32.)).child(page))
-                .children(notice),
+            div().relative().flex_1().min_w_0().h_full().flex().flex_col().child(self.topbar(&p, cx)).child(
+                div()
+                    .relative()
+                    .flex_1()
+                    .min_h_0()
+                    .child(div().id("page").size_full().overflow_y_scroll().px(px(36.)).py(px(32.)).child(page))
+                    .children(notice),
+            ),
         )
     }
 }

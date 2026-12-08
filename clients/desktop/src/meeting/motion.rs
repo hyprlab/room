@@ -1,12 +1,12 @@
 //! What moves in the meeting window: the side panel slides in and out, a
 //! menu fades as it closes, and notices come and go as GNOME's toasts,
-//! round pills at the foot of the stage. The window's tick (mod.rs) redraws
+//! round pills at the top of the stage. The window's tick (mod.rs) redraws
 //! while any of it is moving.
 
 use std::time::{Duration, Instant};
 
 use gpui_kit::prelude::*;
-use gpui_kit::{Context, Div, FontWeight, div, px};
+use gpui_kit::{Context, Div, div, px};
 
 use super::{MeetingView, Panel, Pop};
 use crate::motion::{Leaving, SMOOTH, ease_out, progress};
@@ -87,34 +87,19 @@ impl MeetingView {
     }
 
     /// The notices, newest lowest, as GNOME's toasts: dark round pills that
-    /// rise in at the foot of the stage and fade away.
+    /// drop in at the top of the stage and fade away.
     pub fn toasts(&self, p: &Palette) -> Option<Div> {
         let life = TOAST_LIFE.as_secs_f32();
         let pills = self.notices.iter().filter(|(_, at)| at.elapsed().as_secs_f32() < life).map(|(text, at)| {
             let t = at.elapsed().as_secs_f32();
             let shown = ease_out(t / TOAST_IN).min(((life - t) / TOAST_OUT).clamp(0., 1.));
-            div()
-                .mt(px(8. * (1. - shown)))
-                .opacity(shown)
-                .min_h(px(40.))
-                .max_w(px(560.))
-                .px(px(20.))
-                .py(px(10.))
-                .rounded_full()
-                .bg(gpui_kit::rgb(0x3C3C40))
-                .shadow_lg()
-                .flex()
-                .items_center()
-                .text_color(p.ink)
-                .text_size(px(14.))
-                .font_weight(FontWeight::MEDIUM)
-                .child(crate::assets::emoji_fallback(div()).child(text.clone()))
+            crate::ui::toast(p, text.clone()).mt(px(-8. * (1. - shown))).opacity(shown)
         });
         let pills: Vec<Div> = pills.collect();
         (!pills.is_empty()).then(|| {
             div()
                 .absolute()
-                .bottom(px(18.))
+                .top(px(18.))
                 .left_0()
                 .right_0()
                 .flex()
