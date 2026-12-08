@@ -6,7 +6,7 @@ All notable changes to Room are documented here. The format follows
 
 ## Unreleased
 
-## [1.2.0-beta.11] — 2026-12-07
+## [2.0.0-beta.1] — 2026-12-08
 
 ### Added
 - Every meeting is end-to-end encrypted, always: audio, video, screens, chat, files, reactions, captions and the whiteboard are sealed on each person's computer and opened only on the others', never on the server. The meeting's information shows a security code everyone can compare aloud
