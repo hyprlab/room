@@ -92,9 +92,10 @@ pub fn label(p: &Palette, text: impl Into<SharedString>) -> Div {
     div().text_size(px(11.)).font_weight(FontWeight::BOLD).text_color(p.faint).child(text.into().to_uppercase())
 }
 
-/// A control that works: the hand cursor and the hover background.
+/// A control that works: the hover background. The pointer stays the arrow, as
+/// in any desktop app; only a bare text link shows the hand.
 pub fn clickable(el: Stateful<Div>, hover: Hsla) -> Stateful<Div> {
-    el.cursor_pointer().hover(move |s| s.bg(hover))
+    el.hover(move |s| s.bg(hover))
 }
 
 /// Says what a control does, under the pointer.
@@ -132,7 +133,6 @@ pub fn primary(p: &Palette, id: impl Into<ElementId>, text: impl Into<SharedStri
         .items_center()
         .justify_center()
         .gap(px(8.))
-        .cursor_pointer()
         .child(text.into())
 }
 
@@ -233,7 +233,6 @@ pub fn switch(
         .items_center()
         .gap(px(12.))
         .py(px(6.))
-        .cursor_pointer()
         .on_click(toggle)
         .child(track)
         .child(div().text_size(px(14.)).font_weight(FontWeight::MEDIUM).child(text.into()))
@@ -281,7 +280,6 @@ pub fn check(p: &Palette, id: impl Into<ElementId>, text: impl Into<SharedString
         .items_center()
         .gap(px(11.))
         .py(px(6.))
-        .cursor_pointer()
         .text_size(px(14.5))
         .text_color(p.muted)
         .child(tick)
@@ -305,7 +303,6 @@ pub fn select_box(p: &Palette, key: &str, text: impl Into<SharedString>, open: b
         .items_center()
         .justify_between()
         .gap(px(8.))
-        .cursor_pointer()
         .text_size(px(14.5))
         .child(div().truncate().child(text.into()))
         .child(icon(if open { "chevron-up" } else { "chevron-down" }, 16., p.muted))

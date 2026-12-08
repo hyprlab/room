@@ -38,7 +38,6 @@ fn pill(
         .rounded_full()
         .bg(rest)
         .hover(move |s| s.bg(over))
-        .cursor_pointer()
         .text_size(px(12.5))
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(if lit { p.accent_ink } else { p.ink })
@@ -94,7 +93,6 @@ impl Portal {
             .h(px(166.))
             .p(px(18.))
             .rounded(px(14.))
-            .cursor_pointer()
             .on_click(click)
             .flex()
             .flex_col()
@@ -133,7 +131,6 @@ impl Portal {
                     .flex()
                     .items_center()
                     .gap(px(16.))
-                    .cursor_pointer()
                     .on_click(cx.listener(|this, _, _, cx| this.new_theater(cx)))
                     .child(
                         div()

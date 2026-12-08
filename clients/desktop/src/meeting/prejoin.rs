@@ -39,7 +39,6 @@ impl MeetingView {
             .flex()
             .items_center()
             .justify_center()
-            .cursor_pointer()
             .bg(if off { p.leave } else { gpui_kit::rgba(0x343438D9).into() })
             .border_1()
             .border_color(if off { p.leave } else { p.tile_line })

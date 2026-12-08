@@ -92,7 +92,6 @@ impl MeetingView {
                 .h(px(26.))
                 .px(px(9.))
                 .rounded_full()
-                .cursor_pointer()
                 .border_1()
                 .border_color(if mine { p.accent.opacity(0.75) } else { p.field })
                 .bg(if mine { p.raised } else { p.field })
@@ -127,7 +126,6 @@ impl MeetingView {
                     .items_center()
                     .justify_center()
                     .text_size(px(16.))
-                    .cursor_pointer()
                     .hover(|s| s.bg(p.hover).text_size(px(19.)))
                     .on_click(cx.listener(move |this, _, _, cx| this.react_to_message(id, emoji, cx)))
                     .child(*emoji)
@@ -141,7 +139,6 @@ impl MeetingView {
                     .flex()
                     .items_center()
                     .justify_center()
-                    .cursor_pointer()
                     .hover(|s| s.bg(p.danger.opacity(0.16)))
                     .on_click(cx.listener(move |this, _, _, cx| this.delete_message(id, cx)))
                     .child(icon("delete", 15., p.muted)),

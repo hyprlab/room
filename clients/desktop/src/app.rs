@@ -210,7 +210,6 @@ impl RoomApp {
             .justify_center()
             .font_weight(FontWeight::BOLD)
             .text_size(px(14.5))
-            .cursor_pointer()
             .hover(|s| s.bg(p.hover))
             .on_click(cx.listener(|this, _, window, cx| this.sign_in(window, cx)))
             .child("Sign in");

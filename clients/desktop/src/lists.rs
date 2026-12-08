@@ -34,7 +34,6 @@ impl Portal {
                 .id(ElementId::Name(SharedString::from(format!("tab-{}", tab.key()))))
                 .px(px(14.))
                 .py(px(10.))
-                .cursor_pointer()
                 .text_size(px(14.))
                 .font_weight(if chosen { FontWeight::BOLD } else { FontWeight::MEDIUM })
                 .text_color(if chosen { p.ink } else { p.muted })

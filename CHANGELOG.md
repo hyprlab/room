@@ -6,6 +6,9 @@ All notable changes to Room are documented here. The format follows
 
 ## Unreleased
 
+### Changed
+- Desktop app: the pointer stays the arrow over buttons, tiles, tabs and menus, as in other desktop apps; only text links show the hand
+
 ## [1.4.0] — 2026-12-08
 
 ### Added

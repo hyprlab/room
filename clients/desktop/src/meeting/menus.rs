@@ -95,7 +95,6 @@ impl MeetingView {
                     .items_center()
                     .justify_center()
                     .text_size(px(24.))
-                    .cursor_pointer()
                     .hover(|s| s.bg(p.hover))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.react(e, cx);

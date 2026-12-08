@@ -284,7 +284,6 @@ impl MeetingView {
                 .flex()
                 .items_center()
                 .justify_center()
-                .cursor_pointer()
                 .child(icon(glyph, 22., gpui_kit::white()))
         };
         let gallery_pages = self.sharer().is_none() && self.view == View::Gallery && pages > 1;
