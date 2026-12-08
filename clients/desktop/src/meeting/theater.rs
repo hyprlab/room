@@ -305,7 +305,7 @@ impl MeetingView {
             .items_center()
             .justify_center()
             .p(px(24.))
-            .bg(gpui_kit::rgb(0x0A0A0A))
+            .bg(gpui_kit::rgb(0x131315))
             .child(
                 div()
                     .max_w(px(540.))

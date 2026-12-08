@@ -11,7 +11,7 @@ All notable changes to Room are documented here. The format follows
 - Desktop app: menus, lists, panels, dialogs and pages fade and slide into place instead of appearing at once, and menus close with a short fade
 
 ### Changed
-- Room's colors are neutral greys instead of the slate that read as green, on the web and in the desktop app; hover and selection are grey, and the yellow is kept for the logo, the main button and what is chosen
+- Room's colors are GNOME's dark greys, as Hylki's dark mode, instead of the slate that read as green, on the web and in the desktop app: the sidebar and a meeting's bars sit a step lighter than the page and the stage, hover and selection are grey, and the yellow is kept for the logo, the main button and what is chosen
 - Fewer dividing lines: the chat and participants panels, the meeting's bars, the sidebar and Settings are set apart by their shade instead
 - Web: the chat's reactions drawer slides out smoothly on hover with all six quick reactions, and new messages ease in
 - Desktop app: menus from the meeting's toolbar and top bar open centered on the button that opened them, with an arrow pointing at it, and stay inside the window

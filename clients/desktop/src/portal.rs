@@ -399,7 +399,7 @@ impl Render for Portal {
                 .px(px(20.))
                 .py(px(10.))
                 .rounded_full()
-                .bg(gpui_kit::rgb(0x353535))
+                .bg(gpui_kit::rgb(0x3C3C40))
                 .shadow_lg()
                 .text_color(p.ink)
                 .text_size(px(14.))

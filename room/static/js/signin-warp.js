@@ -16,8 +16,8 @@ uniform vec3 accent;
 
 const float TAU = 6.2831853;
 const float COLS = 16.0;
-const vec3 BASE = vec3(0.102, 0.102, 0.102);  // #1A1A1A, the tunnel's dark
-const vec3 TILE = vec3(0.161, 0.161, 0.161);  // #292929, a tile's picture
+const vec3 BASE = vec3(0.114, 0.114, 0.125);  // #1D1D20, the tunnel's dark
+const vec3 TILE = vec3(0.180, 0.180, 0.196);  // #2E2E32, a tile's picture
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 

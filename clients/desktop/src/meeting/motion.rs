@@ -101,7 +101,7 @@ impl MeetingView {
                 .px(px(20.))
                 .py(px(10.))
                 .rounded_full()
-                .bg(gpui_kit::rgb(0x353535))
+                .bg(gpui_kit::rgb(0x3C3C40))
                 .shadow_lg()
                 .flex()
                 .items_center()

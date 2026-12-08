@@ -1,8 +1,9 @@
 # Design system
 
 The interface comes from Hyprfeed's "electric editorial" design: Inter
-everywhere, one theme, dark, in neutral greys of the `#202020` family (as
-Flaq's dark theme), and one accent color, yellow, spent sparingly: hover and
+everywhere, one theme, dark, in GNOME's dark greys (libadwaita's, as Hylki wears them) of the `#222226` family
+(the page darkest, the sidebar and a meeting's bars a step lighter, cards and
+menus a step more), and one accent color, yellow, spent sparingly: hover and
 selection are neutral. It is
 hand-written in the stylesheets in `static/css/`, linked in a fixed order:
 `tokens` (the fonts and every token), `base` (the reset, type, icons and
@@ -39,7 +40,7 @@ in step.
 | Token | Use |
 | --- | --- |
 | `--accent`, `--accent-ink`, `--accent-glow` | The brand color, text on it, and its glow. The only brand values in the file. |
-| `--bg`, `--panel`, `--surface`, `--field` | The four surface levels, neutral greys |
+| `--bg`, `--panel`, `--surface`, `--field` | The four surface levels, GNOME's greys: the page, the sidebar and bars, cards and menus, text boxes |
 | `--raised` | A surface under the pointer, opaque |
 | `--ink`, `--muted`, `--faint` | Text: primary, secondary, tertiary. Each reads at 4.5:1 or better (WCAG AA) on every surface; a new shade must too |
 | `--line`, `--line-strong` | Rules and borders |

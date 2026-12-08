@@ -1,7 +1,9 @@
 //! Room's design tokens (room/static/css/tokens.css), as a global the views
 //! read, and pushed into the component library's theme so its text boxes
-//! match. Room has one theme, dark, as on the web: neutral greys, as Flaq's
-//! dark theme, with the accent kept for the mark and what is chosen.
+//! match. Room has one theme, dark, as on the web: GNOME's dark greys
+//! (libadwaita's, as Hylki wears them), the sidebar and the bars a step
+//! lighter than the page and the stage, with the accent kept for the mark
+//! and what is chosen.
 
 use gpui_kit::component::theme::Theme;
 use gpui_kit::{App, Global, Hsla, Rgba, Window, WindowAppearance, px, rgb, rgba};
@@ -52,23 +54,23 @@ pub fn room() -> Palette {
         accent: c(0xF7DF1E),
         accent_ink: c(0x171300),
         danger: c(0xEC7A70),
-        bg: c(0x202020),
-        panel: c(0x1A1A1A),
-        surface: c(0x292929),
-        field: c(0x222222),
-        ink: c(0xECECEC),
-        muted: c(0xB0B0B0),
-        faint: c(0x9A9A9A),
-        line: c(0x373737),
-        line_strong: c(0x474747),
+        bg: c(0x222226),
+        panel: c(0x2E2E32),
+        surface: c(0x343438),
+        field: c(0x2A2A2E),
+        ink: c(0xFFFFFF),
+        muted: c(0xBDBDBF),
+        faint: c(0xA8A8AA),
+        line: c(0x3A3A3E),
+        line_strong: c(0x48484C),
         wash: ca(0xFFFFFF12),
         selected: ca(0xFFFFFF17),
         hover: ca(0xFFFFFF0F),
-        raised: c(0x323232),
+        raised: c(0x3C3C40),
         scrim: ca(0x00000094),
-        stage: c(0x161616),
-        tile: c(0x222222),
-        tile_line: c(0x2E2E2E),
+        stage: c(0x222226),
+        tile: c(0x2E2E32),
+        tile_line: c(0x3A3A3E),
         leave: c(0xD93A2F),
         live: c(0xE5484D),
         online: c(0x3DD68C),

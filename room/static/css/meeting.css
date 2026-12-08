@@ -3,9 +3,9 @@
    panel, toolbar). Always dark: meeting.html sets the theme. */
 
 :root {
-  --stage: #161616;
-  --tile: #222222;
-  --tile-line: #2E2E2E;
+  --stage: #222226;
+  --tile: #2E2E32;
+  --tile-line: #3A3A3E;
   --leave: #D93A2F;
   --leave-ink: #FFFFFF;
   --live: #E5484D;

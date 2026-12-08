@@ -25,9 +25,9 @@ pub const SCALE: f32 = 0.4;
 
 const TAU: f32 = std::f32::consts::TAU;
 const COLS: f32 = 16.;
-/// #1A1A1A, the tunnel's dark, and #292929, a tile's picture.
-const BASE: [f32; 3] = [0.102, 0.102, 0.102];
-const TILE: [f32; 3] = [0.161, 0.161, 0.161];
+/// #1D1D20, the tunnel's dark, and #2E2E32, a tile's picture.
+const BASE: [f32; 3] = [0.114, 0.114, 0.125];
+const TILE: [f32; 3] = [0.180, 0.180, 0.196];
 
 pub struct Warp {
     pub started: Instant,
