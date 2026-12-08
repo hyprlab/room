@@ -274,6 +274,48 @@ pub fn toast(p: &Palette, text: impl Into<SharedString>) -> Div {
         .child(crate::assets::emoji_fallback(div()).child(text.into()))
 }
 
+/// A count in a red pill: unread messages, people waiting.
+pub fn count(p: &Palette, n: usize) -> Div {
+    div()
+        .min_w(px(18.))
+        .h(px(18.))
+        .px(px(5.))
+        .rounded_full()
+        .bg(p.live)
+        .text_color(gpui_kit::white())
+        .text_size(px(10.5))
+        .font_weight(FontWeight::BOLD)
+        .flex()
+        .items_center()
+        .justify_center()
+        .child(n.to_string())
+}
+
+/// A segmented control's track, as the web app's `.seg`: its segments
+/// (`segment`) side by side on the field's shade.
+pub fn segmented(p: &Palette) -> Div {
+    div().flex().gap(px(2.)).p(px(3.)).rounded(px(10.)).bg(p.field).border_1().border_color(p.line)
+}
+
+/// One choice in a segmented control, the chosen one in the accent.
+pub fn segment(p: &Palette, id: impl Into<ElementId>, text: impl Into<SharedString>, chosen: bool) -> Stateful<Div> {
+    div()
+        .id(id)
+        .flex_1()
+        .flex()
+        .items_center()
+        .justify_center()
+        .gap(px(6.))
+        .px(px(12.))
+        .py(px(6.))
+        .rounded(px(7.))
+        .text_size(px(13.))
+        .font_weight(FontWeight::SEMIBOLD)
+        .when(chosen, |d| d.bg(p.accent).text_color(p.accent_ink).shadow_sm())
+        .when(!chosen, |d| d.text_color(p.muted).hover(|s| s.bg(p.hover)))
+        .child(text.into())
+}
+
 /// A card as the web app's: surface, outline, round corners.
 pub fn card(p: &Palette) -> Div {
     div().rounded(px(14.)).bg(p.surface).border_1().border_color(p.line)

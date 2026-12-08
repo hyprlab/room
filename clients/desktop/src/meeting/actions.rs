@@ -10,7 +10,7 @@ use room_core::models::Entry;
 use room_core::rt::io;
 use serde_json::{Value, json};
 
-use super::{MeetingView, Phase};
+use super::{MeetingView, Panel, Phase};
 use crate::store::prefs;
 
 impl MeetingView {
@@ -116,7 +116,7 @@ impl MeetingView {
                         let _ = server.presence(&code, true).await;
                     });
                     this.load_chat(cx);
-                    cx.notify();
+                    this.set_panel(Some(Panel::Chat), cx);
                 }
                 Err(err) => {
                     this.phase = Phase::Prejoin;

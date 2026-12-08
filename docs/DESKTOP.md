@@ -66,9 +66,11 @@ GitHub's ARM runners ([RELEASING.md](RELEASING.md#desktop-app)).
     (room-core's `film.rs`) with play, pause, a jump back, their own
     volume, another file and stop;
   - the toolbar: Mute and Video with their device menus, Security (hosts),
-    Participants, Chat, Share screen, Reactions (emoji, raise hand,
-    feedback), More (copy the invite link, hide self view, hide non-video
-    participants), and Leave, or End for the host;
+    Share screen, Reactions (emoji, raise hand, feedback), More (copy the
+    invite link, hide self view, hide non-video participants), Sidebar,
+    and Leave, or End for the host;
+  - the sidebar, open from joining, with Chat and Participants switched by
+    a segmented control at its head;
   - Participants: everyone, with the waiting room for hosts (Admit, Admit
     all, Remove), and a host's menu per person (mute, ask to unmute or
     start video, spotlight, make host or co-host, lower hand, put in the

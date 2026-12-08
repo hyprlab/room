@@ -49,6 +49,9 @@ impl MeetingView {
             _ => {}
         }
         self.panel = panel;
+        if let Some(tab) = panel {
+            self.side_tab = tab;
+        }
         if panel == Some(Panel::Chat) {
             self.unread = 0;
         }

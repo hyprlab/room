@@ -42,7 +42,6 @@ impl MeetingView {
                 if self.is_host() && !was_host {
                     self.load_waiting(cx);
                 }
-                self.dress_theater();
             }
             CallEvent::Server(msg) => self.on_server(msg, cx),
             CallEvent::Peer { topic, from, data } if topic == "reaction" => {

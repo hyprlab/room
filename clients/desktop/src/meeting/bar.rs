@@ -1,8 +1,8 @@
 //! The meeting's two bars, where Zoom puts them (and the web app's
 //! toolbar.html and room.html): along the top the meeting's topic, its
 //! timer, the view and full screen; along the foot Mute and Video with
-//! their device menus, then Security, Participants, Chat, Share, Record,
-//! Reactions and More, and Leave at the end.
+//! their device menus, then Security, Share, Record, Reactions, More and
+//! the Sidebar (Chat and Participants, panels.rs), and Leave at the end.
 
 use gpui_kit::prelude::*;
 use gpui_kit::{Context, Div, FontWeight, Hsla, Pixels, Stateful, div, px};
@@ -11,31 +11,14 @@ use super::{MeetingView, Panel, Pop, View};
 use crate::chrome::WindowBar;
 use crate::palette::Palette;
 use crate::popover::anchor;
-use crate::ui::{icon, unbuilt};
+use crate::ui::{count, icon, unbuilt};
 
 pub const TOP_H: f32 = 44.;
 pub const BAR_H: f32 = 72.;
 
 /// A toolbar button: its icon over its name, as Zoom's.
-fn tbtn(p: &Palette, id: &'static str, glyph: &str, text: &str, ink: Hsla, badge: Option<String>) -> Stateful<Div> {
-    let badge = badge.map(|b| {
-        div()
-            .absolute()
-            .top(px(-6.))
-            .right(px(-12.))
-            .min_w(px(18.))
-            .h(px(18.))
-            .px(px(5.))
-            .rounded_full()
-            .bg(p.live)
-            .text_color(gpui_kit::white())
-            .text_size(px(10.5))
-            .font_weight(FontWeight::BOLD)
-            .flex()
-            .items_center()
-            .justify_center()
-            .child(b)
-    });
+fn tbtn(p: &Palette, id: &'static str, glyph: &str, text: &str, ink: Hsla, badge: Option<usize>) -> Stateful<Div> {
+    let badge = badge.map(|n| count(p, n).absolute().top(px(-6.)).right(px(-12.)));
     div()
         .id(id)
         .min_w(px(68.))
@@ -72,11 +55,31 @@ fn caret(p: &Palette, id: &'static str) -> Stateful<Div> {
 }
 
 impl MeetingView {
+    /// Opens the sidebar on `panel`, or closes it when that is showing
+    /// (Alt+H and Alt+U).
     pub fn toggle_panel(&mut self, panel: Panel, cx: &mut Context<Self>) {
-        self.set_panel(if self.panel == Some(panel) { None } else { Some(panel) }, cx);
-        if self.panel == Some(Panel::People) && self.is_host() {
+        if self.panel == Some(panel) { self.set_panel(None, cx) } else { self.show_panel(panel, cx) }
+    }
+
+    /// The toolbar's Sidebar: opens it where it was last, or closes it.
+    pub fn toggle_sidebar(&mut self, cx: &mut Context<Self>) {
+        if self.panel.is_some() { self.set_panel(None, cx) } else { self.show_panel(self.side_tab, cx) }
+    }
+
+    /// Shows `panel` in the sidebar; a host's Participants asks for the
+    /// waiting room afresh.
+    pub fn show_panel(&mut self, panel: Panel, cx: &mut Context<Self>) {
+        self.set_panel(Some(panel), cx);
+        if panel == Panel::People && self.is_host() {
             self.load_waiting(cx);
         }
+    }
+
+    /// What the sidebar has that isn't showing: messages unread, and for a
+    /// host the people waiting while Participants is not in view.
+    pub fn unseen(&self) -> usize {
+        let waiting = if self.is_host() && self.panel != Some(Panel::People) { self.waiting.len() } else { 0 };
+        self.unread + waiting
     }
 
     pub fn timer(&self) -> String {
@@ -205,9 +208,7 @@ impl MeetingView {
     }
 
     pub fn toolbar(&self, p: &Palette, corner: Pixels, cx: &mut Context<Self>) -> Div {
-        let count = self.people.len().to_string();
-        let waiting = (!self.waiting.is_empty() && self.is_host()).then(|| self.waiting.len().to_string());
-        let unread = (self.unread > 0).then(|| self.unread.to_string());
+        let unseen = self.unseen();
         let sharing = self.call.as_ref().is_some_and(|c| c.sharing() || c.film().is_some());
         let share_ink = if sharing { p.live } else { p.ink };
         let middle = div()
@@ -221,16 +222,6 @@ impl MeetingView {
                     cx.listener(|this, _, window, cx| this.open_pop(Pop::Security, "btn-security", window, cx)),
                 ))
             })
-            .child(
-                tbtn(p, "btn-people", "people", &format!("Participants {count}"), p.ink, waiting)
-                    .when(self.panel == Some(Panel::People), |d| d.text_color(p.accent))
-                    .on_click(cx.listener(|this, _, _, cx| this.toggle_panel(Panel::People, cx))),
-            )
-            .child(
-                tbtn(p, "btn-chat", "chat", "Chat", p.ink, unread)
-                    .when(self.panel == Some(Panel::Chat), |d| d.text_color(p.accent))
-                    .on_click(cx.listener(|this, _, _, cx| this.toggle_panel(Panel::Chat, cx))),
-            )
             .child(
                 tbtn(
                     p,
@@ -254,6 +245,11 @@ impl MeetingView {
             .child(
                 tbtn(p, "btn-more", "more", "More", p.ink, None)
                     .on_click(cx.listener(|this, _, window, cx| this.open_pop(Pop::More, "btn-more", window, cx))),
+            )
+            .child(
+                tbtn(p, "btn-sidebar", "sidebar", "Sidebar", p.ink, (unseen > 0).then_some(unseen))
+                    .when(self.panel.is_some(), |d| d.text_color(p.accent))
+                    .on_click(cx.listener(|this, _, _, cx| this.toggle_sidebar(cx))),
             );
         let leave = div()
             .id("btn-leave")

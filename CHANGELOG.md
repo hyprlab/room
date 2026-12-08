@@ -7,6 +7,7 @@ All notable changes to Room are documented here. The format follows
 ## Unreleased
 
 ### Changed
+- Desktop app: a meeting opens with the sidebar showing, and a segmented control at its head switches between Chat and Participants; the toolbar's Participants and Chat buttons give way to one Sidebar button that shows and hides it
 - Desktop app: the pointer stays the arrow over buttons, tiles, tabs and menus, as in other desktop apps; only text links show the hand
 - Desktop app: notices appear at the top of the window instead of the bottom, where they covered the meeting's toolbar
 - Desktop app: a line sets the meeting's top bar and toolbar apart from the stage and the chat or participants panel

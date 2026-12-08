@@ -224,7 +224,7 @@ impl MeetingView {
             .size_full()
             .flex()
             .flex_col()
-            .child(self.head(p, "Chat".into(), cx))
+            .child(self.head(p, cx))
             .child(
                 div()
                     .id("chat-list")

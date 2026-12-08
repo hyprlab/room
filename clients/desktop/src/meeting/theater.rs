@@ -14,7 +14,7 @@ use gpui_kit::{AnyElement, Context, Div, FontWeight, SharedString, div, px};
 use room_core::call::Person;
 use serde_json::Value;
 
-use super::{MeetingView, Panel};
+use super::MeetingView;
 use crate::palette::Palette;
 use crate::ui::{avatar, ghost, icon, primary};
 
@@ -65,7 +65,6 @@ pub struct Theater {
     queue: VecDeque<Pill>,
     pill: Option<(Pill, Instant)>,
     pub news: HashMap<String, News>,
-    pub chat_opened: bool,
     /// The film volume before it was muted, to come back to.
     pub unmuted: f32,
     seed: u64,
@@ -206,15 +205,6 @@ impl MeetingView {
         let length = data.get("length").and_then(Value::as_f64).unwrap_or(0.);
         let news = News { at, length, playing: flag("playing"), ended: flag("ended"), heard: Instant::now() };
         self.theater.news.insert(from, news);
-    }
-
-    /// On joining a theater, Chat opens beside the screen, once.
-    pub fn dress_theater(&mut self) {
-        if self.is_theater() && !self.theater.chat_opened && self.panel.is_none() {
-            self.panel = Some(Panel::Chat);
-            self.unread = 0;
-        }
-        self.theater.chat_opened |= self.is_theater();
     }
 
     /// Who shows under the screen: a camera, an open microphone, a host.

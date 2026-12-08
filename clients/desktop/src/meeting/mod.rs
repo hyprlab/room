@@ -122,6 +122,8 @@ pub struct MeetingView {
     pub view: View,
     pub page: usize,
     pub panel: Option<Panel>,
+    /// The sidebar's last choice, where it opens again.
+    pub side_tab: Panel,
     /// The open menu, and where its control is.
     pub pop: Option<(Pop, Bounds<Pixels>)>,
     /// The menu just closed, fading out.
@@ -240,6 +242,7 @@ impl MeetingView {
             view: View::Gallery,
             page: 0,
             panel: None,
+            side_tab: Panel::Chat,
             pop: None,
             pop_leaving: None,
             panel_since: Instant::now(),

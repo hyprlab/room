@@ -1,32 +1,36 @@
-//! The side panel, as Zoom's and the web app's (panels.html, m-people.js):
-//! Participants, with the waiting room at its head for hosts; and Chat
-//! (chat.rs). No rules divide it: spacing and the panel's own shade do.
+//! The sidebar, open from joining: a segmented control at its head switches
+//! between Chat (chat.rs) and Participants, with the waiting room at its
+//! head for hosts (as the web app's panels.html, m-people.js). No rules
+//! divide it: spacing and the panel's own shade do.
 
 use gpui_kit::prelude::*;
-use gpui_kit::{Context, Div, ElementId, FontWeight, SharedString, Window, div, px};
+use gpui_kit::{Context, Div, ElementId, SharedString, Window, div, px};
 use room_core::call::Person;
 use serde_json::json;
 
 use super::{MeetingView, Panel, Pop};
 use crate::palette::Palette;
-use crate::ui::{avatar, ghost, icon, icon_button, label};
+use crate::ui::{avatar, count, ghost, icon, icon_button, label, segment, segmented};
 
 pub const PANEL_W: f32 = 340.;
 
 impl MeetingView {
-    pub fn head(&self, p: &Palette, title: String, cx: &mut Context<Self>) -> Div {
-        div()
-            .h(px(52.))
-            .flex_none()
-            .px(px(16.))
-            .flex()
-            .items_center()
-            .child(div().flex_1().text_size(px(15.)).font_weight(FontWeight::BOLD).child(title))
-            .child(
-                icon_button(p, "panel-close", "close", 17.)
-                    .rounded_full()
-                    .on_click(cx.listener(|this, _, _, cx| this.set_panel(None, cx))),
-            )
+    /// The sidebar's head: Chat and Participants side by side, each with
+    /// what waits there unseen.
+    pub fn head(&self, p: &Palette, cx: &mut Context<Self>) -> Div {
+        let on = self.panel_shown();
+        let waiting =
+            (self.is_host() && on != Some(Panel::People) && !self.waiting.is_empty()).then_some(self.waiting.len());
+        let tab = |id: &'static str, panel: Panel, text: String, badge: Option<usize>| {
+            segment(p, id, text, on == Some(panel))
+                .children(badge.map(|n| count(p, n)))
+                .on_click(cx.listener(move |this, _, _, cx| this.show_panel(panel, cx)))
+        };
+        div().flex_none().px(px(16.)).pt(px(14.)).pb(px(6.)).child(
+            segmented(p)
+                .child(tab("tab-chat", Panel::Chat, "Chat".into(), (self.unread > 0).then_some(self.unread)))
+                .child(tab("tab-people", Panel::People, format!("Participants ({})", self.people.len()), waiting)),
+        )
     }
 
     fn person_row(&self, p: &Palette, person: &Person, cx: &mut Context<Self>) -> Div {
@@ -149,13 +153,7 @@ impl MeetingView {
             .p(px(8.))
             .children(self.waiting_room(p, cx))
             .children(self.people.iter().map(|person| self.person_row(p, person, cx)));
-        div()
-            .size_full()
-            .flex()
-            .flex_col()
-            .child(self.head(p, format!("Participants ({})", self.people.len()), cx))
-            .child(list)
-            .child(foot)
+        div().size_full().flex().flex_col().child(self.head(p, cx)).child(list).child(foot)
     }
 
     /// The panel, sliding in or out: its full width drawn, as much of it
