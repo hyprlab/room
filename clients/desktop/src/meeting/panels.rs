@@ -56,7 +56,7 @@ impl MeetingView {
                     this.open_pop(Pop::Person(identity.clone()), &key, window, cx)
                 }))
         });
-        div()
+        self.with_menu(div(), Pop::Person(person.identity.clone()), cx)
             .flex()
             .items_center()
             .gap(px(10.))
@@ -80,13 +80,23 @@ impl MeetingView {
             .children(menu)
     }
 
+    pub fn admit(&mut self, identity: &str, cx: &mut Context<Self>) {
+        self.act("admit", json!({"target": identity}), cx);
+        self.waiting.retain(|x| x.identity != identity);
+    }
+
+    pub fn deny(&mut self, identity: &str, cx: &mut Context<Self>) {
+        self.act("deny", json!({"target": identity}), cx);
+        self.waiting.retain(|x| x.identity != identity);
+    }
+
     fn waiting_room(&self, p: &Palette, cx: &mut Context<Self>) -> Option<Div> {
         if !self.is_host() || self.waiting.is_empty() {
             return None;
         }
         let rows = self.waiting.iter().map(|w| {
             let (admit, deny) = (w.identity.clone(), w.identity.clone());
-            div()
+            self.with_menu(div(), Pop::Waiting(w.identity.clone()), cx)
                 .flex()
                 .items_center()
                 .gap(px(8.))
@@ -94,19 +104,13 @@ impl MeetingView {
                 .py(px(5.))
                 .child(avatar(&w.name, 26.))
                 .child(div().flex_1().min_w_0().truncate().text_size(px(14.)).child(w.name.clone()))
-                .child(ghost(p, ElementId::Name(SharedString::from(format!("admit-{admit}"))), "Admit").on_click(
-                    cx.listener(move |this, _, _, cx| {
-                        this.act("admit", json!({"target": admit}), cx);
-                        this.waiting.retain(|x| x.identity != admit);
-                    }),
-                ))
                 .child(
-                    icon_button(p, ElementId::Name(SharedString::from(format!("deny-{deny}"))), "close", 15.).on_click(
-                        cx.listener(move |this, _, _, cx| {
-                            this.act("deny", json!({"target": deny}), cx);
-                            this.waiting.retain(|x| x.identity != deny);
-                        }),
-                    ),
+                    ghost(p, ElementId::Name(SharedString::from(format!("admit-{admit}"))), "Admit")
+                        .on_click(cx.listener(move |this, _, _, cx| this.admit(&admit, cx))),
+                )
+                .child(
+                    icon_button(p, ElementId::Name(SharedString::from(format!("deny-{deny}"))), "close", 15.)
+                        .on_click(cx.listener(move |this, _, _, cx| this.deny(&deny, cx))),
                 )
         });
         Some(

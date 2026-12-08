@@ -73,16 +73,24 @@ GitHub's ARM runners ([RELEASING.md](RELEASING.md#desktop-app)).
     a segmented control at its head;
   - Participants: everyone, with the waiting room for hosts (Admit, Admit
     all, Remove), and a host's menu per person (mute, ask to unmute or
-    start video, spotlight, make host or co-host, lower hand, put in the
-    waiting room, remove), Mute all, Lower hands, Invite;
-  - Chat with everyone;
+    start video, rename, spotlight, make host or co-host, lower hand, put
+    in the waiting room, remove), Mute all, Lower hands, Invite;
+  - Chat with everyone, or privately with one person: replies quote the
+    message they answer, and a drawer on hover reacts with six quick
+    emoji or any emoji from the picker (`meeting/picker.rs`, its list
+    made by `dev/emoji-list.py` from Unicode's emoji-test.txt);
+  - right-click menus (`meeting/context.rs`), in meetings and theaters: on
+    someone's tile or row (message privately; my own microphone, camera,
+    hand and name; a host's moderation), on a chat message (reply, react,
+    copy, message the sender privately, delete), on someone waiting
+    (admit, remove), and on the stage (the view, full screen, what shows;
+    in a theater, play, share, stop or the picture's quality);
   - what the server says: muted, asked to unmute, made host, moved to the
     waiting room or a breakout room, the meeting ended.
 
 Not yet in the app, and marked so where the web app has them: recording,
 polls, breakout rooms run by a host, the whiteboard and annotation,
-captions, virtual backgrounds, private chat and files in chat, and a
-meeting's report.
+captions, virtual backgrounds, files in chat, and a meeting's report.
 
 ## How it is built
 

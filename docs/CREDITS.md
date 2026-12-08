@@ -33,5 +33,8 @@ No outside contributions yet.
   their release tarballs (`clients/desktop/packaging/ffmpeg/build.sh`) and
   shipped beside the desktop app, with their licenses, to play a theater's
   films.
+- The emoji picker's list in the desktop app (`clients/desktop/assets/emoji.txt`)
+  is made from Unicode's emoji-test.txt, Unicode Data Files under the
+  [Unicode License v3](https://www.unicode.org/license.txt).
 - The technology marks in the About section belong to their projects and are used
   to name them.

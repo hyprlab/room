@@ -6,7 +6,13 @@ All notable changes to Room are documented here. The format follows
 
 ## Unreleased
 
+### Added
+- Desktop app: right-click menus in meetings and theaters: on someone's tile or in Participants (message them privately, rename, and a host's moderation), on a chat message (reply, add a reaction, copy, delete), on someone in the waiting room, and on the stage (the view, full screen, what shows, and in a theater play, share or picture quality)
+- Desktop app: reply to a chat message, quoted above the answer, and message someone privately
+- Desktop app: react to a chat message with any emoji, and add emoji to a message, from a picker with every emoji by group and a search
+
 ### Changed
+- Desktop app: the chat's reaction drawer is outlined, stays out while the pointer is on it, and has Reply where Delete was (Delete is in the message's right-click menu)
 - Desktop app: a meeting opens with the sidebar showing, and a segmented control at its head switches between Chat and Participants, its grey sliding to the choice; the toolbar's Participants and Chat buttons give way to one Sidebar button that shows and hides it
 - Desktop app: the pointer stays the arrow over buttons, tiles, tabs and menus, as in other desktop apps; only text links show the hand
 - Desktop app: notices appear at the top of the window instead of the bottom, where they covered the meeting's toolbar

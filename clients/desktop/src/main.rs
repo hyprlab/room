@@ -11,6 +11,7 @@ mod app;
 mod appimage;
 mod assets;
 mod chrome;
+mod emoji;
 mod home_page;
 mod join_dialog;
 mod lists;

@@ -1,7 +1,8 @@
 //! Chat, in the side panel (in a theater, beside the screen), as the web
-//! app's (m-chat.js): each message with its reactions beneath it, and on
-//! hover a drawer of quick reactions slides out at its corner, with Delete
-//! for my own messages, and for a host anyone's.
+//! app's (m-chat.js): each message with its reactions beneath it and the
+//! message it answers above, and on hover a drawer at its corner with quick
+//! reactions, any emoji (picker.rs) and Reply. A right-click (context.rs)
+//! replies, reacts, copies, messages the sender privately or deletes.
 
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::prelude::*;
@@ -11,10 +12,11 @@ use room_core::protocol::REACTIONS;
 use room_core::rt::io;
 use serde_json::{Value, json};
 
-use super::MeetingView;
+use super::{EmojiFor, MeetingView, Panel, Pop};
 use crate::motion::{QUICK, SMOOTH, arrive};
 use crate::palette::Palette;
-use crate::ui::{icon, text_box};
+use crate::popover::anchor;
+use crate::ui::{icon, icon_button, text_box, tip};
 
 fn key(what: &str, id: i64, n: impl std::fmt::Display) -> ElementId {
     ElementId::Name(SharedString::from(format!("chat-{what}-{id}-{n}")))
@@ -70,7 +72,7 @@ impl MeetingView {
         cx.notify();
     }
 
-    fn delete_message(&mut self, id: i64, cx: &mut Context<Self>) {
+    pub fn delete_message(&mut self, id: i64, cx: &mut Context<Self>) {
         let (server, code) = (self.target.server.clone(), self.target.code.clone());
         self.run(async move { server.delete_chat(&code, id).await.map(|_| ()).map_err(|e| e.to_string()) }, cx);
     }
@@ -106,45 +108,98 @@ impl MeetingView {
         Some(crate::assets::emoji_fallback(div()).mt(px(4.)).flex().flex_wrap().gap(px(5.)).children(pills))
     }
 
-    /// The drawer of quick reactions at a message's corner, out on hover.
+    /// The drawer at a message's corner, out while the pointer is on the
+    /// message or on the drawer itself: quick reactions, any emoji, Reply.
     fn drawer(&self, p: &Palette, m: &ChatMessage, cx: &mut Context<Self>) -> Div {
         let id = m.id;
-        let mut drawer = crate::assets::emoji_fallback(div())
+        let more = format!("chat-more-{id}");
+        let button = |what: &str, glyph: &str, text: &'static str| {
+            tip(
+                div()
+                    .id(key(what, id, 0))
+                    .size(px(30.))
+                    .rounded_full()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .hover(|s| s.bg(p.hover))
+                    .child(icon(glyph, 16., p.muted)),
+                text,
+            )
+        };
+        let quick = REACTIONS.iter().enumerate().map(|(i, emoji)| {
+            div()
+                .id(key("quick", id, i))
+                .size(px(30.))
+                .rounded_full()
+                .flex()
+                .items_center()
+                .justify_center()
+                .text_size(px(16.))
+                .hover(|s| s.bg(p.hover).text_size(px(19.)))
+                .on_click(cx.listener(move |this, _, _, cx| this.react_to_message(id, emoji, cx)))
+                .child(*emoji)
+        });
+        let drawer = crate::assets::emoji_fallback(div())
+            .id(key("drawer-box", id, 0))
             .flex()
             .items_center()
             .gap(px(1.))
             .p(px(3.))
             .rounded_full()
-            .bg(p.surface)
+            .bg(p.raised)
+            .border_1()
+            .border_color(p.line_strong)
             .shadow_lg()
-            .children(REACTIONS.iter().enumerate().map(|(i, emoji)| {
-                div()
-                    .id(key("quick", id, i))
-                    .size(px(30.))
-                    .rounded_full()
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .text_size(px(16.))
-                    .hover(|s| s.bg(p.hover).text_size(px(19.)))
-                    .on_click(cx.listener(move |this, _, _, cx| this.react_to_message(id, emoji, cx)))
-                    .child(*emoji)
-            }));
-        if m.from == self.me || self.is_host() {
-            drawer = drawer.child(div().w(px(1.)).h(px(16.)).mx(px(3.)).bg(p.line_strong)).child(
-                div()
-                    .id(key("delete", id, 0))
-                    .size(px(30.))
-                    .rounded_full()
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .hover(|s| s.bg(p.danger.opacity(0.16)))
-                    .on_click(cx.listener(move |this, _, _, cx| this.delete_message(id, cx)))
-                    .child(icon("delete", 15., p.muted)),
+            .on_hover(cx.listener(move |this, over: &bool, _, cx| {
+                if *over {
+                    this.drawer_hovered = Some(id);
+                } else if this.drawer_hovered == Some(id) {
+                    this.drawer_hovered = None;
+                }
+                cx.notify();
+            }))
+            .children(quick)
+            .child(button("more", "smile-plus", "Add reaction").relative().child(anchor(more.clone())).on_click(
+                cx.listener(move |this, _, window, cx| {
+                    this.open_picker(EmojiFor::Message(id), Some(&more), window, cx)
+                }),
+            ))
+            .child(div().w(px(1.)).h(px(16.)).mx(px(3.)).bg(p.line_strong))
+            .child(
+                button("reply", "reply", "Reply")
+                    .on_click(cx.listener(move |this, _, window, cx| this.start_reply(id, window, cx))),
             );
-        }
-        div().absolute().top(px(-16.)).right(px(8.)).child(arrive(drawer, key("drawer", id, 0), -5., QUICK))
+        div().absolute().top(px(-16.)).right(px(8.)).child(arrive(
+            div().child(drawer),
+            key("drawer", id, 0),
+            -5.,
+            QUICK,
+        ))
+    }
+
+    /// The line a reply quotes from the message it answers.
+    fn quote(&self, p: &Palette, m: &ChatMessage) -> Option<Div> {
+        let q = self.chat.iter().find(|q| Some(q.id) == m.reply_to)?;
+        let text = if q.deleted {
+            "Message deleted"
+        } else if q.body.is_empty() {
+            "File"
+        } else {
+            q.body.as_str()
+        };
+        Some(
+            div()
+                .my(px(2.))
+                .pl(px(8.))
+                .border_l_2()
+                .border_color(p.line_strong)
+                .min_w_0()
+                .truncate()
+                .text_size(px(12.5))
+                .text_color(p.muted)
+                .child(format!("{}: {text}", q.from_name)),
+        )
     }
 
     fn message(&self, p: &Palette, m: &ChatMessage, cx: &mut Context<Self>) -> Stateful<Div> {
@@ -158,11 +213,11 @@ impl MeetingView {
         let body = if m.deleted { "This message was deleted.".to_owned() } else { m.body.clone() };
         let file =
             m.file.as_ref().map(|f| div().text_size(px(13.)).text_color(p.accent).child(format!("📎 {}", f.name)));
-        let hovered = self.hovered_message == Some(m.id) && !m.deleted;
         let id = m.id;
-        crate::assets::emoji_fallback(div())
-            .id(key("msg", m.id, 0))
-            .relative()
+        let hovered = (self.hovered_message == Some(id) || self.drawer_hovered == Some(id)) && !m.deleted;
+        let el = crate::assets::emoji_fallback(div()).id(key("msg", m.id, 0));
+        let el = if m.deleted { el } else { self.with_menu(el, Pop::Message(id), cx) };
+        el.relative()
             .mx(px(8.))
             .px(px(10.))
             .py(px(7.))
@@ -187,17 +242,101 @@ impl MeetingView {
                     .child(div().text_size(px(13.)).font_weight(FontWeight::BOLD).child(format!("{name}{to}")))
                     .child(div().text_size(px(11.5)).text_color(p.faint).child(when)),
             )
+            .children(self.quote(p, m))
             .child(div().text_size(px(14.)).text_color(if m.deleted { p.faint } else { p.ink }).child(body))
             .children(file)
             .children(self.reaction_pills(p, m, cx))
             .when(hovered, |d| d.child(self.drawer(p, m, cx)))
     }
 
+    /// A note over the message box (whom it goes to, what it answers),
+    /// with a button that drops it.
+    fn note(&self, p: &Palette, id: &'static str, glyph: &str, text: String, cx: &mut Context<Self>) -> Div {
+        div()
+            .flex()
+            .items_center()
+            .gap(px(6.))
+            .text_size(px(12.5))
+            .text_color(p.muted)
+            .child(icon(glyph, 14., p.muted))
+            .child(div().flex_1().min_w_0().truncate().child(text))
+            .child(icon_button(p, id, "close", 13.).rounded_full().on_click(cx.listener(move |this, _, _, cx| {
+                if id == "note-to" {
+                    this.chat_to = None;
+                } else {
+                    this.replying = None;
+                }
+                cx.notify();
+            })))
+    }
+
+    /// The message box, with whom it goes to, the message it answers, and
+    /// a button for any emoji.
+    fn composer(&self, p: &Palette, input: &gpui_kit::Entity<InputState>, cx: &mut Context<Self>) -> Div {
+        let to = self.chat_to.as_ref().map(|(who, name)| {
+            let text = if who == "hosts" { "To the hosts".to_owned() } else { format!("To {name}, privately") };
+            self.note(p, "note-to", "lock", text, cx)
+        });
+        let answering = self.replying.and_then(|id| self.chat.iter().find(|m| m.id == id));
+        let reply = answering.map(|m| self.note(p, "note-reply", "reply", format!("Replying to {}", m.from_name), cx));
+        let emoji =
+            tip(icon_button(p, "chat-emoji", "smile", 18.), "Emoji").relative().child(anchor("chat-emoji")).on_click(
+                cx.listener(|this, _, window, cx| this.open_picker(EmojiFor::Composer, Some("chat-emoji"), window, cx)),
+            );
+        div()
+            .p(px(12.))
+            .flex()
+            .flex_col()
+            .gap(px(6.))
+            .children(to)
+            .children(reply)
+            .child(div().flex().items_center().gap(px(6.)).child(div().flex_1().child(text_box(p, input))).child(emoji))
+    }
+
+    /// Shows Chat with the message box ready to type in.
+    fn focus_composer(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.show_panel(Panel::Chat, cx);
+        let input = self.chat_input(window, cx);
+        input.update(cx, |i, cx| i.focus(window, cx));
+        cx.notify();
+    }
+
+    /// Answers message `id`: privately when it was private, to the hosts
+    /// when it went to them, else to everyone.
+    pub fn start_reply(&mut self, id: i64, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(m) = self.chat.iter().find(|m| m.id == id) else { return };
+        self.chat_to = match m.to.as_str() {
+            "everyone" => None,
+            "hosts" => Some(("hosts".into(), String::new())),
+            _ if m.from == self.me => Some((m.to.clone(), m.to_name.clone())),
+            _ => Some((m.from.clone(), m.from_name.clone())),
+        };
+        self.replying = Some(id);
+        self.focus_composer(window, cx);
+    }
+
+    /// Writes to `identity` privately from now on, until the note is closed.
+    pub fn start_private(&mut self, identity: &str, name: &str, window: &mut Window, cx: &mut Context<Self>) {
+        self.chat_to = Some((identity.to_owned(), name.to_owned()));
+        self.replying = None;
+        self.focus_composer(window, cx);
+    }
+
+    /// Adds `emoji` to the end of the message being written.
+    pub fn type_emoji(&mut self, emoji: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let input = self.chat_input(window, cx);
+        let text = format!("{}{emoji}", input.read(cx).value());
+        input.update(cx, |i, cx| {
+            i.set_value(text, window, cx);
+            i.focus(window, cx);
+        });
+    }
+
     fn chat_input(&mut self, window: &mut Window, cx: &mut Context<Self>) -> gpui_kit::Entity<InputState> {
         if let Some(input) = &self.chat_input {
             return input.clone();
         }
-        let input = cx.new(|cx| InputState::new(window, cx).placeholder("Message everyone"));
+        let input = cx.new(|cx| InputState::new(window, cx).placeholder("Write a message"));
         self._subs.push(cx.subscribe_in(&input, window, |this, _, ev: &InputEvent, window, cx| {
             if let InputEvent::PressEnter { .. } = ev {
                 this.send_chat(window, cx);
@@ -218,7 +357,7 @@ impl MeetingView {
         let composer = if chat_off {
             div().p(px(14.)).text_size(px(13.)).text_color(p.faint).child("The host has turned chat off.")
         } else {
-            div().p(px(12.)).child(text_box(p, &input))
+            self.composer(p, &input, cx)
         };
         div()
             .size_full()

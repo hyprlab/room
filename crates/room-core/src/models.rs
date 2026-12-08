@@ -163,6 +163,9 @@ pub struct ChatMessage {
     pub reactions: Value,
     pub file: Option<ChatFile>,
     pub at: String,
+    /// The message this one answers.
+    #[serde(default)]
+    pub reply_to: Option<i64>,
 }
 
 #[derive(Clone, Debug, Deserialize)]

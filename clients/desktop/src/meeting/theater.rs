@@ -233,7 +233,7 @@ impl MeetingView {
             .flex()
             .justify_center()
             .gap(px(GAP))
-            .children(people.into_iter().map(|t| self.tile(p, t, STRIP_H * 16. / 9., STRIP_H)));
+            .children(people.into_iter().map(|t| self.tile(p, t, STRIP_H * 16. / 9., STRIP_H, cx)));
         div()
             .size_full()
             .flex()

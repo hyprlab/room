@@ -329,8 +329,10 @@ impl MeetingView {
             return;
         }
         let (server, code) = (self.target.server.clone(), self.target.code.clone());
+        let to = self.chat_to.as_ref().map_or_else(|| "everyone".to_owned(), |(who, _)| who.clone());
+        let reply_to = self.replying.take();
         cx.spawn(async move |this, cx| {
-            let sent = io(async move { server.send_chat(&code, "everyone", &body).await }).await;
+            let sent = io(async move { server.send_chat(&code, &to, &body, reply_to).await }).await;
             let _ = this.update(cx, |this, cx| match sent {
                 Ok(message) => {
                     this.add_chat(message);
