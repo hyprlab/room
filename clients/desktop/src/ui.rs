@@ -6,7 +6,8 @@ use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    ClickEvent, Div, ElementId, Entity, FontWeight, Hsla, SharedString, Stateful, Svg, Window, div, hsla, px, svg,
+    ClickEvent, Div, ElementId, Entity, FontWeight, Hsla, SharedString, Stateful, Svg, Window, div, hsla, px, relative,
+    svg,
 };
 
 use crate::palette::Palette;
@@ -291,14 +292,25 @@ pub fn count(p: &Palette, n: usize) -> Div {
         .child(n.to_string())
 }
 
-/// A segmented control's track, as the web app's `.seg`: its segments
-/// (`segment`) side by side on the field's shade.
-pub fn segmented(p: &Palette) -> Div {
-    div().flex().gap(px(2.)).p(px(3.)).rounded(px(10.)).bg(p.field).border_1().border_color(p.line)
+/// A segmented control, as the web app's `.seg`: its segments (`segment`),
+/// equal and side by side on the field's shade, and under the chosen one a
+/// lighter grey that slides across when the choice changes. `id` keeps the
+/// slide's place between frames.
+pub fn segmented(p: &Palette, id: impl Into<ElementId>, chosen: usize, segments: Vec<Stateful<Div>>) -> Div {
+    let share = 1. / segments.len().max(1) as f32;
+    let thumb = div().absolute().top_0().bottom_0().w(relative(share)).rounded(px(7.)).bg(p.line_strong).shadow_sm();
+    let thumb = crate::motion::spring_to(thumb, id, chosen as f32, move |el, at| el.left(relative(at * share)));
+    div()
+        .p(px(3.))
+        .rounded(px(10.))
+        .bg(p.field)
+        .border_1()
+        .border_color(p.line)
+        .child(div().relative().flex().child(thumb).children(segments))
 }
 
-/// One choice in a segmented control, the chosen one a lighter grey with
-/// white text: quieter than the web's accent, as GNOME's.
+/// One choice in a segmented control, the chosen one in white over the
+/// sliding grey: quieter than the web's accent, as GNOME's.
 pub fn segment(p: &Palette, id: impl Into<ElementId>, text: impl Into<SharedString>, chosen: bool) -> Stateful<Div> {
     div()
         .id(id)
@@ -312,7 +324,7 @@ pub fn segment(p: &Palette, id: impl Into<ElementId>, text: impl Into<SharedStri
         .rounded(px(7.))
         .text_size(px(13.))
         .font_weight(FontWeight::SEMIBOLD)
-        .when(chosen, |d| d.bg(p.line_strong).text_color(p.ink).shadow_sm())
+        .when(chosen, |d| d.text_color(p.ink))
         .when(!chosen, |d| d.text_color(p.muted).hover(|s| s.bg(p.hover)))
         .child(text.into())
 }

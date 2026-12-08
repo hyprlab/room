@@ -60,6 +60,17 @@ pub fn ease_bg(
     })
 }
 
+/// `el` springing to `at` (a segmented control's choice) as hover colors
+/// do; `place` sets it where the spring has reached.
+pub fn spring_to(
+    el: Div,
+    id: impl Into<ElementId>,
+    at: f32,
+    place: impl FnOnce(Div, f32) -> Div + 'static,
+) -> SpringAnimationElement<Div> {
+    el.with_spring(id, SpringAnimation::new(soft()).to(at), place)
+}
+
 /// Something that is leaving: kept a moment so it can fade out.
 pub struct Leaving<T> {
     pub what: T,

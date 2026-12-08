@@ -26,11 +26,15 @@ impl MeetingView {
                 .children(badge.map(|n| count(p, n)))
                 .on_click(cx.listener(move |this, _, _, cx| this.show_panel(panel, cx)))
         };
-        div().flex_none().px(px(16.)).pt(px(14.)).pb(px(6.)).child(
-            segmented(p)
-                .child(tab("tab-chat", Panel::Chat, "Chat".into(), (self.unread > 0).then_some(self.unread)))
-                .child(tab("tab-people", Panel::People, format!("Participants ({})", self.people.len()), waiting)),
-        )
+        div().flex_none().px(px(16.)).pt(px(14.)).pb(px(6.)).child(segmented(
+            p,
+            "sidebar-tabs",
+            usize::from(on == Some(Panel::People)),
+            vec![
+                tab("tab-chat", Panel::Chat, "Chat".into(), (self.unread > 0).then_some(self.unread)),
+                tab("tab-people", Panel::People, format!("Participants ({})", self.people.len()), waiting),
+            ],
+        ))
     }
 
     fn person_row(&self, p: &Palette, person: &Person, cx: &mut Context<Self>) -> Div {
