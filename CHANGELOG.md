@@ -6,7 +6,7 @@ All notable changes to Room are documented here. The format follows
 
 ## Unreleased
 
-## [2.0.0-beta.1] — 2026-12-08
+## [1.0.0-beta.1] — 2026-12-08
 
 ### Added
 - Video meetings in the browser and in a desktop app for Linux and Windows, from your own server, with nobody needing an account to join: the link carries the passcode, and a preview offers the camera, microphone and speakers first
@@ -22,3 +22,4 @@ All notable changes to Room are documented here. The format follows
 - For hosts: instant and scheduled meetings (repeating, calendar files, invitations), meetings with no set time, a personal room with a permanent ID, and attendance reports with polls
 - For admins: a setup wizard, users, a dashboard of live meetings, sign-up and email settings, and Cloudflare Turnstile
 - The desktop app, laid out like Zoom's: it signs in to any Room server or joins a meeting by its link, with a sidebar for chat and participants, right-click menus, any emoji, and every server setting for admins; as an AppImage, a Flatpak or a Windows installer
+
