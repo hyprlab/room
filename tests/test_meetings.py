@@ -97,7 +97,7 @@ def test_an_alternative_host_sees_and_starts_the_meeting(app, post, admin, secon
     other, token = second_user
     assert "Review" in other.get("/meetings").data.decode()
     assert other.get(f"/meetings/{m['id']}.json").status_code == 200
-    joined = other.post(f"/api/m/{m['code']}/join", json={"name": "Bo"}, headers={"X-CSRF": token})
+    joined = other.post(f"/api/m/{m['code']}/join", json={"name": "Bo", "e2ee": 1}, headers={"X-CSRF": token})
     assert joined.get_json()["state"] == "in"
 
 

@@ -15,7 +15,8 @@ No outside contributions yet.
 - [Inter](https://rsms.me/inter/) by Rasmus Andersson, under the SIL Open Font
   License 1.1, embedded in `static/fonts/`.
 - The [LiveKit](https://livekit.io) browser client 2.23.0 by LiveKit, Inc.,
-  under the Apache License 2.0, in `static/vendor/`: it connects each browser
+  under the Apache License 2.0, in `static/vendor/` with its end-to-end
+  encryption worker (`livekit-client.e2ee.worker.mjs`): it connects each browser
   to the media server. The LiveKit server itself (Apache License 2.0) and
   [Caddy](https://caddyserver.com) (Apache License 2.0) run as their own
   containers, from their published images.

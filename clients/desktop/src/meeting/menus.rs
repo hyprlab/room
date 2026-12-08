@@ -250,6 +250,12 @@ impl MeetingView {
         menu_panel(p, Pop::View.width()).child(choice(View::Speaker, "Speaker")).child(choice(View::Gallery, "Gallery"))
     }
 
+    /// The code everyone compares (e2ee.rs), or why there is none yet.
+    fn security_code(&self) -> String {
+        let code = self.call.as_ref().and_then(|c| c.keys.code(&c.room));
+        code.unwrap_or_else(|| "Waiting for everyone's keys".to_owned())
+    }
+
     fn info_menu(&self, p: &Palette, cx: &mut Context<Self>) -> Div {
         let pretty = self.config.as_ref().map(|c| c.pretty.clone()).unwrap_or_else(|| self.target.code.clone());
         let row = |k: &str, v: String| {
@@ -275,6 +281,15 @@ impl MeetingView {
             .child(row("Host", self.meta.host.clone()))
             .when(!self.meta.passcode.is_empty(), |d| d.child(row("Passcode", self.meta.passcode.clone())))
             .child(row("Server", self.target.server.url.clone()))
+            .child(row("Encryption", "End-to-end".to_owned()))
+            .child(row("Security code", self.security_code()))
+            .child(
+                div()
+                    .pt(px(2.))
+                    .text_size(px(12.5))
+                    .text_color(p.faint)
+                    .child("Everyone in the meeting sees the same code. Compare it aloud: if someone's differs, someone may be listening in."),
+            )
             .child(div().pt(px(8.)).child(menu_item(p, "info-copy", Some("link"), "Copy invite link", false).on_click(
                 cx.listener(|this, _, _, cx| {
                     this.copy_invite(cx);

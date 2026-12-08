@@ -34,6 +34,12 @@ link opens a page with a camera and microphone preview and a name field;
 one click joins. The name is remembered in that browser, and "Join straight
 away next time" skips the preview.
 
+Every meeting is end-to-end encrypted ([SECURITY.md](SECURITY.md#end-to-end-encryption)).
+A browser joins only over HTTPS, which Caddy gives every install, and only
+a current Chrome, Edge, Firefox or Safari; older Room apps are asked to
+update. Recordings are saved on the recording person's computer, and the
+meeting's report has attendance and polls but not the chat or transcript.
+
 A host can also tick "Show on the sign-in page" when scheduling. On a wide
 screen the sign-in page lists those meetings for the next 14 days, beside
 the form, with their topic, time and a Join button. Anyone who opens the
@@ -43,7 +49,8 @@ the waiting room still apply to whoever joins from there.
 Signed-in hosts get the portal: instant meetings, scheduling (repeating
 meetings, a calendar file, the invitation text), meetings with no set time
 that are always available on the same link, a personal meeting room with
-its own permanent ID, recordings, and reports of who attended. Admins
+its own permanent ID, recordings made before meetings were encrypted, and
+reports of who attended. Admins
 also get the dashboard of live meetings and user management.
 
 ## Theaters

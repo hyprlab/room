@@ -55,7 +55,12 @@ GitHub's ARM runners ([RELEASING.md](RELEASING.md#desktop-app)).
     name, the passcode when the link didn't carry it;
   - the waiting room, and waiting for the host;
   - the top bar: the meeting's information (ID, host, passcode, invite
-    link), Recording and Locked, the timer, Speaker or Gallery, full screen;
+    link, and the security code everyone compares), Recording and Locked,
+    the timer, Speaker or Gallery, full screen;
+  - end-to-end encryption, always (room-core's `e2ee.rs`, the same exchange
+    as the browser's, [SECURITY.md](SECURITY.md#end-to-end-encryption)):
+    media and data sealed with LiveKit's per-participant keys, chat sealed
+    before it is sent;
   - the stage: Gallery (25 a page, tiles as large as fit), Speaker (whoever
     speaks or is spotlighted, the rest above), and a shared screen large
     with the cameras beside it. Tiles show the name, a muted microphone, a

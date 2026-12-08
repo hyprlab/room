@@ -19,5 +19,6 @@
 .facts dt { color: var(--faint); font-size: 12px; font-weight: 650; text-transform: uppercase; letter-spacing: .06em; padding-top: 2px; }
 .facts dd { margin: 0; overflow-wrap: anywhere; }
 .facts-link { font-size: 12.5px; color: var(--muted); }
+.security-code { display: block; font-family: var(--mono); font-size: 16px; font-weight: 650; letter-spacing: .06em; margin-bottom: 4px; }
 .row-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .row-actions .btn svg { width: 16px; height: 16px; }

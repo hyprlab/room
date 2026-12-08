@@ -15,13 +15,12 @@ def ended_session(app, host, guest) -> int:
     say(bo, "hello all")
     say(bo, "whispered", to=host.identity)
     send_file(bo)
-    bo.api("transcript", {"text": "Good morning"})
     poll = host.api("polls", {"title": "Lunch", "questions": [{"text": "Pizza?", "options": ["Yes", "No"]}]})
     poll_id = poll.get_json()["poll"]["id"]
     host.api(f"polls/{poll_id}/launch")
     bo.api(f"polls/{poll_id}/vote", {"answers": [[0]]})
-    token = host.api("recording").get_json()["id"]
-    host.api(f"recording/{token}/stop")
+    host.api("recording", {"on": True})
+    host.api("recording", {"on": False})
     with app.app_context():
         for att in Attendee.query:
             att.joined_at = att.joined_at - timedelta(minutes=30)
@@ -36,9 +35,9 @@ def test_the_report(app, client, host, guest):
     html = client.get(f"/reports/{session_id}").data.decode()
     assert "Standup" in html and "Attendance CSV" in html
     assert "Bo" in html and "Guest" in html and "30 min" in html
-    assert "hello all" in html and "whispered" not in html and "notes.txt" in html
-    assert "Good morning" in html and "Pizza?" in html and 'style="width: 100%"' in html
-    assert "<video" in html
+    # Chat and captions are end-to-end encrypted: the report has neither.
+    assert "notes.txt" not in html and "end-to-end encrypted" in html
+    assert "Pizza?" in html and 'style="width: 100%"' in html
     listed = client.get("/meetings?tab=previous").data.decode()
     assert f"/reports/{session_id}" in listed
     detail = client.get(f"/meetings/{meeting_id(app)}").data.decode()
@@ -65,7 +64,7 @@ def test_an_empty_report(app, client, host):
     with app.app_context():
         session_id = MeetingSession.query.one().id
     html = client.get(f"/reports/{session_id}").data.decode()
-    assert "No one wrote in the chat." in html and "there is no transcript" in html
+    assert "stays with the people who were there" in html
 
 
 def test_reports_are_the_hosts(app, host, second_user):

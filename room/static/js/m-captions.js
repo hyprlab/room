@@ -1,9 +1,12 @@
 /* Live captions. Each speaker's own browser turns their own speech into
- * text (the Web Speech API) and sends it to the room; everyone who has
- * captions on sees it over the stage. A speaker's browser only listens while
- * someone in the meeting wants captions, and finished lines are kept as the
- * session's transcript (m-caption-panel.js). */
-import { M, on, emit, el, state, isHost, displayName, post } from "./m-core.js";
+ * text (the Web Speech API) and sends it to the room, end-to-end encrypted;
+ * everyone who has captions on sees it over the stage. Speech is turned
+ * into text on the speaker's computer only: a recognizer in the cloud
+ * would hear the meeting, so a browser without one on the computer makes
+ * no captions. A speaker's browser only listens while someone in the
+ * meeting wants captions, and finished lines go to each person's own
+ * transcript (m-caption-panel.js). */
+import { M, on, emit, el, state, isHost, displayName } from "./m-core.js";
 import { isOn } from "./m-media.js";
 import { pref } from "./m-prefs.js";
 import { addLine } from "./m-caption-panel.js";
@@ -19,6 +22,24 @@ var rec = null;
 var broken = false;
 var lastInterim = 0;
 var told = false;
+var onDevice = null;          // a check, then whether speech is turned into text here
+
+function lang() { return navigator.language || "en-US"; }
+
+// Whether this browser turns speech into text on this computer, fetching
+// its language model when it can.
+function localSpeech() {
+  if (onDevice) return onDevice;
+  var can = Recognition && "processLocally" in Recognition.prototype && Recognition.available;
+  var opts = { langs: [lang()], processLocally: true };
+  onDevice = !can ? Promise.resolve(false) : Recognition.available(opts).then(function (status) {
+    if (status === "available") return true;
+    if (status !== "downloadable" && status !== "downloading") return false;
+    return Recognition.install(opts).then(function (done) { return done !== false; });
+  }).catch(function () { return false; });
+  onDevice.then(function (yes) { onDevice.yes = yes; sync(); });
+  return onDevice;
+}
 
 function allowed() { return state("captions") !== false || isHost(); }
 
@@ -58,7 +79,7 @@ function clearLines() {
 // ———— listening to my own microphone ————
 
 function shouldListen() {
-  return !!(Recognition && !broken && M.room && wanters.size && allowed() && isOn("mic"));
+  return !!(onDevice && onDevice.yes && !broken && M.room && wanters.size && allowed() && isOn("mic"));
 }
 
 function heard(e) {
@@ -71,7 +92,6 @@ function heard(e) {
       publish("caption", { text: text, final: true }, true);
       show(M.me, name, text, true);
       addLine(name, text);
-      post("transcript", { text: text }).catch(function () {});
     } else if (Date.now() - lastInterim > 250) {
       lastInterim = Date.now();
       publish("caption", { text: text, final: false }, false);
@@ -91,7 +111,8 @@ function startListening() {
   rec = new Recognition();
   rec.continuous = true;
   rec.interimResults = true;
-  rec.lang = navigator.language || "en-US";
+  rec.processLocally = true;
+  rec.lang = lang();
   rec.onresult = heard;
   rec.onerror = failed;
   rec.onend = function () {
@@ -102,6 +123,8 @@ function startListening() {
 }
 
 export function sync() {
+  // Only once someone wants captions: the check may fetch a language model.
+  if (wanters.size && !onDevice && Recognition) localSpeech();
   var listen = shouldListen();
   if (listen && !rec) startListening();
   else if (!listen && rec) { var r = rec; rec = null; r.onend = null; try { r.stop(); } catch (_) {} }
@@ -125,8 +148,10 @@ export function setCaptions(on_) {
   emit("captions", shown);
   if (shown && !told) {
     told = true;
-    toast(Recognition ? "Captions on. Each person's browser makes their own captions."
-      : "This browser can't make captions; others' captions still show.");
+    localSpeech().then(function (yes) {
+      toast(yes ? "Captions on. Each person's computer makes their own captions."
+        : "This browser can't turn speech into text on this computer, so it makes no captions, to keep the meeting encrypted. Others' captions still show.");
+    });
   }
 }
 

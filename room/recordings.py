@@ -1,10 +1,12 @@
-"""Recordings and transcripts.
+"""Recordings: made and kept on the recording person's own computer.
 
-A recording is made in the recording person's browser (the layout drawn to
-a canvas with everyone's audio mixed in) and uploaded in pieces as it goes,
-so stopping, or losing the connection, never loses more than a few seconds.
-Everyone in the meeting sees that it is being recorded. Captions are made in
-each speaker's browser; the finished lines are kept as the transcript.
+Every meeting is end-to-end encrypted (e2ee.py), so a recording never comes
+to the server: the recording person's browser draws the layout to a canvas
+with everyone's audio mixed in and writes it to a file on their computer
+(m-recorder.js). The server only tells everyone that someone is recording.
+Recordings uploaded by versions before encryption are still listed, played
+and deleted here until their owners delete them. Captions stay on each
+computer too: there is no transcript on the server.
 """
 
 from pathlib import Path
@@ -14,13 +16,11 @@ from flask_login import current_user, login_required
 
 from . import sessions
 from .join import current
-from .meeting_models import Meeting, Recording, TranscriptLine
+from .meeting_models import Meeting, Recording
 from .models import db
 from .validation import json_body, refuse
 
 bp = Blueprint("recordings", __name__)
-
-MIME = ("video/webm", "video/mp4")
 
 
 def folder() -> Path:
@@ -51,52 +51,13 @@ def _set_recording(me, on: bool) -> None:
 
 
 @bp.post("/api/m/<code>/recording")
-def begin(code):
-    me = current(code)
-    _may_record(me)
-    mime = str(json_body().get("mime") or "video/webm").split(";")[0]
-    rec = Recording(
-        meeting_id=me.session.meeting_id,
-        session_id=me.session_id,
-        by_identity=me.identity,
-        by_name=me.name,
-        mime=mime if mime in MIME else "video/webm",
-    )
-    db.session.add(rec)
-    db.session.commit()
-    file_of(rec).touch()
-    _set_recording(me, True)
-    db.session.commit()
-    return jsonify(ok=True, id=rec.token)
-
-
-def _mine(me, token: str) -> Recording:
-    rec = Recording.query.filter_by(token=token, by_identity=me.identity).first()
-    if rec is None:
-        abort(404)
-    return rec
-
-
-@bp.post("/api/m/<code>/recording/<token>/chunk")
-def chunk(code, token):
-    """One piece of the recording, appended in order."""
+def recording(code):
+    """I started (on) or stopped recording on my computer: everyone sees it."""
     me = current(code, ("admitted", "in", "left"))
-    rec = _mine(me, token)
-    data = request.get_data()
-    with open(file_of(rec), "ab") as out:
-        out.write(data)
-    rec.size += len(data)
-    rec.seconds = max(rec.seconds, request.args.get("t", 0, type=int))
-    db.session.commit()
-    return jsonify(ok=True)
-
-
-@bp.post("/api/m/<code>/recording/<token>/stop")
-def stop(code, token):
-    me = current(code, ("admitted", "in", "left"))
-    rec = _mine(me, token)
-    rec.status = "done"
-    _set_recording(me, False)
+    on = json_body().get("on") is True
+    if on:
+        _may_record(me)
+    _set_recording(me, on)
     db.session.commit()
     return jsonify(ok=True)
 
@@ -141,26 +102,3 @@ def recordings_for(user) -> list[Recording]:
     if not user.is_admin:
         query = query.filter(Meeting.host_id == user.id)
     return query.limit(500).all()
-
-
-# ———— captions ————
-
-
-@bp.post("/api/m/<code>/transcript")
-def transcript_line(code):
-    me = current(code)
-    text = str(json_body().get("text") or "").strip()[:2000]
-    if not text:
-        refuse("Nothing to save.")
-    db.session.add(TranscriptLine(session_id=me.session_id, identity=me.identity, name=me.name, text=text))
-    db.session.commit()
-    return jsonify(ok=True)
-
-
-@bp.get("/api/m/<code>/transcript")
-def transcript(code):
-    me = current(code)
-    lines = TranscriptLine.query.filter_by(session_id=me.session_id).order_by(TranscriptLine.id).all()
-    return jsonify(
-        lines=[{"name": ln.name, "text": ln.text, "at": ln.created_at.isoformat() + "Z"} for ln in lines]
-    )

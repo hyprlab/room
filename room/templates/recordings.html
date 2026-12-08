@@ -20,6 +20,6 @@
   {% endfor %}
 </ul>
 {% else %}
-{% call empty("No recordings yet", "Record a meeting from its toolbar. The recording is kept on this server and shows here.") %}{% endcall %}
+{% call empty("No recordings here", "Meetings are end-to-end encrypted, so a recording is saved on the computer of the person who records it. Recordings made before then are listed here until you delete them.") %}{% endcall %}
 {% endif %}
 {% endblock %}

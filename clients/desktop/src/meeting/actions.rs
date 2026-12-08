@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use gpui_kit::{ClipboardItem, Context};
 use room_core::call::Call;
-use room_core::models::Entry;
+use room_core::models::{ChatMessage, Entry};
 use room_core::rt::io;
 use serde_json::{Value, json};
 
@@ -103,8 +103,9 @@ impl MeetingView {
         let feed = self.self_view.clone();
         self.me = entry.identity.clone();
         self.phase = Phase::Joining;
+        let keys = room_core::e2ee::Keys::new(server.clone(), code.clone());
         cx.spawn(async move |this, cx| {
-            let connected = io(async move { room_core::call::connect(&url, &entry.token, feed).await }).await;
+            let connected = io(async move { room_core::call::connect(&url, &entry.token, feed, keys).await }).await;
             let _ = this.update(cx, |this, cx| match connected {
                 Ok((call, events)) => {
                     this.phase = Phase::In;
@@ -314,7 +315,7 @@ impl MeetingView {
             let found = io(async move { server.chat_history(&code).await }).await;
             let _ = this.update(cx, |this, cx| {
                 if let Ok(list) = found {
-                    this.chat = list;
+                    this.chat = list.into_iter().map(|m| this.opened(m)).collect();
                     cx.notify();
                 }
             });
@@ -324,12 +325,19 @@ impl MeetingView {
 
     pub fn send_chat(&mut self, window: &mut gpui_kit::Window, cx: &mut Context<Self>) {
         let Some(input) = self.chat_input.clone() else { return };
-        let body = input.read(cx).value().trim().to_owned();
-        if body.is_empty() {
+        let text = input.read(cx).value().trim().to_owned();
+        if text.is_empty() {
             return;
         }
-        let (server, code) = (self.target.server.clone(), self.target.code.clone());
+        if text.chars().count() > 4000 {
+            return self.say("Messages are limited to 4000 characters.", cx);
+        }
         let to = self.chat_to.as_ref().map_or_else(|| "everyone".to_owned(), |(who, _)| who.clone());
+        // Sealed end to end before it leaves (e2ee.rs).
+        let Some(body) = self.call.as_ref().and_then(|c| c.keys.seal_message(&to, &json!({"t": text}))) else {
+            return self.say("The meeting's keys aren't ready yet. Try again in a moment.", cx);
+        };
+        let (server, code) = (self.target.server.clone(), self.target.code.clone());
         let reply_to = self.replying.take();
         cx.spawn(async move |this, cx| {
             let sent = io(async move { server.send_chat(&code, &to, &body, reply_to).await }).await;
@@ -345,7 +353,26 @@ impl MeetingView {
         input.update(cx, |i, cx| i.set_value("", window, cx));
     }
 
-    pub fn add_chat(&mut self, message: room_core::models::ChatMessage) {
+    /// A message as it arrived, opened with the meeting's keys when they
+    /// have come.
+    fn opened(&self, mut m: ChatMessage) -> ChatMessage {
+        if !m.deleted {
+            m.content = self.call.as_ref().and_then(|c| c.keys.open_message(&m.from, &m.to, &m.body));
+        }
+        m
+    }
+
+    /// A key came: the messages it seals open now.
+    pub fn reopen_chat(&mut self) {
+        let sealed: Vec<ChatMessage> =
+            self.chat.iter().filter(|m| m.content.is_none() && !m.deleted).cloned().collect();
+        for m in sealed {
+            self.add_chat(m);
+        }
+    }
+
+    pub fn add_chat(&mut self, message: ChatMessage) {
+        let message = self.opened(message);
         match self.chat.iter_mut().find(|m| m.id == message.id) {
             Some(old) => *old = message,
             None => self.chat.push(message),

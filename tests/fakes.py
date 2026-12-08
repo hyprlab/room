@@ -63,7 +63,7 @@ class Person:
         return self.client.get(f"/api/m/{self.code}/{tail}", headers={"X-CSRF": self.token})
 
     def join(self, name: str = "Guest", pwd: str | None = None, connect: bool = True):
-        resp = self.api("join", {"name": name, "pwd": pwd})
+        resp = self.api("join", {"name": name, "pwd": pwd, "e2ee": 1})
         self.last = resp.get_json()
         if resp.status_code == 200 and self.last.get("state") == "in":
             self.identity = self.last["identity"]

@@ -8,6 +8,7 @@ import { pref, setPref, local } from "./m-prefs.js";
 import { media, meter, switchDevice, publication, videoOptions } from "./m-media.js";
 import { devices } from "./m-devices.js";
 import { testTone } from "./m-sound.js";
+import { code } from "./m-e2ee.js";
 import { toast, toastError } from "./toast.js";
 
 var $ = function (id) { return document.getElementById(id); };
@@ -118,7 +119,12 @@ function invitation() {
   return lines.join("\n");
 }
 
+function showCode() {
+  code().then(function (text) { $("info-code").textContent = text || "Waiting for everyone's keys"; });
+}
+
 onOpen("dlg-info", function () {
+  showCode();
   $("info-link").textContent = inviteLink();
   $("info-passcode").textContent = M.meta.passcode || (M.cfg.needsPasscode ? "Included in the link" : "Not needed");
   $("info-email").href = "mailto:?subject=" + encodeURIComponent("Invitation: " + (M.meta.topic || M.cfg.topic)) +
@@ -126,6 +132,8 @@ onOpen("dlg-info", function () {
 });
 $("info-copy-link").addEventListener("click", function () { copyText(inviteLink()).then(function () { toast("Invite link copied"); }); });
 $("info-copy-text").addEventListener("click", function () { copyText(invitation()).then(function () { toast("Invitation copied"); }); });
+
+on("e2ee", function () { if ($("dlg-info").open) showCode(); });
 
 on("prefs", function (key) {
   if (key === "mirror") document.querySelectorAll(".mset-preview video, #pj-video").forEach(function (v) {

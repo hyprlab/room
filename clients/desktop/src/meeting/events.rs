@@ -58,6 +58,7 @@ impl MeetingView {
             CallEvent::Reconnecting(false) => self.say("Connected again.", cx),
             CallEvent::Rights => {}
             CallEvent::ShareEnded => self.say("Screen sharing stopped.", cx),
+            CallEvent::KeyArrived => self.reopen_chat(),
             CallEvent::Gone(why) => self.gone(&why, cx),
         }
         cx.notify();

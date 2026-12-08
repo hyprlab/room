@@ -56,13 +56,13 @@
 .msg-to.is-private { color: var(--accent); font-weight: 650; }
 .msg-body { font-size: 14px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
 .msg-body a { color: var(--accent); text-decoration: underline; }
-.msg.is-deleted .msg-body { color: var(--faint); font-style: italic; }
+.msg.is-deleted .msg-body, .msg-body.is-sealed { color: var(--faint); font-style: italic; }
 .msg-quote { margin: 2px 0 4px; padding: 3px 8px; border-left: 2px solid var(--line-strong); color: var(--muted); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .msg-file {
   display: inline-flex; align-items: center; gap: 8px; margin-top: 4px; padding: 7px 10px; border-radius: var(--radius-sm);
   background: var(--field); border: 1px solid var(--line); font-size: 13px; max-width: 100%;
+  color: inherit; font-family: inherit; cursor: pointer;
 }
-.msg-file img { max-width: 100%; max-height: 180px; border-radius: 6px; display: block; }
 .msg-reacts { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; }
 .msg-reacts:empty { display: none; }
 .msg-react {

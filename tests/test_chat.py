@@ -1,6 +1,8 @@
 """Meeting chat: who may write to whom, who sees what, files, replies,
-reactions, deleting, and saving the chat."""
+reactions and deleting. Bodies are sealed end to end, so the server only
+checks their shape and refuses plain text."""
 
+import base64
 import io
 
 import pytest
@@ -8,8 +10,14 @@ import pytest
 from .test_join import set_state
 
 
-def say(person, body, to="everyone", **extra):
-    return person.api("chat", {"body": body, "to": to, **extra})
+def sealed(text: str) -> str:
+    """A body shaped as the apps seal one; the server can't tell the difference."""
+    ct = base64.urlsafe_b64encode(text.encode().ljust(24, b".")).decode().rstrip("=")
+    return f"e2ee1.s.0.{'n' * 16}.{ct}"
+
+
+def say(person, text, to="everyone", **extra):
+    return person.api("chat", {"body": sealed(text), "to": to, **extra})
 
 
 def history(person) -> list[str]:
@@ -18,19 +26,24 @@ def history(person) -> list[str]:
 
 def test_a_message_to_everyone(app, host, guest, lk):
     bo = guest("Bo")
-    msg = say(bo, "  hello  ").get_json()["message"]
-    assert (msg["body"], msg["fromName"], msg["to"], msg["file"]) == ("hello", "Bo", "everyone", None)
+    msg = say(bo, "hello").get_json()["message"]
+    assert (msg["body"], msg["fromName"], msg["to"], msg["file"]) == (sealed("hello"), "Bo", "everyone", None)
     payload, to, room = lk.sent("chat")[-1]
     assert payload["message"]["id"] == msg["id"] and to is None and room == host.last["room"]
-    assert history(host) == ["hello"]
+    assert history(host) == [sealed("hello")]
 
 
 @pytest.mark.parametrize(
-    "body, error", [("   ", "Type a message first."), ("x" * 4001, "Messages are limited")]
+    "body, status, error",
+    [
+        ("hello", 426, "This meeting is end-to-end encrypted"),
+        ("", 426, "This meeting is end-to-end encrypted"),
+        ("e2ee1.s.0.nnnnnnnnnnnnnnnn." + "x" * 24001, 400, "Messages are limited"),
+    ],
 )
-def test_a_message_needs_text(host, body, error):
-    resp = say(host, body)
-    assert resp.status_code == 400 and resp.get_json()["error"].startswith(error)
+def test_only_sealed_messages_are_taken(host, body, status, error):
+    resp = host.api("chat", {"body": body, "to": "everyone"})
+    assert resp.status_code == status and resp.get_json()["error"].startswith(error)
 
 
 def test_a_private_message_reaches_only_the_two(app, host, guest, lk):
@@ -38,14 +51,14 @@ def test_a_private_message_reaches_only_the_two(app, host, guest, lk):
     msg = say(bo, "psst", to=cy.identity).get_json()["message"]
     assert msg["toName"] == "Cy"
     assert sorted(lk.sent("chat")[-1][1]) == sorted([cy.identity, bo.identity])
-    assert history(cy) == ["psst"] and history(bo) == ["psst"] and history(host) == []
+    assert history(cy) == [sealed("psst")] and history(bo) == [sealed("psst")] and history(host) == []
 
 
 def test_a_message_to_the_hosts(app, host, guest, lk):
     bo, cy = guest("Bo"), guest("Cy")
     say(bo, "help", to="hosts")
     assert sorted(lk.sent("chat")[-1][1]) == sorted([host.identity, bo.identity])
-    assert history(host) == ["help"] and history(cy) == []
+    assert history(host) == [sealed("help")] and history(cy) == []
 
 
 def test_writing_to_someone_who_left(host):
@@ -83,7 +96,7 @@ def test_deleting_messages(app, host, guest, lk):
     assert bo.api(f"chat/{theirs}/delete").status_code == 403
     assert bo.api(f"chat/{mine}/delete").get_json() == {"ok": True}
     assert host.api(f"chat/{theirs}/delete").status_code == 200
-    assert history(host) == ["", ""]
+    assert history(host) == ["", ""]  # a deleted message keeps nothing
     assert lk.sent("chat_update")[-1][0]["message"]["deleted"] is True
     assert bo.api("chat/999/delete").status_code == 404
 
@@ -111,7 +124,7 @@ def test_a_reply_points_at_its_message(host):
 def send_file(person, data=b"hello file", name="notes.txt", to="everyone"):
     return person.client.post(
         f"/api/m/{person.code}/chat/file",
-        data={"file": (io.BytesIO(data), name), "to": to},
+        data={"file": (io.BytesIO(data), name), "to": to, "body": sealed(name)},
         headers={"X-CSRF": person.token},
         content_type="multipart/form-data",
     )
@@ -120,17 +133,23 @@ def send_file(person, data=b"hello file", name="notes.txt", to="everyone"):
 def test_sending_a_file(app, host, guest):
     bo = guest("Bo")
     msg = send_file(bo).get_json()["message"]
-    assert msg["file"]["name"] == "notes.txt" and msg["file"]["size"] == 10
+    # Sealed: the name is in the sealed body, never on the server.
+    assert (
+        msg["body"] == sealed("notes.txt") and msg["file"]["name"] == "sealed" and msg["file"]["size"] == 10
+    )
     stranger = app.test_client()
     got = stranger.get(msg["file"]["url"])
     assert got.data == b"hello file" and "attachment" in got.headers["Content-Disposition"]
 
 
-def test_an_image_can_be_shown_inline(app, host):
-    png = b"\x89PNG\r\n\x1a\n0000"
-    url = send_file(host, png, "pic.png").get_json()["message"]["file"]["url"]
-    got = app.test_client().get(url + "?inline=1")
-    assert got.mimetype == "image/png" and "attachment" not in got.headers.get("Content-Disposition", "")
+def test_a_file_needs_a_sealed_body(host):
+    resp = host.client.post(
+        f"/api/m/{host.code}/chat/file",
+        data={"file": (io.BytesIO(b"x"), "a.txt"), "to": "everyone"},
+        headers={"X-CSRF": host.token},
+        content_type="multipart/form-data",
+    )
+    assert resp.status_code == 426
 
 
 def test_files_can_be_turned_off(app, host, guest):
@@ -153,14 +172,3 @@ def test_a_missing_file(app, host):
         path.unlink()
     assert app.test_client().get(url).status_code == 404
     assert app.test_client().get("/files/nothing").status_code == 404
-
-
-def test_saving_the_chat(app, host, guest):
-    bo = guest("Bo")
-    say(bo, "hello")
-    say(bo, "to the hosts", to="hosts")
-    send_file(bo)
-    text = host.get("chat/export").data.decode()
-    assert text.startswith("Standup, meeting ")
-    assert "From Bo to Everyone: hello" in text and "From Bo to Hosts: to the hosts" in text
-    assert "[file] notes.txt" in text

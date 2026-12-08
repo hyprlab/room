@@ -42,14 +42,20 @@ calls an app needs and the rules they share.
 | Call | What it does |
 | --- | --- |
 | `GET /api/v1/m/<code>` | What the meeting page is given: topic, host, whether a passcode is needed, whether this person owns it, and LiveKit's `signalPort` |
-| `POST /api/m/<code>/join` | `{name, pwd}`: `state` is `in` (with the LiveKit `token`), `waiting`, or `wait_host` |
+| `POST /api/m/<code>/join` | `{name, pwd, e2ee: 1}`: `state` is `in` (with the LiveKit `token`), `waiting`, or `wait_host`. Without `e2ee: 1` the answer is 426: the app is too old to encrypt |
 | `GET /api/m/<code>/lobby` | Asked every few seconds while waiting |
 | `GET /api/m/<code>/token` | A new token, after a move to or from a breakout room |
 | `POST /api/m/<code>/presence` | `{here: true}` once connected, `false` on the way out |
 | `POST /api/m/<code>/do` | `{action, ...}`: a raised hand, renaming, and the host's controls (control.py, moderation.py) |
-| `GET`, `POST /api/m/<code>/chat` | The meeting's chat |
+| `GET`, `POST /api/m/<code>/chat` | The meeting's chat. A body is sealed end to end, `e2ee1.<s or p>.<key index>.<nonce>.<ciphertext>`; anything else is refused with 426 |
+| `POST /api/m/<code>/e2ee` | `{pub}`: my public key, shown to the room as my `e2ee` attribute |
+| `POST /api/m/<code>/e2ee/keys` | `{n, pub, keys: [{to, key}]}`: my media key at index `n`, sealed for each person; each gets theirs as an `e2ee-key` message on topic `room` |
+| `POST /api/m/<code>/recording` | `{on}`: I started or stopped recording on my computer, which everyone sees |
 
 LiveKit's signaling is at `wss://<host>` behind HTTPS, where Caddy passes
-it on, and at `ws://<host>:<signalPort>` otherwise. Once in the room, the
+it on, and at `ws://<host>:<signalPort>` otherwise. Media and data in the
+room are end-to-end encrypted with LiveKit's per-participant keys
+([SECURITY.md](SECURITY.md#end-to-end-encryption) has the exchange, which an
+app must follow byte for byte). Once in the room, the
 server's messages arrive as data on topic `room` and the room's metadata
 holds the meeting's state ([ARCHITECTURE.md](ARCHITECTURE.md#meetings-and-media)).

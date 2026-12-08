@@ -196,7 +196,7 @@ impl MeetingView {
     /// its sender privately, delete.
     pub fn message_menu(&self, p: &Palette, id: i64, cx: &Context<Self>) -> Div {
         let Some(m) = self.chat.iter().find(|m| m.id == id) else { return menu_panel(p, 250.) };
-        let body = m.body.clone();
+        let body = m.said();
         let mut menu = menu_panel(p, 250.)
             .child(self.entry(p, "mm-reply", "Reply", cx, move |this, window, cx| this.start_reply(id, window, cx)))
             .child(self.entry(p, "mm-react", "Add reaction", cx, move |this, window, cx| {

@@ -20,3 +20,14 @@ export function formError(el, message) {
   el.textContent = message || "";
   el.hidden = !message;
 }
+
+// Hands the person `blob` as a file named `name`, as a download.
+export function saveBlob(blob, name) {
+  var a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+}

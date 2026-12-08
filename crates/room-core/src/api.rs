@@ -312,7 +312,7 @@ impl Server {
     }
 
     pub async fn join(&self, code: &str, name: &str, passcode: &str) -> ApiResult<Entry> {
-        self.post(&format!("/api/m/{code}/join"), &json!({"name": name, "pwd": passcode})).await
+        self.post(&format!("/api/m/{code}/join"), &json!({"name": name, "pwd": passcode, "e2ee": 1})).await
     }
 
     pub async fn lobby(&self, code: &str) -> ApiResult<Entry> {

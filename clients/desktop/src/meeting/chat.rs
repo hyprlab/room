@@ -182,13 +182,7 @@ impl MeetingView {
     /// The line a reply quotes from the message it answers.
     fn quote(&self, p: &Palette, m: &ChatMessage) -> Option<Div> {
         let q = self.chat.iter().find(|q| Some(q.id) == m.reply_to)?;
-        let text = if q.deleted {
-            "Message deleted"
-        } else if q.body.is_empty() {
-            "File"
-        } else {
-            q.body.as_str()
-        };
+        let text = q.said();
         Some(
             div()
                 .my(px(2.))
@@ -237,9 +231,9 @@ impl MeetingView {
     ) -> Stateful<Div> {
         let (id, mine) = (m.id, m.from == self.me);
         let first = prev.is_none_or(|q| q.from != m.from || q.to != m.to);
-        let body = if m.deleted { "Message deleted".to_owned() } else { m.body.clone() };
-        let file =
-            m.file.as_ref().map(|f| div().text_size(px(13.)).text_color(p.accent).child(format!("📎 {}", f.name)));
+        let sealed = m.content.is_none() && !m.deleted;
+        let body = m.said();
+        let file = m.file_name().map(|name| div().text_size(px(13.)).text_color(p.accent).child(format!("📎 {name}")));
         let bubble = div()
             .max_w(px(BUBBLE_W))
             .px(px(12.))
@@ -250,7 +244,11 @@ impl MeetingView {
             .flex_col()
             .gap(px(2.))
             .children(self.quote(p, m))
-            .child(div().text_size(px(14.)).text_color(if m.deleted { p.faint } else { p.ink }).child(body))
+            .when(!body.is_empty(), |d| {
+                d.child(
+                    div().text_size(px(14.)).text_color(if m.deleted || sealed { p.faint } else { p.ink }).child(body),
+                )
+            })
             .children(file);
         let shown = (self.hovered_message == Some(id) || self.drawer_hovered == Some(id)) && !m.deleted;
         let el = crate::assets::emoji_fallback(div()).id(key("msg", m.id, 0));
