@@ -5,11 +5,11 @@ native window, drawn with [GPUI](https://gpui.rs) (Zed's GPU-accelerated
 interface framework) rather than a browser. It speaks to the server through
 the same calls as the web app ([API.md](API.md)) and to LiveKit through
 LiveKit's own Rust SDK, so a meeting can hold web and desktop people at once.
-Linux comes first, as an AppImage and, on x86_64, as a Flatpak from the
-downloads site's repository, which keeps it up to date; Windows follows, as
-an installer (MSI), and macOS will from the same code. The AppImage and the
-installer are built for x86_64 and for ARM (aarch64), the ARM ones on
-GitHub's ARM runners ([RELEASING.md](RELEASING.md#desktop-app)).
+Linux comes first, as an AppImage and as a Flatpak from the downloads
+site's repository, which keeps it up to date; Windows follows, as an
+installer (MSI), and macOS will from the same code. Each is built for
+x86_64 and for ARM (aarch64), the ARM ones on GitHub's ARM runners
+([RELEASING.md](RELEASING.md#desktop-app)).
 
 ## What it does
 

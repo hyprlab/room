@@ -22,4 +22,5 @@ All notable changes to Room are documented here. The format follows
 - The desktop app, laid out like Zoom's: it signs in to any Room server or joins a meeting by its link, with a sidebar for chat and participants, right-click menus, any emoji, and every server setting for admins; as an AppImage, a Flatpak or a Windows installer
 
 ### Changed
+- Desktop app: the Flatpak is offered for ARM computers too
 - A new install follows the beta image by default, since there is no stable release yet

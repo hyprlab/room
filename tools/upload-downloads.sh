@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Upload a release's desktop builds to the downloads site (room.hyprlab.co),
 # the Flatout in ~/flatout-room on DOWNLOADS_HOST, on the release's channel:
-# the AppImages and Windows installers for x86_64 and ARM, and the Flatpak
-# for x86_64, which goes into the site's signed Flatpak repository and so
-# keeps installed copies up to date. Its API token is .token there, read on
-# that machine, never here. Run after build-desktop.sh, build-windows.sh and
-# fetch-arm.sh have left the five files in clients/desktop/dist.
+# the AppImages, Windows installers and Flatpaks for x86_64 and ARM. The
+# Flatpaks go into the site's signed Flatpak repository and so keep
+# installed copies up to date. Its API token is .token there, read on that
+# machine, never here. Run after build-desktop.sh, build-windows.sh and
+# fetch-arm.sh have left the six files in clients/desktop/dist.
 #
 #   tools/upload-downloads.sh 1.2.0-beta.6 beta
 #   tools/upload-downloads.sh 1.2.0 stable
@@ -18,12 +18,10 @@ HOST="${DOWNLOADS_HOST:-jason@10.7.1.4}"
 OUT=clients/desktop/dist
 ARCHES=(x86_64 aarch64)
 for arch in "${ARCHES[@]}"; do
-    for file in "Room-$VERSION-$arch.AppImage" "Room-$VERSION-$arch.msi"; do
+    for file in "Room-$VERSION-$arch.AppImage" "Room-$VERSION-$arch.msi" "Room-$VERSION-$arch.flatpak"; do
         [ -f "$OUT/$file" ] || { echo "There is no $OUT/$file: build it first (aarch64: tools/fetch-arm.sh)." >&2; exit 1; }
     done
 done
-FLATPAK="Room-$VERSION-x86_64.flatpak"
-[ -f "$OUT/$FLATPAK" ] || { echo "There is no $OUT/$FLATPAK: build it first (tools/build-desktop.sh)." >&2; exit 1; }
 
 # upload FILE [EXTRA CURL FIELDS]
 upload() {
@@ -39,8 +37,10 @@ for arch in "${ARCHES[@]}"; do
     upload "Room-$VERSION-$arch.msi" "-F version=$VERSION -F arch=$arch"
 done
 
-# The Flatpak: Flatout signs it into its repository in a job of its own,
-# which this waits for, so a failure is seen here.
+# The Flatpaks, one an architecture: Flatout signs each into its repository
+# in a job of its own, which this waits for, so a failure is seen here.
+for arch in "${ARCHES[@]}"; do
+FLATPAK="Room-$VERSION-$arch.flatpak"
 scp -q "$OUT/$FLATPAK" "$HOST:/tmp/$FLATPAK"
 ssh "$HOST" bash -s "$FLATPAK" "$CHANNEL" <<'REMOTE'
 set -euo pipefail
@@ -61,3 +61,4 @@ done
 echo "$file is still being published after 10 minutes: see Releases on the site." >&2
 exit 1
 REMOTE
+done
