@@ -292,16 +292,23 @@ pub fn count(p: &Palette, n: usize) -> Div {
         .child(n.to_string())
 }
 
+/// The space between a segmented control's segments.
+const SEG_GAP: f32 = 3.;
+
 /// A segmented control, as the web app's `.seg`: its segments (`segment`),
 /// equal and side by side on the field's shade, and under the chosen one a
 /// lighter grey that slides across when the choice changes. `id` keeps the
 /// slide's place between frames.
 pub fn segmented(p: &Palette, id: impl Into<ElementId>, chosen: usize, segments: Vec<Stateful<Div>>) -> Div {
     let share = 1. / segments.len().max(1) as f32;
-    let thumb = div().absolute().top_0().bottom_0().w(relative(share)).rounded(px(7.)).bg(p.line_strong).shadow_sm();
+    // Each segment, and the grey under the chosen one, keeps SEG_GAP / 2 to
+    // either side, so a hovered segment never touches the chosen one.
+    let grey = div().size_full().rounded(px(7.)).bg(p.line_strong).shadow_sm();
+    let thumb = div().absolute().top_0().bottom_0().w(relative(share)).px(px(SEG_GAP / 2.)).child(grey);
     let thumb = crate::motion::spring_to(thumb, id, chosen as f32, move |el, at| el.left(relative(at * share)));
     div()
-        .p(px(3.))
+        .px(px(3. - SEG_GAP / 2.))
+        .py(px(3.))
         .rounded(px(10.))
         .bg(p.field)
         .border_1()
@@ -315,6 +322,7 @@ pub fn segment(p: &Palette, id: impl Into<ElementId>, text: impl Into<SharedStri
     div()
         .id(id)
         .flex_1()
+        .mx(px(SEG_GAP / 2.))
         .flex()
         .items_center()
         .justify_center()
