@@ -176,7 +176,7 @@ them all), then run `docker compose up -d` to apply.
 | `ROOM_HTTPS_PORT`, `ROOM_HTTP_PORT` | `8443`, `8180` | Caddy's ports on this computer |
 | `ROOM_PORT` | `8104` | The app's plain HTTP port |
 | `MAX_PARTICIPANTS` | `50` | The most people in one meeting, the default for new meetings |
-| `MAX_UPLOAD_MB` | `2048` | The largest chat file or recording upload |
+| `MAX_UPLOAD_MB` | `2048` | The largest file shared in chat |
 | `IMAGE_TAG` | `beta` | The app image: `beta`, or a version to pin; `latest` for stable once there is one |
 | `APP_NAME` | `Room` | What the app calls itself |
 | `APP_TAGLINE` | `Self-hosted video meetings` | The line under the name on the sign-in page and in About |
