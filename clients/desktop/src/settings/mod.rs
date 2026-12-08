@@ -99,7 +99,7 @@ pub struct SettingsPage {
     pub open: Option<&'static str>,
     pub open_at: Option<gpui_kit::Bounds<gpui_kit::Pixels>>,
     /// The window's size at the last render, which drop-downs keep inside.
-    pub viewport: gpui_kit::Size<gpui_kit::Pixels>,
+    pub viewport: gpui_kit::Bounds<gpui_kit::Pixels>,
     inputs: Option<Inputs>,
     pub error: Option<String>,
     pub notice: Option<String>,
@@ -134,7 +134,10 @@ impl SettingsPage {
             devices: None,
             open: None,
             open_at: None,
-            viewport: gpui_kit::size(gpui_kit::px(1180.), gpui_kit::px(760.)),
+            viewport: gpui_kit::Bounds::new(
+                gpui_kit::point(gpui_kit::px(0.), gpui_kit::px(0.)),
+                gpui_kit::size(gpui_kit::px(1180.), gpui_kit::px(760.)),
+            ),
             inputs: None,
             error: None,
             notice: None,

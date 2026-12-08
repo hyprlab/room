@@ -9,8 +9,8 @@ use std::time::Duration;
 
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    Anchor, AnimationExt, AnyElement, App, Bounds, Div, ElementId, Global, MouseButton, Pixels, SharedString, Size,
-    Window, anchored, canvas, deferred, div, point, px, size, svg,
+    Anchor, AnimationExt, AnyElement, App, Bounds, Div, ElementId, Global, MouseButton, Pixels, SharedString, Window,
+    anchored, canvas, deferred, div, point, px, size, svg,
 };
 
 use crate::motion::{QUICK, ease_out, inert};
@@ -76,19 +76,21 @@ const MARGIN: f32 = 8.;
 /// How far it travels as it opens.
 const RISE: f32 = 6.;
 
-/// The panel's left edge and the arrow's place along it, kept in the window.
-fn horizontal(place: &Place, window_w: f32) -> (f32, f32) {
+/// The panel's left edge and the arrow's place along it, kept within the
+/// window's content between `lo` and `hi`.
+fn horizontal(place: &Place, (lo, hi): (f32, f32)) -> (f32, f32) {
     let (left, center) = (f32::from(place.target.left()), f32::from(place.target.center().x));
     let x = if place.arrow { center - place.width / 2. } else { left };
-    let x = x.min(window_w - MARGIN - place.width).max(MARGIN);
+    let x = x.min(hi - MARGIN - place.width).max(lo + MARGIN);
     let corner = 14.;
     let tip = (center - x - ARROW_W / 2.).clamp(corner, (place.width - corner - ARROW_W).max(corner));
     (x, tip)
 }
 
-fn side_of(place: &Place, window_h: f32) -> Side {
+fn side_of(place: &Place, area: &Bounds<Pixels>) -> Side {
+    let low = f32::from(area.top()) + f32::from(area.size.height) * 0.55;
     match place.side {
-        Side::Auto if f32::from(place.target.center().y) > window_h * 0.55 => Side::Above,
+        Side::Auto if f32::from(place.target.center().y) > low => Side::Above,
         Side::Auto => Side::Below,
         side => side,
     }
@@ -96,8 +98,8 @@ fn side_of(place: &Place, window_h: f32) -> Side {
 
 /// The panel with its arrow, where `place` says, `RISE` short of it toward
 /// the control: the opening slides the rest of the way.
-fn placed(p: &Palette, place: &Place, side: Side, panel: Div, viewport: Size<Pixels>) -> (Div, Anchor, f32, f32) {
-    let (x, tip) = horizontal(place, f32::from(viewport.width));
+fn placed(p: &Palette, place: &Place, side: Side, panel: Div, area: &Bounds<Pixels>) -> (Div, Anchor, f32, f32) {
+    let (x, tip) = horizontal(place, (f32::from(area.left()), f32::from(area.right())));
     let gap = if place.arrow { MENU_GAP } else { LIST_GAP };
     let arrow = place.arrow.then(|| {
         let name = if side == Side::Above { "img/arrow-down.svg" } else { "img/arrow-up.svg" };
@@ -128,16 +130,17 @@ pub struct Popover {
 }
 
 impl Popover {
-    /// Drawn in a window `viewport` large; `close` closes it.
+    /// Drawn within `area`, the window's content (chrome::content_bounds);
+    /// `close` closes it.
     pub fn render(
         self,
         p: &Palette,
-        viewport: Size<Pixels>,
+        area: Bounds<Pixels>,
         close: impl Fn(&mut Window, &mut App) + Clone + 'static,
     ) -> AnyElement {
-        let side = side_of(&self.place, f32::from(viewport.height));
+        let side = side_of(&self.place, &area);
         let panel = self.panel.occlude().on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation());
-        let (group, corner, x, y) = placed(p, &self.place, side, panel, viewport);
+        let (group, corner, x, y) = placed(p, &self.place, side, panel, &area);
         let shift = move |el: Div, t: f32| match side {
             Side::Above => el.pb(px(RISE * t)),
             _ => el.pt(px(RISE * t)),
@@ -157,15 +160,15 @@ impl Popover {
         if self.leaving.is_none() {
             let outside = close.clone();
             let layer = div()
-                .w(viewport.width)
-                .h(viewport.height)
+                .w(area.size.width)
+                .h(area.size.height)
                 .occlude()
                 .on_mouse_down(MouseButton::Left, move |_, window, cx| outside(window, cx))
                 .on_mouse_down(MouseButton::Right, {
                     let outside = close.clone();
                     move |_, window, cx| outside(window, cx)
                 });
-            both = div().child(anchored().position(point(px(0.), px(0.))).child(layer)).child(both);
+            both = div().child(anchored().position(area.origin).child(layer)).child(both);
         }
         deferred(both).with_priority(1).into_any_element()
     }
@@ -185,24 +188,33 @@ mod tests {
 
     #[test]
     fn a_menu_is_centered_on_its_control() {
-        let (x, tip) = horizontal(&Place::menu(at(400., 40.), Side::Above, 300.), 1200.);
+        let (x, tip) = horizontal(&Place::menu(at(400., 40.), Side::Above, 300.), (0., 1200.));
         assert_eq!(x, 270.);
         assert_eq!(tip + 11., 150.);
     }
 
     #[test]
     fn near_an_edge_the_menu_stays_in_the_window_and_the_arrow_follows() {
-        let (x, tip) = horizontal(&Place::menu(at(1130., 40.), Side::Above, 260.), 1200.);
+        let (x, tip) = horizontal(&Place::menu(at(1130., 40.), Side::Above, 260.), (0., 1200.));
         assert_eq!(x, 1200. - 8. - 260.);
         assert_eq!(x + tip + 11., 1150.);
         // Never into the panel's round corner, even for a control at the edge.
-        let (_, tip) = horizontal(&Place::menu(at(1180., 20.), Side::Above, 260.), 1200.);
+        let (_, tip) = horizontal(&Place::menu(at(1180., 20.), Side::Above, 260.), (0., 1200.));
         assert_eq!(tip, 260. - 14. - 22.);
     }
 
     #[test]
+    fn a_menu_stays_inside_the_window_frame() {
+        // On Linux the window's frame takes 21 pixels at each side.
+        let (x, _) = horizontal(&Place::menu(at(1170., 30.), Side::Above, 260.), (21., 1179.));
+        assert_eq!(x, 1179. - 8. - 260.);
+        let (x, _) = horizontal(&Place::menu(at(20., 30.), Side::Above, 260.), (21., 1179.));
+        assert_eq!(x, 21. + 8.);
+    }
+
+    #[test]
     fn a_list_lines_up_under_its_box() {
-        let (x, _) = horizontal(&Place::list(at(100., 300.)), 1200.);
+        let (x, _) = horizontal(&Place::list(at(100., 300.)), (0., 1200.));
         assert_eq!(x, 100.);
     }
 }

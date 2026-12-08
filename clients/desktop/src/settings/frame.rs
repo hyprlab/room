@@ -90,7 +90,7 @@ impl Render for SettingsPage {
             self.focus.focus(window, cx);
         }
         self.ensure_inputs(window, cx);
-        self.viewport = window.viewport_size();
+        self.viewport = crate::chrome::content_bounds(window);
         let bar = WindowBar::new()
             .ends(false, true)
             .h(px(BAR_H))

@@ -22,6 +22,7 @@ All notable changes to Room are documented here. The format follows
 ### Fixed
 - Desktop app: a film or shared screen keeps its shape with black bars around it instead of growing past its frame and losing its foot; camera tiles stay centered the same way
 - Desktop app: a video file whose pixels aren't square, as on many DVDs, plays at the shape meant instead of squeezed
+- Desktop app: on Linux, a meeting fits its window when the window isn't maximized: a theater's row of people no longer slips under the toolbar, and the stage no longer runs under the chat panel
 - Web: a film or shared screen is fitted to its frame exactly, so phone browsers no longer stretch it or let it hang off the frame
 
 ## [1.3.0] — 2026-12-07

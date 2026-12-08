@@ -10,8 +10,8 @@ use std::cell::Cell;
 
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Decorations, Div, Hsla, MAX_BUTTONS_PER_SIDE, MouseButton, MouseMoveEvent, Pixels, Stateful,
-    StyleRefinement, Window, WindowButton, WindowButtonLayout, WindowControlArea, div,
+    AnyElement, App, Bounds, Decorations, Div, Edges, Hsla, MAX_BUTTONS_PER_SIDE, MouseButton, MouseMoveEvent, Pixels,
+    Stateful, StyleRefinement, Window, WindowButton, WindowButtonLayout, WindowControlArea, div, point,
 };
 
 use crate::palette::palette;
@@ -35,6 +35,31 @@ fn draws_controls(window: &Window) -> bool {
 /// or fullscreen, or when the desktop draws the frame instead.
 pub fn radius(window: &Window) -> Pixels {
     if drawn_by_app(window) && !window.is_maximized() && !window.is_fullscreen() { px(RADIUS) } else { px(0.) }
+}
+
+/// The part of the window the app draws in. On Linux gpui-kit draws a
+/// client-side frame around it, a 20-pixel shadow and a one-pixel outline
+/// on every side not tiled against the screen, so the viewport is larger
+/// than what the view gets; elsewhere the two are the same.
+pub fn content_bounds(window: &Window) -> Bounds<Pixels> {
+    let pad = gpui_kit::component::window_paddings(window);
+    let edge = match window.window_decorations() {
+        Decorations::Client { tiling } => {
+            let line = |tiled: bool| if tiled { px(0.) } else { px(1.) };
+            Edges {
+                top: line(tiling.top),
+                right: line(tiling.right),
+                bottom: line(tiling.bottom),
+                left: line(tiling.left),
+            }
+        }
+        Decorations::Server => Edges::all(px(0.)),
+    };
+    let size = window.viewport_size();
+    let (left, top) = (pad.left + edge.left, pad.top + edge.top);
+    let w = size.width - left - pad.right - edge.right;
+    let h = size.height - top - pad.bottom - edge.bottom;
+    Bounds::new(point(left, top), gpui_kit::size(w.max(px(0.)), h.max(px(0.))))
 }
 
 /// The radius of what lies inside the frame's one-pixel outline: anything

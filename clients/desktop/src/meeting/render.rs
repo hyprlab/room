@@ -47,7 +47,9 @@ impl Render for MeetingView {
         if window.focused(cx).is_none() {
             self.focus.focus(window, cx);
         }
-        let size = window.viewport_size();
+        // What the view is given, inside the window's frame, not the
+        // viewport: on Linux the frame's shadow takes 20 pixels a side.
+        let size = crate::chrome::content_bounds(window).size;
         let (w, h) = (f32::from(size.width), f32::from(size.height));
         let framed_bar = || WindowBar::new().h(px(TOP_H)).px(px(8.)).text_color(p.ink);
         let body: AnyElement = match self.phase.clone() {

@@ -354,7 +354,11 @@ impl MeetingView {
         let close = move |_: &mut Window, cx: &mut gpui_kit::App| {
             let _ = weak.update(cx, |this, cx| this.close_pop(cx));
         };
-        Some(Popover { id: key("pop", pop.name()), place, panel, leaving }.render(p, window.viewport_size(), close))
+        Some(Popover { id: key("pop", pop.name()), place, panel, leaving }.render(
+            p,
+            crate::chrome::content_bounds(window),
+            close,
+        ))
     }
 }
 
