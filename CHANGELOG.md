@@ -6,6 +6,8 @@ All notable changes to Room are documented here. The format follows
 
 ## Unreleased
 
+## [1.4.0] — 2026-12-08
+
 ### Added
 - Desktop app: Room for Linux as a Flatpak too, installed from room.hyprlab.co, whose repository keeps it up to date
 - Desktop app: react to chat messages, in meetings and theaters: hover a message for a drawer of quick reactions, and click a reaction under it to add or take back yours
