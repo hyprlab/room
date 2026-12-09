@@ -6,6 +6,9 @@ All notable changes to Room are documented here. The format follows
 
 ## Unreleased
 
+### Added
+- Desktop app: it updates itself: it looks for a newer Room every few hours and downloads it in the background, and a round button beside Settings restarts into it; a Flatpak updates through the desktop's Flatpak portal
+
 ### Changed
 - Desktop app: the Flatpak is offered for ARM computers too
 - A new install follows the beta image by default, since there is no stable release yet

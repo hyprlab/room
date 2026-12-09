@@ -268,9 +268,21 @@ impl RoomApp {
             .child(div().mb(px(26.)).text_size(px(15.)).text_color(p.muted).child("Self-hosted video meetings"))
             .child(join)
             .child(sign_in)
-            .child(div().mt(px(30.)).flex().gap(px(16.)).items_center().child(settings).child(
-                div().text_size(px(12.)).text_color(p.faint).child(concat!("Version ", env!("CARGO_PKG_VERSION"))),
-            ))
+            .child(
+                div()
+                    .mt(px(30.))
+                    .flex()
+                    .gap(px(16.))
+                    .items_center()
+                    .child(settings)
+                    .child(
+                        div()
+                            .text_size(px(12.))
+                            .text_color(p.faint)
+                            .child(concat!("Version ", env!("CARGO_PKG_VERSION"))),
+                    )
+                    .children(crate::update_ui::button(p, "welcome-update", cx)),
+            )
             .into_any_element()
     }
 

@@ -99,6 +99,36 @@ Not yet in the app, and marked so where the web app has them: recording,
 polls, breakout rooms run by a host, the whiteboard and annotation,
 captions, virtual backgrounds, files in chat, and a meeting's report.
 
+## Updates
+
+The app updates itself as Sparkle-style apps do (`updates.rs`, with
+room-core's `update/` doing the finding and fetching). Ten seconds after it
+starts, and every six hours, it asks room.hyprlab.co for the newest Room on
+its channel: a beta follows the betas and the stable releases, a stable
+release only the stable ones.
+
+- An AppImage reads the site's zsync file for its channel and processor,
+  downloads the new AppImage beside itself in the background, and keeps it
+  only if its size and SHA-1 match. A round button then appears at the
+  sidebar's foot beside Settings (and on the first screen); a click puts
+  the new AppImage in place and restarts into it. Not clicked, it takes
+  the old one's place as the app quits.
+- The installed Windows app reads the site's WinSparkle feed, downloads the
+  installer for its processor, and keeps it only if the site's Ed25519
+  signature over it checks out (the key is in `update/get.rs`). The button
+  runs it with a progress bar, and the installer opens Room again; at quit
+  it runs silently.
+- A Flatpak finds the version the same way, but nothing downloads until the
+  button is clicked: it asks the desktop's Flatpak portal to install the
+  update from the site's repository (which may ask for a password), then
+  starts the new version.
+- Any other copy (one run from cargo, say) shows the button too, and it
+  opens room.hyprlab.co.
+
+Settings > About says where updates stand, with a button to look now.
+`cargo run -p room-core --example update-check -- 1.0.0-beta.0` does what
+the updater does against the live site, without installing anything.
+
 ## How it is built
 
 ```

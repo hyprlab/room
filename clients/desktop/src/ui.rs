@@ -100,8 +100,9 @@ pub fn clickable(el: Stateful<Div>, hover: Hsla) -> Stateful<Div> {
 }
 
 /// Says what a control does, under the pointer.
-pub fn tip(el: Stateful<Div>, text: &'static str) -> Stateful<Div> {
-    el.tooltip(move |window, cx| Tooltip::new(text).build(window, cx))
+pub fn tip(el: Stateful<Div>, text: impl Into<SharedString>) -> Stateful<Div> {
+    let text = text.into();
+    el.tooltip(move |window, cx| Tooltip::new(text.clone()).build(window, cx))
 }
 
 /// A control the desktop app doesn't have yet, with a tooltip saying so.
