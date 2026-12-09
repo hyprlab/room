@@ -46,6 +46,7 @@ pub enum Step {
 enum Kind {
     /// An AppImage, at this path, which the new one replaces.
     AppImage(PathBuf),
+    #[cfg(target_os = "linux")]
     Flatpak,
     /// The installed Windows app, which the new installer replaces.
     Installed,
