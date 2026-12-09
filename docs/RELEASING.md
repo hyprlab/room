@@ -36,9 +36,12 @@ the newest `CHANGELOG.md` section must match it (`tools/check-docs.py`).
 ## Channels and cadence
 
 **Until the first stable, there are betas only.** The numbering started over
-on 2026-12-08: every earlier release, tag and Docker tag was removed, `main`
-carries `0.0.0`, and each "ship it to beta" publishes `1.0.0-beta.K`
-(`tools/next-version.sh` knows). The first stable is `1.0.0`, when the
+on 2026-12-08: every earlier release, tag and Docker tag was removed, and
+each "ship it to beta" publishes `1.0.0-beta.K` (`tools/next-version.sh`
+knows). Until then a beta's release commit and tag land on `main` itself
+(`tools/prepare-release.sh`), so `main` carries the latest beta's version and
+changelog section and every build from it, the apps included, says which beta
+it follows; `beta` follows `main`. The first stable is `1.0.0`, when the
 maintainer is satisfied; from then on the table below applies, and the
 default `IMAGE_TAG` in `docker-compose.yml` and `.env.example` goes back to
 `latest` with that release.

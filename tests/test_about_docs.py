@@ -86,9 +86,4 @@ def test_the_real_changelog_parses():
     entries = about_docs.changelog()
     from room import __version__
 
-    if __version__ == "0.0.0":
-        # Before the first stable, main has no release section: each beta
-        # branch gets its own (tools/prepare-release.sh).
-        assert not entries
-        return
     assert entries and entries[0].version == __version__ and entries[0].is_latest

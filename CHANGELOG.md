@@ -6,6 +6,12 @@ All notable changes to Room are documented here. The format follows
 
 ## Unreleased
 
+### Changed
+- Desktop app: the Flatpak is offered for ARM computers too
+- A new install follows the beta image by default, since there is no stable release yet
+
+## [1.0.0-beta.1] — 2026-12-08
+
 ### Added
 - Video meetings in the browser and in a desktop app for Linux and Windows, from your own server, with nobody needing an account to join: the link carries the passcode, and a preview offers the camera, microphone and speakers first
 - Every meeting is end-to-end encrypted, always: audio, video, screens, chat, files, reactions, captions and the whiteboard are sealed on each person's computer and opened only on the others', never on the server, with a security code everyone can compare aloud
@@ -20,7 +26,3 @@ All notable changes to Room are documented here. The format follows
 - For hosts: instant and scheduled meetings (repeating, calendar files, invitations), meetings with no set time, a personal room with a permanent ID, and attendance reports with polls
 - For admins: a setup wizard, users, a dashboard of live meetings, sign-up and email settings, and Cloudflare Turnstile
 - The desktop app, laid out like Zoom's: it signs in to any Room server or joins a meeting by its link, with a sidebar for chat and participants, right-click menus, any emoji, and every server setting for admins; as an AppImage, a Flatpak or a Windows installer
-
-### Changed
-- Desktop app: the Flatpak is offered for ARM computers too
-- A new install follows the beta image by default, since there is no stable release yet
