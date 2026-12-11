@@ -7,8 +7,9 @@
 //! on a shade that darkens toward the edge, as solid as chosen. Pinned, it
 //! stays; unpinned, it slides away and comes back while the pointer is at
 //! the right edge or on it, or for a few seconds when a private message
-//! arrives. It can sit beside the film instead, always out on solid black,
-//! the film shrinking to make room.
+//! arrives. It can sit beside the film instead, on solid black, the film
+//! shrinking to make room while it is pinned; put away, it comes back over
+//! the film from the edge as the floating one does.
 //!
 //! The meeting's own bars come to the edges: the top bar while the pointer
 //! is at the top, the toolbar (with the film's controls over it) while it
@@ -120,7 +121,7 @@ impl Cinema {
 
     /// A private message came: an unpinned chat comes out for a moment.
     pub fn peek(&mut self) {
-        if self.on && !self.pinned && !self.beside {
+        if self.on && !self.pinned {
             self.peeked = Some(Instant::now());
         }
     }
@@ -144,7 +145,7 @@ impl Cinema {
         self.pointer = (x, y);
         self.moved = Instant::now();
         let reach = if self.pointed || self.chat_out() { PANEL_W } else { EDGE };
-        self.pointed = !self.pinned && !self.beside && x > self.size.0 - reach;
+        self.pointed = !self.pinned && x > self.size.0 - reach;
         // On the sidebar, the bars stay as they are.
         if self.chat_out() && x > self.size.0 - PANEL_W {
             return before != state(self);
@@ -342,8 +343,7 @@ impl MeetingView {
         if !self.cinema.top_out() {
             all.push(handle().w(px(48.)).h(px(4.)).top(px(8.)).left(px(w / 2. - 24.)));
         }
-        // Beside the film, a collapsed sidebar comes back from the toolbar.
-        if !self.cinema.chat_out() && !self.cinema.beside {
+        if !self.cinema.chat_out() {
             all.push(handle().w(px(4.)).h(px(48.)).right(px(5.)).top(px(h / 2. - 24.)));
         }
         all

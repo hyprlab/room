@@ -82,7 +82,7 @@ x86_64 and for ARM (aarch64), the ARM ones on GitHub's ARM runners
     them; the toolbar's Film controls keeps the film's controls over its
     foot; Escape leaves. The chat's settings there set how solid its
     background is, and can put it beside the film instead, on solid
-    black, the film shrinking while it is out;
+    black, the film shrinking while it is pinned out;
   - the toolbar: Mute and Video with their device menus (which also open
     Settings at Audio & video), Security (hosts),
     Share screen, Reactions (emoji, raise hand, feedback), More (copy the
