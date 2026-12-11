@@ -6,7 +6,7 @@
 use std::time::{Duration, Instant};
 
 use gpui_kit::prelude::*;
-use gpui_kit::{Context, Div, div, px};
+use gpui_kit::{Context, Div, FontWeight, div, px};
 
 use super::{MeetingView, Panel, Pop};
 use crate::motion::{Leaving, SMOOTH, ease_out, progress};
@@ -82,7 +82,7 @@ impl MeetingView {
             self.panel_leaving = None;
         }
         let sliding = self.panel.is_some() && self.panel_since.elapsed() < SMOOTH;
-        let toasting = self.notices.iter().any(|(_, at)| {
+        let toasting = self.notices.iter().map(|n| n.at).any(|at| {
             let t = at.elapsed().as_secs_f32();
             t < TOAST_IN || t > TOAST_LIFE.as_secs_f32() - TOAST_OUT
         });
@@ -91,14 +91,27 @@ impl MeetingView {
 
     /// The notices, newest lowest, as GNOME's toasts: dark round pills that
     /// drop in at the top of the stage and fade away.
-    pub fn toasts(&self, p: &Palette) -> Option<Div> {
+    pub fn toasts(&self, p: &Palette, cx: &mut Context<Self>) -> Option<Div> {
         let life = TOAST_LIFE.as_secs_f32();
-        let pills = self.notices.iter().filter(|(_, at)| at.elapsed().as_secs_f32() < life).map(|(text, at)| {
-            let t = at.elapsed().as_secs_f32();
-            let shown = ease_out(t / TOAST_IN).min(((life - t) / TOAST_OUT).clamp(0., 1.));
-            crate::ui::toast(p, text.clone()).mt(px(-8. * (1. - shown))).opacity(shown)
-        });
-        let pills: Vec<Div> = pills.collect();
+        let live = self.notices.iter().enumerate().filter(|(_, n)| n.at.elapsed().as_secs_f32() < life);
+        let pills: Vec<Div> = live
+            .map(|(i, n)| {
+                let t = n.at.elapsed().as_secs_f32();
+                let shown = ease_out(t / TOAST_IN).min(((life - t) / TOAST_OUT).clamp(0., 1.));
+                let action = n.action.clone().map(|(label, then)| {
+                    div()
+                        .id(("toast-action", i))
+                        .ml(px(12.))
+                        .text_color(p.accent)
+                        .text_size(px(13.))
+                        .font_weight(FontWeight::EXTRA_BOLD)
+                        .cursor_pointer()
+                        .on_click(cx.listener(move |this, _, window, cx| this.notice_then(then.clone(), window, cx)))
+                        .child(label.to_uppercase())
+                });
+                crate::ui::toast(p, n.text.clone()).children(action).mt(px(-8. * (1. - shown))).opacity(shown)
+            })
+            .collect();
         (!pills.is_empty()).then(|| {
             div()
                 .absolute()
@@ -112,4 +125,33 @@ impl MeetingView {
                 .children(pills)
         })
     }
+
+    /// A notice's button was pressed: do what it offered, and let it go.
+    fn notice_then(&mut self, then: Then, window: &mut gpui_kit::Window, cx: &mut Context<Self>) {
+        self.notices.retain(|n| n.action.as_ref().map(|a| &a.1) != Some(&then));
+        match then {
+            Then::Admit(identity) => self.admit(&identity, cx),
+            Then::People => self.show_panel(super::Panel::People, cx),
+            Then::Chat(key) => self.start_private(&key, "", window, cx),
+        }
+        cx.notify();
+    }
+}
+
+/// A notice: its words, when it came, and the button it may carry.
+pub struct Notice {
+    pub text: String,
+    pub at: Instant,
+    pub action: Option<(&'static str, Then)>,
+}
+
+/// What a notice's button does.
+#[derive(Clone, PartialEq)]
+pub enum Then {
+    /// Let someone in from the waiting room.
+    Admit(String),
+    /// Show Participants.
+    People,
+    /// Show the chat, in this conversation.
+    Chat(String),
 }

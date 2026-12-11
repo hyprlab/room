@@ -441,7 +441,7 @@ impl MeetingView {
             if self.cinema.chat_out() { 0. } else { 1. },
             |el, t| el.right(px(-(PANEL_W + 2.) * t)),
         );
-        let toasts = (self.cinema.show != Show::People).then(|| self.toasts(p)).flatten();
+        let toasts = (self.cinema.show != Show::People).then(|| self.toasts(p, cx)).flatten();
         div()
             .id("cinema")
             .size_full()

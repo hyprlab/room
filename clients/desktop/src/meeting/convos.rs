@@ -120,6 +120,11 @@ impl MeetingView {
         if key != EVERYONE {
             self.cinema.peek();
         }
+        // Out of sight altogether, a note says who wrote what, as on the web.
+        if !self.chat_in_sight() {
+            let said: String = m.said().chars().take(80).collect();
+            self.push_notice(format!("{}: {said}", m.from_name), Some(("Open", super::motion::Then::Chat(key))));
+        }
     }
 
     /// Whether I may write to `to`, as the server decides it (chat.py).

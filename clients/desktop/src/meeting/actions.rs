@@ -170,7 +170,7 @@ impl MeetingView {
         };
         let on = !call.mic_on();
         if on && !self.is_host() && !self.meta.allowed("allow_unmute") {
-            return self.say("The host has turned off unmuting.", cx);
+            return self.say("The host has muted you. Raise your hand to ask to speak.", cx);
         }
         self.run(async move { call.set_mic(on).await }, cx);
     }
@@ -195,7 +195,7 @@ impl MeetingView {
             );
         }
         if !self.is_host() && !self.meta.allowed("allow_video") {
-            return self.say("The host has turned off video for participants.", cx);
+            return self.say("The host has turned off participants' video.", cx);
         }
         self.use_camera(prefs(cx).camera, cx);
     }
@@ -248,6 +248,22 @@ impl MeetingView {
         if only_host && !self.is_host() {
             return self.say("Only the host can share in this meeting.", cx);
         }
+        // One at a time, unless the host allows several: a host may share
+        // over someone, after asking; anyone else is told.
+        let several = self.meta.state.get("multi_share").and_then(Value::as_bool).unwrap_or(false);
+        if let Some(other) = self.sharer().filter(|s| !s.local && !several).map(|s| s.name.clone()) {
+            if !self.is_host() {
+                return self.say(format!("{other} is sharing. Only one person can share at a time."), cx);
+            }
+            let text = format!("{other} is sharing. Your screen will show as well.");
+            return self.confirm("Share your screen?".into(), text, "Share", super::asks::Confirm::Share, cx);
+        }
+        self.start_share(cx);
+    }
+
+    /// Shares my screen, as the platform's picker lets me choose it.
+    pub fn start_share(&mut self, cx: &mut Context<Self>) {
+        let Some(call) = self.call.clone() else { return };
         let smooth = self.is_theater();
         self.run(async move { call.start_share(smooth).await }, cx);
     }

@@ -8,6 +8,7 @@
 //! and room-core's call carries the media.
 
 mod actions;
+mod asks;
 mod bar;
 mod chat;
 mod choices;
@@ -105,8 +106,6 @@ pub enum Pop {
     Waiting(String),
     /// The stage's right-click menu: the view and what it shows.
     Stage,
-    /// The box to rename someone (or myself).
-    Rename(String),
     /// Every emoji, for a reaction or the message being written.
     Emoji(EmojiFor),
     /// Whom a new private chat can be with.
@@ -146,9 +145,8 @@ pub struct MeetingView {
     typed: usize,
     /// Enter was pressed on a message too long for one: offer to split it.
     split_offer: bool,
-    /// The emoji picker's search, and the rename box, while open.
+    /// The emoji picker's search, while open.
     emoji_search: Option<Entity<InputState>>,
-    rename_input: Option<Entity<InputState>>,
     /// Where the emoji picker is scrolled to.
     emoji_scroll: UniformListScrollHandle,
     /// The open conversation's messages, kept at the newest.
@@ -174,6 +172,9 @@ pub struct MeetingView {
     /// its list is open.
     pub dialog_pick: Option<String>,
     pub dialog_list: bool,
+    /// The open dialog's text box, and what the server said was wrong.
+    pub dialog_input: Option<Entity<InputState>>,
+    pub dialog_error: Option<String>,
     /// The sidebar's last choice, where it opens again.
     pub side_tab: Panel,
     /// The open menu, and where its control is.
@@ -210,9 +211,7 @@ pub struct MeetingView {
     pub film_volume: Entity<SliderState>,
     /// How solid the chat's background is in a theater's full screen.
     pub chat_shade: Entity<SliderState>,
-    pub notices: Vec<(String, Instant)>,
-    /// The host asked me to unmute ("unmute") or start my video ("video").
-    pub asked: Option<String>,
+    pub notices: Vec<motion::Notice>,
     pub last_speaker: Option<String>,
     pub hide_self: bool,
     pub hide_no_video: bool,
@@ -305,7 +304,6 @@ impl MeetingView {
             typed: 0,
             split_offer: false,
             emoji_search: None,
-            rename_input: None,
             emoji_scroll: UniformListScrollHandle::default(),
             chat_scroll: ScrollHandle::new(),
             pop_sub: None,
@@ -323,6 +321,8 @@ impl MeetingView {
             dialog: None,
             dialog_pick: None,
             dialog_list: false,
+            dialog_input: None,
+            dialog_error: None,
             side_tab: Panel::Chat,
             pop: None,
             pop_leaving: None,
@@ -343,7 +343,6 @@ impl MeetingView {
             film_volume,
             chat_shade,
             notices: Vec::new(),
-            asked: None,
             last_speaker: None,
             hide_self: choices.hide_self,
             hide_no_video: choices.hide_non_video,
@@ -479,17 +478,38 @@ impl MeetingView {
     }
 
     fn expire(&mut self) {
-        self.notices.retain(|(_, at)| at.elapsed() < motion::TOAST_LIFE);
+        self.notices.retain(|n| n.at.elapsed() < motion::TOAST_LIFE);
         self.reactions.retain(|_, (_, at)| at.elapsed().as_secs() < 10);
     }
 
     /// Shows a notice at the foot of the stage for a few seconds (motion.rs).
     pub fn say(&mut self, text: impl Into<String>, cx: &mut Context<Self>) {
-        self.notices.push((text.into(), Instant::now()));
+        self.notice(text.into(), None, cx);
+    }
+
+    /// A notice with a button that does `then`, as the web app's toasts
+    /// with an action ("Admit", "View", "Open").
+    pub fn say_then(
+        &mut self,
+        text: impl Into<String>,
+        label: &'static str,
+        then: motion::Then,
+        cx: &mut Context<Self>,
+    ) {
+        self.notice(text.into(), Some((label, then)), cx);
+    }
+
+    fn notice(&mut self, text: String, action: Option<(&'static str, motion::Then)>, cx: &mut Context<Self>) {
+        self.push_notice(text, action);
+        cx.notify();
+    }
+
+    /// A notice, for whoever draws next.
+    pub fn push_notice(&mut self, text: String, action: Option<(&'static str, motion::Then)>) {
+        self.notices.push(motion::Notice { text, at: Instant::now(), action });
         if self.notices.len() > 3 {
             self.notices.remove(0);
         }
-        cx.notify();
     }
 
     pub fn is_host(&self) -> bool {

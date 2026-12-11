@@ -28,6 +28,13 @@ pub enum Dialog {
     Info,
     /// Leave the meeting?, with a host's End for all and Assign and leave.
     Leave,
+    /// Rename someone, by identity (myself included).
+    Rename(String),
+    Claim,
+    /// The host asks me to unmute ("unmute") or start my video ("video"),
+    /// and who asks.
+    Ask(String, String),
+    Confirm(super::asks::Question),
 }
 
 #[cfg(test)]
@@ -294,11 +301,26 @@ impl MeetingView {
         let close = move |_: &mut Window, cx: &mut gpui_kit::App| {
             let _ = weak.update(cx, |this, cx| this.close_dialog(cx));
         };
-        let (title, width, body) = match open {
-            Dialog::Info => (self.topic(), 520., self.info_dialog(p, cx)),
-            Dialog::Leave => ("Leave the meeting?".into(), 420., self.leave_dialog(p, cx)),
+        let card = match open {
+            Dialog::Ask(what, from) => {
+                let title = if what == "video" {
+                    "The host asks you to start your video"
+                } else {
+                    "The host asks you to unmute"
+                };
+                crate::modal::question(p, title, 420., self.ask_dialog(p, &what, &from, cx))
+            }
+            Dialog::Confirm(q) => crate::modal::question(p, q.title.clone(), 420., self.confirm_dialog(p, &q, cx)),
+            other => {
+                let (title, width, body) = match other {
+                    Dialog::Info => (self.topic(), 520., self.info_dialog(p, cx)),
+                    Dialog::Leave => ("Leave the meeting?".into(), 420., self.leave_dialog(p, cx)),
+                    Dialog::Rename(_) => ("Rename".into(), 420., self.rename_dialog(p, cx)),
+                    _ => ("Claim host".into(), 420., self.claim_dialog(p, cx)),
+                };
+                crate::modal::dialog(p, title, width, close.clone(), body)
+            }
         };
-        let card = crate::modal::dialog(p, title, width, close.clone(), body);
         Some(crate::modal::layer(p, crate::chrome::inner_radius(window), &self.focus, close, card))
     }
 }

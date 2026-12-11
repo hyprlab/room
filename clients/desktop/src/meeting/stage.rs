@@ -6,7 +6,7 @@
 use gpui_kit::prelude::*;
 use std::sync::Arc;
 
-use gpui_kit::{AnyElement, Context, Div, FontWeight, ImageSource, ObjectFit, RenderImage, SharedString, div, img, px};
+use gpui_kit::{AnyElement, Context, Div, ImageSource, ObjectFit, RenderImage, SharedString, div, img, px};
 use room_core::call::Person;
 
 use super::{MeetingView, Pop, View};
@@ -341,48 +341,7 @@ impl MeetingView {
                     cx.notify();
                 })))
             })
-            .children(self.toasts(p))
-            .children(self.ask_card(p, cx))
-    }
-
-    /// The host asked me to unmute or start my video.
-    fn ask_card(&self, p: &Palette, cx: &mut Context<Self>) -> Option<Div> {
-        let what = self.asked.clone()?;
-        let video = what == "video";
-        let (title, yes) = if video {
-            ("The host asks you to start your video", "Start video")
-        } else {
-            ("The host asks you to unmute", "Unmute")
-        };
-        let card = div()
-            .w(px(380.))
-            .p(px(20.))
-            .rounded(px(14.))
-            .bg(p.surface)
-            .border_1()
-            .border_color(p.line_strong)
-            .shadow_lg()
-            .flex()
-            .flex_col()
-            .gap(px(14.))
-            .child(div().text_size(px(16.)).font_weight(FontWeight::BOLD).child(title))
-            .child(
-                div()
-                    .flex()
-                    .justify_end()
-                    .gap(px(8.))
-                    .child(crate::ui::ghost(p, "ask-no", "Later").on_click(cx.listener(|this, _, _, cx| {
-                        this.asked = None;
-                        cx.notify();
-                    })))
-                    .child(crate::ui::primary(p, "ask-yes", yes, false).h(px(34.)).on_click(cx.listener(
-                        move |this, _, _, cx| {
-                            this.asked = None;
-                            if video { this.toggle_camera(cx) } else { this.toggle_mic(cx) }
-                        },
-                    ))),
-            );
-        Some(div().absolute().inset_0().flex().items_center().justify_center().child(card))
+            .children(self.toasts(p, cx))
     }
 }
 

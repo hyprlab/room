@@ -67,7 +67,21 @@ impl MeetingView {
 
     pub fn refresh_people(&mut self) {
         let Some(call) = &self.call else { return };
+        let hands: Vec<String> =
+            self.people.iter().filter(|p| !p.attrs.hand.is_empty()).map(|p| p.identity.clone()).collect();
         self.people = call.people();
+        // Hosts hear about a hand going up, as on the web.
+        if self.is_host() {
+            let raised: Vec<String> = self
+                .people
+                .iter()
+                .filter(|p| !p.local && !p.attrs.hand.is_empty() && !hands.contains(&p.identity))
+                .map(|p| format!("{} raised their hand", p.name))
+                .collect();
+            for text in raised {
+                self.push_notice(text, Some(("View", super::motion::Then::People)));
+            }
+        }
         self.want_cameras();
     }
 
@@ -109,7 +123,7 @@ impl MeetingView {
                 self.refresh_people();
             }
             ServerMsg::MutedAll { from } => self.say(format!("{} muted everyone.", or_host(&from)), cx),
-            ServerMsg::Ask { what, .. } => self.asked = Some(what),
+            ServerMsg::Ask { what, from } => self.open_dialog(super::dialogs::Dialog::Ask(what, from), cx),
             ServerMsg::Suspended => self.say("The host has paused everyone's video, audio and sharing.", cx),
             ServerMsg::Broadcast { from, text } => self.say(format!("{}: {text}", or_host(&from)), cx),
             ServerMsg::Poll { .. } => self.say("The host started a poll. Polls are in the web app for now.", cx),
@@ -162,8 +176,9 @@ impl MeetingView {
                 if let Ok(list) = found {
                     let more = list.len() > this.waiting.len();
                     this.waiting = list;
-                    if more {
-                        this.say("Someone is waiting to be let in.", cx);
+                    if let Some(newest) = this.waiting.last().filter(|_| more).cloned() {
+                        let text = format!("{} is in the waiting room", newest.name);
+                        this.say_then(text, "Admit", super::motion::Then::Admit(newest.identity), cx);
                     }
                     cx.notify();
                 }
