@@ -1,7 +1,7 @@
 /* The participants panel: the waiting room for hosts (admit one, admit
  * all, turn away), then everyone in the meeting with their microphone,
  * camera and raised hand, a search, and the footer actions. */
-import { M, on, emit, act, el, icon, everyone, isHost, roleOf, displayName, initials } from "./m-core.js";
+import { M, on, emit, act, el, icon, everyone, isHost, roleOf, displayName, initials, hue } from "./m-core.js";
 import { isMuted, hasVideo } from "./m-tiles.js";
 import { personMenu } from "./m-person.js";
 import { openPanel, menuAt, pointAt, head, item } from "./m-ui.js";
@@ -25,8 +25,10 @@ searchRow.appendChild(search);
 scroll.before(searchRow);
 search.addEventListener("input", function () { query = search.value.trim().toLowerCase(); draw(); });
 
+// Initials on the name's own color, as the desktop app draws them.
 function avatar(p, name) {
   var a = el("span", "avatar", initials(name));
+  a.style.background = hue(name);
   var picture = p && (p.attributes || {}).avatar;
   if (picture) { a.textContent = ""; a.style.backgroundImage = "url(" + JSON.stringify(picture) + ")"; }
   return a;

@@ -65,10 +65,12 @@ export function everyone() {
 
 export function displayName(p) { return (p && (p.name || p.identity)) || "Someone"; }
 
+// The first letters of the first and last names, as the desktop app's.
 export function initials(name) {
   var parts = String(name || "?").trim().split(/\s+/);
-  var text = parts.length > 1 ? parts[0][0] + parts[parts.length - 1][0] : String(name || "?").slice(0, 2);
-  return text.toUpperCase();
+  var first = Array.from(parts[0] || "?")[0] || "?";
+  var last = parts.length > 1 ? Array.from(parts[parts.length - 1])[0] : "";
+  return (first + last).toUpperCase();
 }
 
 // A color of the avatar palette, the same for the same name: as the

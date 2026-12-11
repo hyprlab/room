@@ -381,7 +381,9 @@ impl MeetingView {
                 self.entry(p, "sm-quality", "Picture quality", cx, |this, _, cx| this.swap_pop(Pop::Quality, cx)),
             ));
         }
-        self.is_host().then(|| {
+        // Whoever may share, as on the web: hosts, or everyone when the host allows.
+        let may = self.is_host() || self.meta.state.get("share").and_then(|v| v.as_str()) != Some("host");
+        may.then(|| {
             div()
                 .child(self.entry(p, "sm-film", "Play a video file", cx, |this, _, cx| this.pick_film(cx)))
                 .child(self.entry(p, "sm-share", "Share screen", cx, |this, _, cx| this.toggle_share(cx)))
