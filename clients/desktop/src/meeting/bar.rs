@@ -197,6 +197,18 @@ impl MeetingView {
             }))
             .child(div().text_size(px(13.)).text_color(p.faint).child(self.timer()))
             .child(div().flex_1())
+            .when(self.reconnecting, |d| {
+                d.child(
+                    div()
+                        .px(px(9.))
+                        .py(px(3.))
+                        .rounded_full()
+                        .bg(gpui_kit::white().opacity(0.12))
+                        .text_size(px(12.))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .child("Reconnecting…"),
+                )
+            })
             .child(view)
             .children(self.cinema.on.then(|| self.controls_toggle(p, cx)))
             .child(full)

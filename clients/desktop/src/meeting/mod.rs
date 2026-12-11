@@ -270,6 +270,11 @@ pub struct MeetingView {
     pub recent: Vec<String>,
     /// Space is held to talk while muted.
     pub talking: bool,
+    /// The connection dropped and is being made again.
+    pub reconnecting: bool,
+    /// The microphone's level before joining, and why the camera won't show.
+    pub meter: Option<room_core::sound::Meter>,
+    pub camera_note: Option<String>,
     pub hide_self: bool,
     pub hide_no_video: bool,
     /// Who I pinned, on this screen only, first first.
@@ -412,6 +417,9 @@ impl MeetingView {
             last_speaker: None,
             recent: Vec::new(),
             talking: false,
+            reconnecting: false,
+            meter: None,
+            camera_note: None,
             hide_self: choices.hide_self,
             hide_no_video: choices.hide_non_video,
             pins: Vec::new(),
@@ -466,6 +474,7 @@ impl MeetingView {
         self.config = Some(config);
         self.apply_background();
         self.phase = Phase::Prejoin;
+        self.meter = room_core::sound::Meter::start();
         if self.want_cam {
             self.start_preview(cx);
         }
@@ -497,10 +506,13 @@ impl MeetingView {
         let chosen = prefs(cx);
         let (mirror, hd) = (self.choices.mirror, self.choices.hd);
         match room_core::camera::start(chosen.camera.as_deref(), self.self_view.clone(), mirror, hd) {
-            Ok(camera) => self.preview = Some(camera),
+            Ok(camera) => {
+                self.preview = Some(camera);
+                self.camera_note = None;
+            }
             Err(err) => {
                 self.want_cam = false;
-                self.say(err, cx);
+                self.camera_note = Some(err);
             }
         }
         cx.notify();

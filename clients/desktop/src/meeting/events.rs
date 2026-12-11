@@ -65,10 +65,10 @@ impl MeetingView {
             CallEvent::Peer { topic, from, data } if topic == "caption" => self.caption_news(&from, &data),
             CallEvent::Peer { topic, from, data } if topic == "caption-want" => self.caption_want(&from, &data),
             CallEvent::Peer { .. } => {}
-            CallEvent::Reconnecting(true) => self.say("Reconnecting…", cx),
-            CallEvent::Reconnecting(false) => self.say("Connected again.", cx),
+            // A chip in the top bar while it lasts, as on the web.
+            CallEvent::Reconnecting(on) => self.reconnecting = on,
             CallEvent::Rights => {}
-            CallEvent::ShareEnded => self.say("Screen sharing stopped.", cx),
+            CallEvent::ShareEnded => {}
             CallEvent::KeyArrived => self.reopen_chat(),
             CallEvent::Gone(why) => self.gone(&why, cx),
         }

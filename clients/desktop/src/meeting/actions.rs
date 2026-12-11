@@ -110,6 +110,7 @@ impl MeetingView {
             let _ = this.update(cx, |this, cx| match connected {
                 Ok((call, events)) => {
                     this.phase = Phase::In;
+                    this.meter = None;
                     this.call = Some(call.clone());
                     this.load_polls(cx);
                     this.captions_joined(cx);

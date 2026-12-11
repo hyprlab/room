@@ -6,7 +6,10 @@
 use std::sync::Arc;
 
 use gpui_kit::prelude::*;
-use gpui_kit::{AnimationExt, AnyElement, Context, Entity, FocusHandle, FontWeight, Subscription, Window, div, px};
+use gpui_kit::{
+    AnimationExt, AnyElement, AnyWindowHandle, App, Context, Entity, FocusHandle, FontWeight, Global, Subscription,
+    WeakEntity, Window, div, px,
+};
 use room_core::api::Server;
 use room_core::rt::io;
 
@@ -42,10 +45,26 @@ pub struct RoomApp {
     _subs: Vec<Subscription>,
 }
 
+/// The main window, so a meeting's window can bring it forward.
+struct Main(WeakEntity<RoomApp>, AnyWindowHandle);
+
+impl Global for Main {}
+
+/// Brings the main window forward at Sign in, as a meeting's "The host?
+/// Sign in" link opens the web app's sign-in page.
+pub fn show_sign_in(cx: &mut App) {
+    let Some(Main(app, handle)) = cx.try_global::<Main>().map(|m| Main(m.0.clone(), m.1)) else { return };
+    let _ = handle.update(cx, |_, window, cx| {
+        window.activate_window();
+        let _ = app.update(cx, |app, cx| app.sign_in(window, cx));
+    });
+}
+
 impl RoomApp {
-    pub fn new(_window: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let mut app =
             Self { screen: Screen::Loading, dialog: None, settings: None, focus: cx.focus_handle(), _subs: Vec::new() };
+        cx.set_global(Main(cx.entity().downgrade(), window.window_handle()));
         app.restore(cx);
         app
     }

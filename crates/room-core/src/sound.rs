@@ -100,6 +100,50 @@ fn play_now(sound: Sound) -> Option<()> {
     Some(())
 }
 
+/// The microphone's level before joining, for the meter under the
+/// preview (in the meeting, WebRTC's own reports it): the default input,
+/// listened to while this lives.
+pub struct Meter {
+    level: std::sync::Arc<std::sync::atomic::AtomicU32>,
+    _stream: cpal::Stream,
+}
+
+impl Meter {
+    pub fn start() -> Option<Meter> {
+        use std::sync::Arc;
+        use std::sync::atomic::{AtomicU32, Ordering};
+        let device = cpal::default_host().default_input_device()?;
+        let supported = device.default_input_config().ok()?;
+        let level = Arc::new(AtomicU32::new(0));
+        let kept = level.clone();
+        let rms = move |data: &[f32]| {
+            let sum: f32 = data.iter().map(|v| v * v).sum();
+            let value = (sum / data.len().max(1) as f32).sqrt();
+            kept.store(value.to_bits(), Ordering::Relaxed);
+        };
+        let stream = match supported.sample_format() {
+            cpal::SampleFormat::F32 => {
+                device.build_input_stream(supported.config(), move |d: &[f32], _| rms(d), |_| {}, None)
+            }
+            cpal::SampleFormat::I16 => device.build_input_stream(
+                supported.config(),
+                move |d: &[i16], _| rms(&d.iter().map(|v| *v as f32 / i16::MAX as f32).collect::<Vec<_>>()),
+                |_| {},
+                None,
+            ),
+            _ => return None,
+        }
+        .ok()?;
+        stream.play().ok()?;
+        Some(Meter { level, _stream: stream })
+    }
+
+    /// How loud, 0 to 1.
+    pub fn level(&self) -> f32 {
+        f32::from_bits(self.level.load(std::sync::atomic::Ordering::Relaxed))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::{Sound, render};
