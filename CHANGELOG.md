@@ -6,6 +6,8 @@ All notable changes to Room are documented here. The format follows
 
 ## Unreleased
 
+## [1.0.0-beta.2] — 2026-12-11
+
 ### Added
 - Desktop app: it updates itself: it looks for a newer Room every few hours and downloads it in the background, and a round button beside Settings restarts into it; a Flatpak updates through the desktop's Flatpak portal
 - Desktop app: chat is split into conversations, as in Zoom: a row of circles over it holds Everyone and each private chat, with what's unread in each, and a private chat someone starts with you appears there
