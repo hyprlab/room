@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/bin/bash
 # Works the Windows machine (WIN_HOST, the ThinkPad by default) over ssh,
 # as sync.sh and headless.sh do saginaw. The tree is copied to C:\room; what
 # runs in the signed-in session (the app, screenshots, input) goes through
@@ -29,7 +29,9 @@ fetch() { on "-File $DEV\\fetch.ps1 -Name $1" | tr -d '\r\n' | base64 -d; }
 
 case "${1:-}" in
 sync)
-    git ls-files -co --exclude-standard Cargo.toml Cargo.lock rustfmt.toml .cargo vendor crates clients/desktop room/__init__.py |
+    # What a release build takes (tools/desktop-parts.sh), as it is now.
+    . tools/desktop-parts.sh
+    git ls-files -co --exclude-standard "${PARTS[@]}" |
         tar -cf - -T - | ssh "$HOST" "tar -xf - -C C:/room" 2>&1 | quiet ;;
 build)
     on "-Command \"\$env:CARGO_TARGET_DIR = 'C:\room-target'; Set-Location C:\room; cmd /c 'cargo build --release -p room-desktop > C:\room-build.log 2>&1'; 'build exit ' + \$LASTEXITCODE\"" ;;
