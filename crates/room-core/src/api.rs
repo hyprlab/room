@@ -350,6 +350,24 @@ impl Server {
         serde_json::from_value(answer["message"].clone()).map_err(|_| ApiError::NotRoom)
     }
 
+    /// Sends a sealed file to `to` (e2ee.rs seal_file), with `body`, the
+    /// sealed message that carries its name, type, size and key.
+    pub async fn send_chat_file(&self, code: &str, to: &str, body: &str, sealed: Vec<u8>) -> ApiResult<ChatMessage> {
+        if self.csrf.lock().is_empty() {
+            self.hello().await?;
+        }
+        let part = reqwest::multipart::Part::bytes(sealed)
+            .file_name("sealed")
+            .mime_str("application/octet-stream")
+            .map_err(|_| ApiError::Refused("That file can't be sent.".into(), 0))?;
+        let form =
+            reqwest::multipart::Form::new().text("to", to.to_owned()).text("body", body.to_owned()).part("file", part);
+        let token = self.csrf.lock().clone();
+        let path = format!("/api/m/{code}/chat/file");
+        let answer = self.send(self.http.post(self.absolute(&path)).header("X-CSRF", token).multipart(form)).await?;
+        serde_json::from_value(answer["message"].clone()).map_err(|_| ApiError::NotRoom)
+    }
+
     /// Puts my `emoji` on a message, or takes it off when it is there.
     pub async fn react_chat(&self, code: &str, id: i64, emoji: &str) -> ApiResult<Value> {
         self.post_value(&format!("/api/m/{code}/chat/{id}/react"), &json!({"emoji": emoji})).await

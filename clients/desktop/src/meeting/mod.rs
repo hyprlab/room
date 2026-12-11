@@ -16,6 +16,7 @@ mod composer;
 mod context;
 mod convos;
 mod events;
+mod files;
 mod film_bar;
 mod menus;
 mod motion;

@@ -2,7 +2,7 @@
 //! UTC in ISO 8601; `local` shows them on this computer's clock.
 
 use chrono::{DateTime, Local, Utc};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 #[derive(Clone, Debug, Deserialize)]
@@ -186,6 +186,12 @@ impl ChatMessage {
         self.content.as_ref()?.get("f")?.get("name").and_then(Value::as_str)
     }
 
+    /// The sealed file it carries, once opened: its name, type, size and
+    /// the key that opens it.
+    pub fn file_info(&self) -> Option<FileInfo> {
+        serde_json::from_value(self.content.as_ref()?.get("f")?.clone()).ok()
+    }
+
     /// What it says, as a line: its text, else its file's name.
     pub fn said(&self) -> String {
         if self.deleted {
@@ -198,6 +204,18 @@ impl ChatMessage {
             _ => "Encrypted message: it was sealed before you joined.".into(),
         }
     }
+}
+
+/// A file sent in chat, as its sealed message describes it (the web app's
+/// m-seal.js sealFile): the key travels only inside the message.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct FileInfo {
+    pub name: String,
+    #[serde(rename = "type", default)]
+    pub mime: String,
+    #[serde(default)]
+    pub size: u64,
+    pub k: String,
 }
 
 #[derive(Clone, Debug, Deserialize)]

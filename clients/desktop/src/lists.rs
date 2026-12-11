@@ -130,17 +130,11 @@ impl Portal {
             rec.created.get(..10).unwrap_or(""),
             rec.url.rsplit('.').next().unwrap_or("webm")
         );
-        let name: String = name.chars().map(|c| if c == '/' || c == '\\' { '-' } else { c }).collect();
         self.say("Downloading…", cx);
         cx.spawn(async move |this, cx| {
             let saved = io(async move {
-                let bytes = server.download(&url).await?;
-                let dir = directories::UserDirs::new()
-                    .and_then(|d| d.download_dir().map(|p| p.to_path_buf()))
-                    .unwrap_or_else(std::env::temp_dir);
-                let path = dir.join(name);
-                std::fs::write(&path, bytes).map_err(|e| room_core::api::ApiError::Refused(e.to_string(), 0))?;
-                Ok::<_, room_core::api::ApiError>(path)
+                let bytes = server.download(&url).await.map_err(|e| e.to_string())?;
+                crate::downloads::save(&name, &bytes)
             })
             .await;
             let _ = this.update(cx, |this, cx| match saved {
@@ -148,7 +142,7 @@ impl Portal {
                     this.say(format!("Saved to {}", path.display()), cx);
                     cx.open_url(&format!("file://{}", path.display()));
                 }
-                Err(err) => this.say(err.to_string(), cx),
+                Err(err) => this.say(err, cx),
             });
         })
         .detach();

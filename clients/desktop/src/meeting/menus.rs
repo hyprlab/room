@@ -183,16 +183,25 @@ impl MeetingView {
         menu
     }
 
+    /// The tools without a toolbar button of their own, as the web app's
+    /// More (m-more.js), in its order.
     fn more_menu(&self, p: &Palette, cx: &mut Context<Self>) -> Div {
+        let entry =
+            |id: &'static str, glyph: &'static str, text: &'static str| menu_item(p, id, Some(glyph), text, false);
         menu_panel(p, Pop::More.width())
-            .child(menu_item(p, "more-invite", Some("link"), "Copy invite link", false).on_click(cx.listener(
-                |this, _, _, cx| {
-                    this.copy_invite(cx);
-                    this.close_pop(cx);
-                },
-            )))
+            .child(entry("more-save-chat", "download", "Save chat").on_click(cx.listener(|this, _, _, cx| {
+                this.close_pop(cx);
+                this.save_chat(cx);
+            })))
             .child(menu_separator(p))
-            .child(self.view_choices(p, cx))
+            .child(
+                entry("more-info", "info", "Meeting information")
+                    .on_click(cx.listener(|this, _, _, cx| this.swap_pop(Pop::Info, cx))),
+            )
+            .child(entry("more-invite", "link", "Copy invite link").on_click(cx.listener(|this, _, _, cx| {
+                this.copy_invite(cx);
+                this.close_pop(cx);
+            })))
     }
 
     fn leave_menu(&self, p: &Palette, cx: &mut Context<Self>) -> Div {
@@ -250,7 +259,10 @@ impl MeetingView {
         };
         let menu = menu_panel(p, Pop::View.width());
         let Some(shows) = self.cinema_shows() else {
-            return menu.child(choice(View::Speaker, "Speaker")).child(choice(View::Gallery, "Gallery"));
+            return menu
+                .child(choice(View::Speaker, "Speaker"))
+                .child(choice(View::Gallery, "Gallery"))
+                .child(self.view_choices(p, cx));
         };
         // A theater's full screen: the film alone or with everyone under
         // it, or everyone in place of it.

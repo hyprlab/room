@@ -8,12 +8,13 @@
 
 use gpui_kit::prelude::*;
 use gpui_kit::{Context, Div, ElementId, FontWeight, SharedString, Stateful, Window, div, px};
-use room_core::models::{ChatMessage, local};
+use room_core::models::{ChatMessage, FileInfo, local};
 use room_core::protocol::REACTIONS;
 use room_core::rt::io;
 use serde_json::{Value, json};
 
 use super::convos::convo_of;
+use super::files::kilobytes;
 use super::{EmojiFor, MeetingView, Panel, Pop};
 use crate::motion::{QUICK, SMOOTH, arrive};
 use crate::palette::Palette;
@@ -181,6 +182,23 @@ impl MeetingView {
         placed.child(arrive(div().child(drawer), key("drawer", id, 0), -5., QUICK))
     }
 
+    /// A file in a message, as the web app's: its name and size, saved to
+    /// Downloads when clicked (files.rs).
+    fn file_block(&self, p: &Palette, id: i64, f: &FileInfo, cx: &mut Context<Self>) -> Stateful<Div> {
+        div()
+            .id(key("file", id, 0))
+            .flex()
+            .items_center()
+            .gap(px(8.))
+            .py(px(4.))
+            .text_size(px(13.))
+            .text_color(p.accent)
+            .cursor_pointer()
+            .on_click(cx.listener(move |this, _, _, cx| this.save_file(id, cx)))
+            .child(icon("download", 15., p.accent))
+            .child(div().min_w_0().child(format!("{} ({})", f.name, kilobytes(f.size))))
+    }
+
     /// The line a reply quotes from the message it answers.
     fn quote(&self, p: &Palette, m: &ChatMessage) -> Option<Div> {
         let q = self.chat.iter().find(|q| Some(q.id) == m.reply_to)?;
@@ -227,8 +245,10 @@ impl MeetingView {
         let (id, mine) = (m.id, m.from == self.me);
         let first = prev.is_none_or(|q| q.from != m.from);
         let sealed = m.content.is_none() && !m.deleted;
-        let body = m.said();
-        let file = m.file_name().map(|name| div().text_size(px(13.)).text_color(p.accent).child(format!("📎 {name}")));
+        // A file's message says nothing of its own: the file shows instead.
+        let body =
+            if m.file_info().is_some() && !m.deleted { m.text().unwrap_or_default().to_owned() } else { m.said() };
+        let file = m.file_info().filter(|_| !m.deleted).map(|f| self.file_block(p, id, &f, cx));
         let bubble = div()
             .max_w(px(BUBBLE_W))
             .px(px(12.))
