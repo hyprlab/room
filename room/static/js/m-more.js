@@ -36,6 +36,7 @@ function build(pop) {
     pop.appendChild(item("Transcript", function () { togglePanel("transcript"); }, { icon: "text" }));
   }
   pop.appendChild(item("Record", function () { emit("record-toggle"); }, { icon: "record" }));
+  pop.appendChild(item("Save chat", function () { emit("chat-save"); }, { icon: "download" }));
   pop.appendChild(sep());
   pop.appendChild(item("Meeting information", function () { openDialog("dlg-info"); }, { icon: "info" }));
   pop.appendChild(item("Connection statistics", function () { emit("stats-open"); }, { icon: "stats" }));

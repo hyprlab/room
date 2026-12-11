@@ -3,9 +3,9 @@
  * with the host's buttons to play a video file or share a screen; during it
  * the film or the screen, with its controls over it (m-player.js for the
  * host's own film, m-watch.js for everyone else); beneath it the people who
- * are on (m-layout.js). Chat opens beside it, and in full screen the bars
- * step aside until the mouse moves. The controls' parts are made here. */
-import { M, on, emit, el, icon, state, isHost, phone } from "./m-core.js";
+ * are on (m-layout.js). Chat opens beside it; full screen is m-cinema.js.
+ * The controls' parts are made here. */
+import { M, on, el, icon, state, isHost, phone } from "./m-core.js";
 import { openPanel } from "./m-ui.js";
 import { canShare } from "./m-media.js";
 import { toggleShare } from "./m-toolbar.js";
@@ -17,7 +17,6 @@ var mtg = $("mtg");
 var frame = $("share-frame");
 var marquee = el("div", "marquee");
 var opened = false;
-var idleTimer = 0;
 
 export function theater() { return !!state("theater"); }
 
@@ -135,19 +134,3 @@ function dress() {
 
 on("connected", dress);
 on("meta", dress);
-
-// In full screen the top bar and the toolbar fade after a few still seconds.
-function wake() {
-  mtg.classList.remove("is-idle");
-  clearTimeout(idleTimer);
-  if (!theater() || !document.fullscreenElement) return;
-  idleTimer = setTimeout(function () {
-    if (!document.querySelector(".menupop:not([hidden]), dialog[open]")) mtg.classList.add("is-idle");
-  }, 3000);
-}
-
-["mousemove", "keydown", "touchstart"].forEach(function (name) { document.addEventListener(name, wake, { passive: true }); });
-document.addEventListener("fullscreenchange", function () {
-  mtg.classList.toggle("is-cinema", theater() && !!document.fullscreenElement);
-  wake();
-});

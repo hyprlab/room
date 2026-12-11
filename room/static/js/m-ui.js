@@ -7,27 +7,52 @@ import { openDialog, closeDialog } from "./dialogs.js";
 var panel = document.getElementById("panel");
 var TITLES = { people: "Participants", chat: "Chat", polls: "Polls", rooms: "Breakout rooms", transcript: "Transcript" };
 
+var tabs = document.getElementById("panel-tabs");
+// The last of Chat and Participants shown, which the Sidebar opens on.
+var lastTab = "chat";
+
+// In a theater's full screen the sidebar floats over the film (m-cinema.js):
+// it stays open there, and is pinned out or let slide away.
+function cinema() { return !!(M.cinema && M.cinema.on); }
+
 export function openPanel(name) {
   closePop();
   M.panel = name;
   panel.hidden = false;
+  var tabbed = name === "chat" || name === "people";
+  if (tabbed) lastTab = name;
+  tabs.hidden = !tabbed;
+  panel.classList.toggle("is-tabbed", tabbed);
+  if (tabbed) tabs.querySelector('input[value="' + name + '"]').checked = true;
   document.getElementById("panel-title").textContent = TITLES[name] || name;
   panel.querySelectorAll(".panel-sec").forEach(function (sec) { sec.hidden = sec.dataset.panel !== name; });
+  if (cinema()) emit("cinema-pin", true);
   emit("panel", name);
 }
 
 export function closePanel() {
+  if (cinema()) { emit("cinema-pin", false); return; }
   M.panel = null;
   panel.hidden = true;
   emit("panel", null);
 }
 
+// Whether the sidebar is out where it is: open, or in full screen pinned.
+export function sidebarOpen() { return cinema() ? M.cinema.pinned : !!M.panel; }
+
 export function togglePanel(name) {
-  if (M.panel === name) closePanel();
+  if (M.panel === name && sidebarOpen()) closePanel();
   else openPanel(name);
 }
 
+// The toolbar's Sidebar: opens it where it was last, or puts it away.
+export function toggleSidebar() {
+  if (sidebarOpen()) closePanel();
+  else openPanel(cinema() && M.panel ? M.panel : lastTab);
+}
+
 document.getElementById("panel-close").addEventListener("click", closePanel);
+tabs.addEventListener("change", function (e) { openPanel(e.target.value); });
 
 // ———— menus ————
 
@@ -90,7 +115,8 @@ export function togglePop(id, anchor, build) {
   openAnchor = anchor;
 }
 
-// A floating menu beside an element (a tile's or a person's "...").
+// A floating menu beside an element (a tile's or a person's "..."), or at
+// a place on the screen ({left, top, right, bottom}, as a right-click's).
 export function menuAt(anchor, build) {
   closePop();
   var pop = el("div", "menupop ctx");
@@ -98,18 +124,25 @@ export function menuAt(anchor, build) {
   build(pop);
   if (!pop.children.length) return;
   document.getElementById("mtg").appendChild(pop);
-  var a = anchor.getBoundingClientRect();
+  var element = anchor instanceof Element ? anchor : null;
+  var a = element ? element.getBoundingClientRect() : anchor;
   var top = a.bottom + 6;
   if (top + pop.offsetHeight > window.innerHeight - 8) top = Math.max(8, a.top - pop.offsetHeight - 6);
   pop.style.top = top + "px";
   pop.style.left = Math.max(8, Math.min(a.right - pop.offsetWidth, window.innerWidth - pop.offsetWidth - 8)) + "px";
-  anchor.setAttribute("aria-expanded", "true");
+  if (element) element.setAttribute("aria-expanded", "true");
   openPopEl = pop;
-  openAnchor = anchor;
+  openAnchor = element;
+  return pop;
+}
+
+// A right-click's place, for menuAt: the menu opens beside the pointer.
+export function pointAt(e) {
+  return { left: e.clientX, right: e.clientX, top: e.clientY, bottom: e.clientY };
 }
 
 document.addEventListener("click", function (e) {
-  if (openPopEl && !openPopEl.contains(e.target) && openAnchor && !openAnchor.contains(e.target)) closePop();
+  if (openPopEl && !openPopEl.contains(e.target) && !(openAnchor && openAnchor.contains(e.target))) closePop();
 });
 document.addEventListener("keydown", function (e) { if (e.key === "Escape") closePop(); });
 on("gone", function () { closePop(); closePanel(); });

@@ -109,3 +109,10 @@ def test_a_missing_module_does_not_break_the_page(app, client, csrf, admin, monk
     templating._js_assets.cache_clear()
     assert client.get("/").status_code == 200
     templating._js_assets.cache_clear()
+
+
+def test_the_emoji_picker_offers_the_same_emoji_on_the_web_as_in_the_app():
+    root = JS.parent.parent.parent
+    web = (root / "room" / "static" / "emoji.txt").read_text(encoding="utf-8")
+    app = (root / "clients" / "desktop" / "assets" / "emoji.txt").read_text(encoding="utf-8")
+    assert web == app, "run clients/desktop/dev/emoji-list.py, which writes both"

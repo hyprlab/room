@@ -93,8 +93,6 @@ shareBtn.addEventListener("click", function () {
   if (state("theater") && !isOn("screen")) emit("share-menu", shareBtn);
   else toggleShare(false);
 });
-$("btn-people").addEventListener("click", function () { togglePanel("people"); });
-$("btn-chat").addEventListener("click", function () { togglePanel("chat"); });
 $("btn-record").addEventListener("click", function () { emit("record-toggle"); });
 
 // ———— keyboard ————
@@ -141,6 +139,3 @@ document.addEventListener("keyup", function (e) {
 });
 
 ["media", "rights", "meta", "connected", "track"].forEach(function (name) { on(name, syncButtons); });
-on("joined", function () { badge($("btn-people"), everyone().length, true); });
-on("left", function () { badge($("btn-people"), everyone().length, true); });
-on("connected", function () { badge($("btn-people"), everyone().length, true); });

@@ -7,6 +7,19 @@
 }
 .panel-head { display: flex; align-items: center; justify-content: space-between; padding: 10px 10px 10px 16px; }
 .panel-title { font-size: 15px; font-weight: 750; letter-spacing: -0.01em; }
+/* Chat and Participants: the segmented head, as the desktop app's. */
+.panel.is-tabbed .panel-head { padding: 14px 16px 6px; gap: 8px; }
+.panel.is-tabbed .panel-title, .panel:not(.is-tabbed) .panel-tabs { display: none; }
+.panel-tabs { flex: 1; min-width: 0; gap: 3px; }
+.panel-tabs label { flex: 1 1 0; min-width: 0; }
+.panel-tabs label > span { display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; padding: 6px 10px; }
+.panel-tabs label > span > span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+@media (min-width: 761px) { .panel.is-tabbed #panel-close { display: none; } }
+/* What waits unseen: a red pill with a number. */
+.count {
+  min-width: 18px; height: 18px; padding: 0 5px; border-radius: 99px; flex: none;
+  background: var(--live); color: #fff; font-size: 10.5px; font-weight: 750; display: inline-grid; place-items: center;
+}
 .panel-sec { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .panel-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 8px; }
 .panel-foot { padding: 10px; display: flex; flex-wrap: wrap; gap: 6px; }
@@ -45,61 +58,6 @@
   position: fixed; z-index: 60; min-width: 220px; max-width: calc(100vw - 16px); max-height: 70vh; overflow-y: auto;
 }
 
-/* ————— Chat ————— */
-.chat-list { display: flex; flex-direction: column; gap: 2px; padding-top: 14px; }
-.msg { padding: 7px 10px; border-radius: 12px; position: relative; transition: background .15s; }
-.msg:hover, .msg:focus-within { background: var(--hover); }
-.msg.is-new { animation: msg-in .26s cubic-bezier(.2, .9, .3, 1) both; }
-@keyframes msg-in { from { opacity: 0; transform: translateY(8px); } }
-.msg-head { display: flex; align-items: baseline; gap: 6px; font-size: 12px; color: var(--faint); }
-.msg-from { font-weight: 700; color: var(--ink); font-size: 12.5px; }
-.msg-to.is-private { color: var(--accent); font-weight: 650; }
-.msg-body { font-size: 14px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
-.msg-body a { color: var(--accent); text-decoration: underline; }
-.msg.is-deleted .msg-body, .msg-body.is-sealed { color: var(--faint); font-style: italic; }
-.msg-quote { margin: 2px 0 4px; padding: 3px 8px; border-left: 2px solid var(--line-strong); color: var(--muted); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.msg-file {
-  display: inline-flex; align-items: center; gap: 8px; margin-top: 4px; padding: 7px 10px; border-radius: var(--radius-sm);
-  background: var(--field); border: 1px solid var(--line); font-size: 13px; max-width: 100%;
-  color: inherit; font-family: inherit; cursor: pointer;
-}
-.msg-reacts { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; }
-.msg-reacts:empty { display: none; }
-.msg-react {
-  display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 9px; border-radius: 99px;
-  background: var(--field); border: 1px solid var(--field); color: var(--muted); font-size: 12.5px; font-weight: 650;
-  transition: background .15s, border-color .15s;
-}
-.msg-react:hover { background: var(--line); }
-.msg-react.is-mine { background: var(--raised); border-color: rgb(247 223 30 / .75); color: var(--ink); }
-/* The reactions drawer: a pill that slides out at the message's corner on hover. */
-.msg-tools {
-  position: absolute; top: -14px; right: 8px; z-index: 2; display: flex; align-items: center; gap: 1px; padding: 3px;
-  background: var(--surface); border-radius: 99px; box-shadow: var(--shadow-2);
-  opacity: 0; transform: translateY(5px) scale(.97); pointer-events: none;
-  transition: opacity .15s ease, transform .2s cubic-bezier(.2, .9, .3, 1);
-}
-.msg:hover .msg-tools, .msg:focus-within .msg-tools { opacity: 1; transform: none; pointer-events: auto; }
-.msg-tools button {
-  width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; font-size: 16px; color: var(--muted);
-  transition: background .12s, transform .12s;
-}
-.msg-tools button:hover { background: var(--hover); color: var(--ink); transform: scale(1.15); }
-.msg-tools .msg-tools-sep { width: 1px; height: 16px; margin: 0 3px; background: var(--line-strong); }
-.msg-tools svg { width: 15px; height: 15px; }
-.chat-compose { padding: 8px 10px 10px; display: flex; flex-direction: column; gap: 6px; }
-.chat-to { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); }
-/* The small selects in the panel: who a message goes to, a room for a person. */
-.chat-to select, .room-card select { background: var(--field); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 3px 6px; font: inherit; font-size: 12.5px; max-width: 70%; }
-.chat-reply { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
-.chat-row { display: flex; align-items: flex-end; gap: 6px; }
-.chat-row textarea {
-  flex: 1; resize: none; min-height: 40px; max-height: 140px; padding: 9px 11px; border-radius: var(--radius-sm);
-  background: var(--field); border: 1px solid var(--line); color: var(--ink); font: inherit; font-size: 14px; line-height: 1.4;
-}
-.chat-row textarea:focus { outline: none; border-color: var(--accent); }
-.chat-off { padding: 10px; font-size: 13px; color: var(--faint); text-align: center; }
-
 /* ————— Polls and breakout rooms ————— */
 .card-lite { padding: 12px; border-radius: var(--radius-sm); background: var(--surface); border: 1px solid var(--line); margin-bottom: 8px; }
 .card-lite h4 { font-size: 14px; font-weight: 700; margin-bottom: 4px; }
@@ -108,6 +66,8 @@
 .bar-result-track { height: 8px; border-radius: 4px; background: var(--field); overflow: hidden; margin-top: 3px; }
 .bar-result-fill { height: 100%; background: var(--accent); }
 .room-card .person { padding: 4px 6px; }
+/* The small select in a room's card: the room for a person. */
+.room-card select { background: var(--field); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 3px 6px; font: inherit; font-size: 12.5px; max-width: 70%; }
 
 /* ————— Phones: the panel covers the stage ————— */
 @media (max-width: 760px) {
@@ -115,10 +75,6 @@
     position: fixed; inset: 0; z-index: 50; width: auto; border-left: 0;
     padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
     animation: sheet-in .22s cubic-bezier(.16, .8, .3, 1) both;
-  }
-  .msg-tools {
-    position: static; margin-top: 4px; width: max-content; opacity: 1; transform: none; pointer-events: auto;
-    box-shadow: none; background: var(--field);
   }
 }
 .panel-search-row { padding: 8px 8px 0; }

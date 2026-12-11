@@ -71,6 +71,14 @@ export function initials(name) {
   return text.toUpperCase();
 }
 
+// A color of the avatar palette, the same for the same name: as the
+// desktop app's (ui.rs hue).
+var HUES = [262, 200, 160, 24, 330, 290, 120, 45, 185, 0];
+export function hue(seed) {
+  var sum = new TextEncoder().encode(String(seed)).reduce(function (a, b) { return (Math.imul(a, 31) + b) >>> 0; }, 0);
+  return "hsl(" + HUES[sum % HUES.length] + " 45% 48%)";
+}
+
 // el("div", "class", "text") — elements built with textContent, never HTML.
 export function el(tag, cls, text) {
   var node = document.createElement(tag);

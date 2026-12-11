@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Make the emoji picker's list, assets/emoji.txt.
+"""Make the emoji picker's list, assets/emoji.txt, and the web app's copy
+(room/static/emoji.txt), the same list.
 
     python3 clients/desktop/dev/emoji-list.py EMOJI-TEST.txt [FONT.ttf]
 
@@ -20,6 +21,7 @@ from fontTools.ttLib import TTFont
 ASSETS = Path(__file__).resolve().parents[1] / "assets"
 FONT = ASSETS / "linux" / "RoomEmoji.ttf"
 OUT = ASSETS / "emoji.txt"
+WEB = ASSETS.parents[1] / "room" / "static" / "emoji.txt"
 TONES = range(0x1F3FB, 0x1F400)
 VS16 = 0xFE0F
 
@@ -64,7 +66,8 @@ def rows(test: str, font: TTFont):
 
 def main(test: str, font: str) -> None:
     lines = list(rows(test, TTFont(font)))
-    OUT.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    for out in (OUT, WEB):
+        out.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(f"{len(lines)} emoji in {OUT.relative_to(ASSETS.parent)}")
 
 

@@ -65,7 +65,7 @@
 }
 @media (max-width: 760px) {
   .mtg-bar { gap: 0; padding: 0 4px env(safe-area-inset-bottom); }
-  .bar-end, .tbtn-caret, #btn-security, #btn-chat, #btn-react { display: none; }
+  .bar-end, .tbtn-caret, #btn-security, #btn-react { display: none; }
   .bar-group { flex: 1; justify-content: space-around; }
   .bar-av { flex: 2; }
   .bar-mid { flex: 3; }

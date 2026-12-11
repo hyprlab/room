@@ -1,0 +1,91 @@
+/* A theater's full screen (m-cinema.js), as the desktop app's (cinema.rs):
+   the film fills the screen; the bars come in from the edges and the
+   sidebar floats over the film on the right, or sits beside it. */
+
+.mtg:not(.is-cinema) .cinema-only { display: none; }
+.mtg.is-cinema .cinema-not { display: none; }
+
+.mtg.is-cinema {
+  display: block; padding: 0; background: #000;
+  --side: 0px; --film-right: 0px; --strip-h: 0px; --ease: cubic-bezier(.2, .9, .3, 1);
+}
+/* Pinned, the sidebar takes its width from the bars'; beside the film, or
+   with everyone in place of it, from the picture's too. */
+.mtg.is-cinema.chat-pinned { --side: var(--panel-w); }
+.mtg.is-cinema.chat-pinned.is-beside, .mtg.is-cinema.chat-pinned[data-show="people"] { --film-right: var(--panel-w); }
+.mtg.is-cinema.has-strip { --strip-h: 100px; }
+.mtg.is-cinema .mtg-main { position: absolute; inset: 0; display: block; }
+.mtg.is-cinema .stage { position: absolute; top: 0; bottom: 0; left: 0; right: var(--film-right); background: #000; }
+/* Bars held, the picture fits between them; the sidebar still runs the full height. */
+.mtg.is-cinema.bars-held .stage { top: var(--top-h); bottom: var(--bar-h); }
+
+/* ————— The bars ————— */
+.mtg.is-cinema .mtg-top, .mtg.is-cinema .mtg-bar {
+  position: absolute; left: 0; right: var(--side); z-index: 20; transition: transform .3s var(--ease), right .3s var(--ease);
+}
+.mtg.is-cinema .mtg-top {
+  top: 0; height: var(--top-h); background: var(--panel); border-bottom: 1px solid var(--line-strong);
+  transform: translateY(calc(-100% - 2px));
+}
+.mtg.is-cinema .mtg-bar { bottom: 0; height: var(--bar-h); border-top: 1px solid var(--line-strong); transform: translateY(calc(100% + 2px)); }
+.mtg.is-cinema.top-out .mtg-top, .mtg.is-cinema.bar-out .mtg-bar { transform: none; }
+.mtg.is-cinema .mtg-top-leave { display: none; }
+
+/* ————— Everyone in a strip under the film, which comes up with the toolbar ————— */
+.mtg.is-cinema .stage.is-theater .stage-strip {
+  height: var(--strip-h); padding: 8px; gap: 8px; transition: transform .3s var(--ease);
+}
+.mtg.is-cinema.bar-out:not(.bars-held) .stage.is-theater .stage-strip { transform: translateY(calc(-1 * var(--bar-h))); }
+
+/* ————— The film's controls: a pill over its foot, when Film controls has them out ————— */
+.mtg.is-cinema .share-frame .th-bar { display: none; }
+.mtg.is-cinema.film-out .share-frame .th-bar {
+  display: flex; opacity: 1; left: 16px; right: 16px; bottom: 16px; padding: 6px 14px; border-radius: 22px;
+  background: rgb(0 0 0 / .72); border: 1px solid rgb(255 255 255 / .12); box-shadow: var(--shadow-2);
+  transition: bottom .3s var(--ease);
+}
+.mtg.is-cinema.film-out.bar-out:not(.bars-held) .share-frame .th-bar { bottom: calc(16px + var(--bar-h)); }
+
+/* ————— The sidebar over the film, on a shade, or beside it on black ————— */
+.mtg.is-cinema .panel {
+  position: absolute; top: 0; bottom: 0; right: 0; z-index: 25; width: var(--panel-w);
+  background: linear-gradient(90deg, rgb(0 0 0 / calc(var(--shade, .85) * .7)), rgb(0 0 0 / var(--shade, .85)));
+  transform: translateX(calc(100% + 2px)); transition: transform .3s var(--ease);
+}
+.mtg.is-cinema.chat-out .panel { transform: none; }
+.mtg.is-cinema.is-beside .panel { background: #000; }
+.mtg.is-cinema .panel.is-tabbed .panel-head { padding: 14px 6px 6px 12px; }
+.mtg.is-cinema #panel-close { display: none; }
+.panel-cinema { display: flex; align-items: center; flex: none; }
+.panel-cinema .iconbtn { border-radius: 50%; }
+.panel-cinema .iconbtn svg { width: 17px; height: 17px; }
+#panel-look svg { width: 15px; height: 15px; }
+.panel-cinema .is-off .when-on { display: none; }
+.panel-cinema .is-off .when-off { display: inline; }
+.panel-cinema .when-off { display: none; }
+/* A one-line message box level with the toolbar beside it. */
+.mtg.is-cinema .chat-compose { padding-bottom: calc((var(--bar-h) - 46px) / 2); }
+
+/* Chat settings: where the sidebar sits and how solid it is. */
+.look-menu { width: 260px; }
+.ctx .menuopt.is-on .tick { opacity: 1; }
+.look-shade.is-off { opacity: .45; }
+.look-row { display: flex; align-items: center; gap: 10px; padding: 0 10px 8px; font-size: 12.5px; color: var(--muted); }
+.look-range { flex: 1; min-width: 0; accent-color: var(--ink); }
+
+/* ————— Where to point: gone while the pointer rests ————— */
+.cinema-handle {
+  position: absolute; z-index: 15; border-radius: 99px; background: rgb(255 255 255 / .55);
+  box-shadow: 0 2px 8px rgb(0 0 0 / .5); pointer-events: none; transition: opacity .3s;
+}
+.cinema-handle--top, .cinema-handle--foot { width: 48px; height: 4px; left: calc((100% - var(--side)) / 2 - 24px); }
+.cinema-handle--top { top: 8px; }
+.cinema-handle--foot { bottom: calc(8px + var(--strip-h)); }
+.cinema-handle--side { width: 4px; height: 48px; right: 5px; top: calc(50% - 24px); }
+.mtg.top-out .cinema-handle--top, .mtg.bar-out .cinema-handle--foot, .mtg.chat-out .cinema-handle--side,
+.mtg.is-idle .cinema-handle { opacity: 0; }
+
+/* The View button names what the screen shows: the film, in full screen. */
+.view-film { display: none; }
+.mtg.is-cinema:is([data-show="film"], [data-show="film-people"]) :is(.view-gallery, .view-speaker) { display: none; }
+.mtg.is-cinema:is([data-show="film"], [data-show="film-people"]) .view-film { display: inline; }

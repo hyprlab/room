@@ -128,8 +128,10 @@ function onStage(id) {
   return !!p && (hasVideo(p) || !isMuted(p) || isHost(id));
 }
 
+// In full screen (m-cinema.js) the film alone, or with everyone under it.
 function theaterView(ids, list) {
-  var shown = ids.filter(onStage).slice(0, phone() ? 5 : 10);
+  var show = M.cinema && M.cinema.on ? M.cinema.show : "";
+  var shown = show === "film" ? [] : show === "film-people" ? ids : ids.filter(onStage).slice(0, phone() ? 5 : 10);
   place(grid, []);
   place(strip, shown);
   prev.hidden = next.hidden = dots.hidden = true;
@@ -140,21 +142,31 @@ function theaterView(ids, list) {
   return shown;
 }
 
-export function render() {
-  queued = false;
-  if (!M.room) return;
-  var list = shares();
-  var theater = !!state("theater");
-  var sharing = theater || list.length > 0 || !!M.board;
+// Who is on the stage, and how: the theater's screen, a shared screen, or
+// everyone in Speaker or Gallery (a theater's full screen can show everyone
+// in place of the film).
+function everyoneInstead() { return !!(M.cinema && M.cinema.on && M.cinema.show === "people"); }
+
+function arrange(list) {
+  var people = everyoneInstead();
+  var theater = !!state("theater") && !people;
+  var sharing = !people && (theater || list.length > 0 || !!M.board);
   stage.classList.toggle("is-sharing", sharing);
   stage.classList.toggle("is-theater", theater);
   shareBox.hidden = !sharing;
-  if (!sharing) emit("share-shown", null);
+  if (!sharing && !people) emit("share-shown", null);
   stage.dataset.view = M.view;
   document.getElementById("mtg").dataset.view = M.view;
   var ids = ordered(pageSize());
-  var shown = theater ? theaterView(ids, list)
-    : sharing ? shareView(ids, list) : M.view === "speaker" ? speakerView(ids) : gallery(ids);
+  if (theater) return theaterView(ids, list);
+  if (sharing) return shareView(ids, list);
+  return M.view === "speaker" ? speakerView(ids) : gallery(ids);
+}
+
+export function render() {
+  queued = false;
+  if (!M.room) return;
+  var shown = arrange(shares());
   tiles.forEach(function (tile, id) { if (shown.indexOf(id) === -1) detach(id); });
   shown.forEach(function (id) {
     var p = participant(id);

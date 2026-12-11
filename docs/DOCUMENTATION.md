@@ -75,8 +75,17 @@ frames a second too, smooth rather than sharp.
 Everyone else sees where the film is, sets its volume apart from people's
 voices, and picks the picture's quality: Auto, or one of the smaller copies
 sent for slower connections. Reactions rain down the picture with the name
-of whoever sent them. In full screen the bars fade while the mouse is
-still.
+of whoever sent them.
+
+In full screen, in the browser and the desktop app alike, the film fills
+the screen. The top bar comes down while the pointer is at the top and the
+toolbar comes up near the bottom; the top bar's button keeps both on screen.
+The sidebar, Chat and Participants, floats over the film on a background as
+solid as its settings say, or sits beside the film on black. Its own button
+slides it away; pointing at the right edge brings it back, and a private
+message shows it for a moment. View shows the film alone, the film with
+everyone in a strip under it, or everyone in Speaker or Gallery instead,
+and the toolbar's Film controls keeps the film's controls over it.
 
 The desktop app plays files too, with nothing else to install: it carries
 its own [FFmpeg](https://ffmpeg.org). Its film volume and the host's own

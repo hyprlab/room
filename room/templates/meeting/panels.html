@@ -1,8 +1,19 @@
 {# The side panel: one section at a time, beside the stage on a wide
-   screen and over it on a phone. Each section's module fills it. #}
+   screen and over it on a phone. Each section's module fills it. Chat and
+   Participants share a segmented head, as the desktop app's sidebar. #}
 <aside class="panel" id="panel" hidden>
   <header class="panel-head">
+    <div class="seg seg--full seg--quiet panel-tabs" id="panel-tabs" role="radiogroup" aria-label="Sidebar">
+      <label><input type="radio" name="panel-tab" value="chat"><span>Chat<b class="count" id="tab-chat-count" hidden></b></span></label>
+      <label><input type="radio" name="panel-tab" value="people"><span><span id="tab-people">Participants</span><b class="count" id="tab-people-count" hidden></b></span></label>
+    </div>
     <h2 class="panel-title" id="panel-title">Participants</h2>
+    {# In a theater's full screen (m-cinema.js): where the sidebar sits and
+       how solid, and the button that slides it away or keeps it out. #}
+    <span class="panel-cinema cinema-only">
+      <button type="button" class="iconbtn" id="panel-look" aria-label="Chat settings" title="Chat settings">{{ icon("settings") }}</button>
+      <button type="button" class="iconbtn" id="panel-pin" aria-label="Collapse sidebar" title="Collapse sidebar">{{ icon("sidebar-collapse", "when-on") }}{{ icon("sidebar-expand", "when-off") }}</button>
+    </span>
     <button type="button" class="iconbtn" id="panel-close" aria-label="Close panel">{{ icon("close") }}</button>
   </header>
   <section class="panel-sec" data-panel="people" id="sec-people" hidden></section>
