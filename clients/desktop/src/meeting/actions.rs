@@ -239,6 +239,11 @@ impl MeetingView {
     }
 
     pub fn toggle_share(&mut self, cx: &mut Context<Self>) {
+        self.share_with(false, cx);
+    }
+
+    /// Share the screen, with its sound or not; or stop sharing it.
+    pub fn share_with(&mut self, sound: bool, cx: &mut Context<Self>) {
         let Some(call) = self.call.clone() else { return };
         if call.sharing() {
             return self.run(
@@ -261,16 +266,16 @@ impl MeetingView {
                 return self.say(format!("{other} is sharing. Only one person can share at a time."), cx);
             }
             let text = format!("{other} is sharing. Your screen will show as well.");
-            return self.confirm("Share your screen?".into(), text, "Share", super::asks::Confirm::Share, cx);
+            return self.confirm("Share your screen?".into(), text, "Share", super::asks::Confirm::Share(sound), cx);
         }
-        self.start_share(cx);
+        self.start_share(sound, cx);
     }
 
     /// Shares my screen, as the platform's picker lets me choose it.
-    pub fn start_share(&mut self, cx: &mut Context<Self>) {
+    pub fn start_share(&mut self, sound: bool, cx: &mut Context<Self>) {
         let Some(call) = self.call.clone() else { return };
         let smooth = self.is_theater();
-        self.run(async move { call.start_share(smooth).await }, cx);
+        self.run(async move { call.start_share(smooth, sound).await }, cx);
     }
 
     /// Runs `job` on the network runtime; says what went wrong, if anything.

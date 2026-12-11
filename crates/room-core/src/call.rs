@@ -33,6 +33,7 @@ use crate::film::Film;
 use crate::frames::{Feed, SCREEN_WIDTH, TILE_WIDTH};
 use crate::protocol::{Attrs, Meta, ServerMsg};
 use crate::screen::Share;
+use crate::system_sound::SystemSound;
 
 /// Someone in the room as the window draws them.
 #[derive(Clone)]
@@ -96,6 +97,8 @@ pub struct Call {
     mic: Mutex<Option<LocalTrackPublication>>,
     camera: Mutex<Option<(Camera, LocalTrackPublication)>>,
     share: Mutex<Option<(Share, LocalTrackPublication)>>,
+    /// The computer's sound beside my shared screen, when I share it.
+    share_sound: Mutex<Option<(SystemSound, LocalTrackPublication)>>,
     film: Mutex<Option<Playing>>,
     screen_quality: Mutex<VideoQuality>,
     /// How much my film may send.
@@ -153,6 +156,7 @@ pub async fn connect(
         mic: Mutex::default(),
         camera: Mutex::default(),
         share: Mutex::default(),
+        share_sound: Mutex::default(),
         film: Mutex::default(),
         screen_quality: Mutex::new(VideoQuality::High),
         film_quality: Mutex::new(FilmQuality::High),
@@ -455,8 +459,10 @@ impl Call {
     }
 
     /// A screen, sharp at 15 frames a second; in a theater (`smooth`), at
-    /// up to 60, as something to watch.
-    pub async fn start_share(self: &Arc<Self>, smooth: bool) -> Result<(), String> {
+    /// up to 60, as something to watch; with `sound`, the computer's sound
+    /// but the meeting's own (system_sound.rs).
+    pub async fn start_share(self: &Arc<Self>, smooth: bool, sound: bool) -> Result<(), String> {
+        let sound = if sound { Some(crate::system_sound::start()?) } else { None };
         self.stop_film().await;
         let fps = if smooth { 60 } else { 15 };
         let share = crate::screen::start(fps);
@@ -473,6 +479,19 @@ impl Call {
         let local = self.room.local_participant();
         let publication = local.publish_track(LocalTrack::Video(track), options).await.map_err(said)?;
         *self.share.lock() = Some((share, publication));
+        if let Some(sound) = sound {
+            let track =
+                LocalAudioTrack::create_audio_track("screen-sound", RtcAudioSource::Native(sound.source.clone()));
+            let options = TrackPublishOptions {
+                source: TrackSource::ScreenshareAudio,
+                dtx: false,
+                red: false,
+                audio_encoding: Some(AudioEncoding { max_bitrate: 128_000 }),
+                ..Default::default()
+            };
+            let publication = local.publish_track(LocalTrack::Audio(track), options).await.map_err(said)?;
+            *self.share_sound.lock() = Some((sound, publication));
+        }
         let call = self.clone();
         tokio::spawn(async move {
             while call.sharing() {
@@ -492,6 +511,11 @@ impl Call {
         let taken = self.share.lock().take();
         if let Some((share, publication)) = taken {
             drop(share);
+            let _ = self.room.local_participant().unpublish_track(&publication.sid()).await;
+        }
+        let sound = self.share_sound.lock().take();
+        if let Some((sound, publication)) = sound {
+            drop(sound);
             let _ = self.room.local_participant().unpublish_track(&publication.sid()).await;
         }
         let _ = self.tx.send(CallEvent::People);

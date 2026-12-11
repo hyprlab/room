@@ -173,6 +173,15 @@ impl MeetingView {
                     this.toggle_share(cx);
                 })),
         );
+        if !sharing {
+            menu =
+                menu.child(menu_item(p, "share-sound", Some("volume"), "Share screen with its sound", false).on_click(
+                    cx.listener(|this, _, _, cx| {
+                        this.close_pop(cx);
+                        this.share_with(true, cx);
+                    }),
+                ));
+        }
         menu = menu.child(menu_item(p, "share-board", Some("whiteboard"), "Whiteboard", false).on_click(cx.listener(
             |this, _, _, cx| {
                 this.close_pop(cx);

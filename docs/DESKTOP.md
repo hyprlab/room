@@ -129,7 +129,12 @@ x86_64 and for ARM (aarch64), the ARM ones on GitHub's ARM runners
     Record (`meeting/recorder.rs`, room-core's `record/`): the stage's
     picture as the browser draws it and everyone's sound, encoded with the
     VP8 and Opus that LiveKit's WebRTC carries and written to a WebM in
-    Downloads as it goes; nothing goes to the server.
+    Downloads as it goes; nothing goes to the server;
+  - Share screen with its sound (room-core's `system_sound/`): on Linux,
+    every other app's sound and never the meeting's own, linked to a
+    recording node of Room's in PipeWire (`pw-record`, `pw-link`) or
+    recorded stream by stream from PulseAudio (`parec`); other systems
+    say they can't yet.
 
 Not yet in the app: a meeting's report.
 

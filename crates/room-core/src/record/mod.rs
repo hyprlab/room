@@ -61,7 +61,8 @@ impl Mix {
         self.queues.lock().remove(key);
     }
 
-    fn take(&self, n: usize) -> Vec<i16> {
+    /// `n` samples of everything mixed, silence where nothing waits.
+    pub fn take(&self, n: usize) -> Vec<i16> {
         let mut out = vec![0i32; n];
         for q in self.queues.lock().values_mut() {
             q.primed = q.primed || q.samples.len() >= PRIME;

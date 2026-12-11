@@ -17,8 +17,8 @@ use crate::ui::{error_line, field, ghost, primary};
 pub enum Confirm {
     /// A host's action on the meeting or someone in it (control.py).
     Act(&'static str, Value),
-    /// Share my screen while someone else shares theirs.
-    Share,
+    /// Share my screen (with its sound) while someone else shares theirs.
+    Share(bool),
     /// A host's step on the breakout rooms (rooms.rs).
     RoomOp(Value),
     /// Erase everyone's drawing on the whiteboard.
@@ -168,7 +168,7 @@ impl MeetingView {
         self.close_dialog(cx);
         match then {
             Confirm::Act(action, data) => self.act(action, data, cx),
-            Confirm::Share => self.start_share(cx),
+            Confirm::Share(sound) => self.start_share(sound, cx),
             Confirm::RoomOp(data) => self.room_op(data, cx),
             Confirm::ClearBoard => self.clear_board(),
             Confirm::StopRecording => self.stop_recording(cx),

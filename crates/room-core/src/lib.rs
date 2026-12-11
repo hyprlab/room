@@ -26,4 +26,5 @@ pub mod screen;
 pub mod sketch;
 pub mod sound;
 pub mod stats;
+pub mod system_sound;
 pub mod update;
