@@ -1,38 +1,70 @@
-//! Schedule a meeting, as the web app's form does (schedule_form.html): a
-//! topic, when and for how long, or no set time; a passcode; the waiting
-//! room. Times are this computer's, and its time zone goes with them.
+//! Schedule a meeting, or edit one, as the web app's dialog does
+//! (schedule_form.html, schedule.js): the topic and description, a theater,
+//! no set time, when (in the meeting's time zone), how long and how it
+//! repeats, the passcode and alternative hosts, and the meeting's options.
+//! A new meeting starts from the account's defaults (Settings, Meetings).
+//! The form is in form.rs.
+
+mod form;
+
+use std::collections::HashMap;
 
 use chrono::{Duration, Local, NaiveDate, NaiveTime, Timelike};
-use gpui_kit::component::input::InputState;
-use gpui_kit::prelude::*;
-use gpui_kit::{Context, Entity, EventEmitter, Window, div, px};
+use gpui_kit::component::input::{InputState, TextareaState};
+use gpui_kit::{AppContext, Bounds, Context, Entity, EventEmitter, Pixels, Window};
+use room_core::models::{Meeting, Settings, wall_time};
 use room_core::rt::io;
-use serde_json::json;
+use serde_json::{Map, Value, json};
 
-use crate::palette::palette;
 use crate::store::Account;
-use crate::ui::{error_line, field, primary, switch};
 
 pub enum ScheduleEvent {
-    Saved,
+    /// Saved, with what to say: "Meeting scheduled" and so on.
+    Saved(String),
     Close,
 }
 
 struct Inputs {
     topic: Entity<InputState>,
+    agenda: Entity<TextareaState>,
     date: Entity<InputState>,
     time: Entity<InputState>,
-    duration: Entity<InputState>,
     passcode: Entity<InputState>,
+    alt: Entity<InputState>,
+}
+
+/// What the server keeps for the form: the account's defaults, the options'
+/// words, the time zones; and, editing, the meeting.
+struct Loaded {
+    settings: Settings,
+    meeting: Option<Meeting>,
 }
 
 pub struct ScheduleDialog {
     account: Account,
+    /// The meeting being edited, or None for a new one.
+    editing: Option<i64>,
+    /// The edited meeting's kind: an instant meeting or the personal room
+    /// has no time, and stays that way.
+    kind: String,
     inputs: Option<Inputs>,
+    /// What came from the server, waiting for the boxes to take it.
+    loaded: Option<Loaded>,
+    ready: bool,
     pub anytime: bool,
-    waiting_room: bool,
-    /// A theater (options.py's THEATER): for watching something together.
     pub theater: bool,
+    duration: i64,
+    timezone: String,
+    recurrence: String,
+    options: Map<String, Value>,
+    labels: HashMap<String, String>,
+    timezones: Vec<String>,
+    theater_options: Map<String, Value>,
+    /// The open drop-down, and where its box is.
+    open: Option<&'static str>,
+    open_at: Option<Bounds<Pixels>>,
+    /// The window's area, which a drop-down's list stays inside.
+    viewport: Bounds<Pixels>,
     busy: bool,
     error: Option<String>,
 }
@@ -45,94 +77,7 @@ fn time_of(text: &str) -> Option<NaiveTime> {
     ["%H:%M", "%I:%M %p", "%I:%M%p", "%I %p"].iter().find_map(|f| NaiveTime::parse_from_str(&t, f).ok())
 }
 
-impl ScheduleDialog {
-    pub fn new(account: Account, _: &mut Context<Self>) -> Self {
-        Self { account, inputs: None, anytime: false, waiting_room: false, theater: false, busy: false, error: None }
-    }
-
-    fn inputs(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.inputs.is_some() {
-            return;
-        }
-        // The next half hour, as the web form starts.
-        let next = Local::now() + Duration::minutes(30 - (Local::now().minute() % 30) as i64);
-        let make = |value: String, window: &mut Window, cx: &mut Context<Self>| {
-            cx.new(|cx| InputState::new(window, cx).default_value(value))
-        };
-        let kind = if self.theater { "Theater" } else { "Meeting" };
-        let topic = make(format!("{}'s {kind}", self.account.me.name), window, cx);
-        self.inputs = Some(Inputs {
-            date: make(next.format("%Y-%m-%d").to_string(), window, cx),
-            time: make(next.format("%-I:%M %p").to_string(), window, cx),
-            duration: make("60".into(), window, cx),
-            passcode: make(room_passcode(), window, cx),
-            topic,
-        });
-    }
-
-    /// A theater, or a meeting again; a topic left as it came follows.
-    fn toggle_theater(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.theater = !self.theater;
-        let name = &self.account.me.name;
-        let (was, now) = if self.theater { ("Meeting", "Theater") } else { ("Theater", "Meeting") };
-        if let Some(inputs) = &self.inputs
-            && inputs.topic.read(cx).value().trim() == format!("{name}'s {was}")
-        {
-            let topic = format!("{name}'s {now}");
-            inputs.topic.update(cx, |i, cx| i.set_value(topic, window, cx));
-        }
-        cx.notify();
-    }
-
-    fn fields(&self, cx: &Context<Self>) -> Result<serde_json::Value, String> {
-        let inputs = self.inputs.as_ref().ok_or("")?;
-        let read = |i: &Entity<InputState>| i.read(cx).value().trim().to_owned();
-        let mut fields = json!({
-            "topic": read(&inputs.topic),
-            "passcode": read(&inputs.passcode),
-            "anytime": self.anytime,
-            "theater": self.theater,
-            "options": {"waiting_room": self.waiting_room},
-        });
-        if !self.anytime {
-            let date = NaiveDate::parse_from_str(&read(&inputs.date), "%Y-%m-%d")
-                .map_err(|_| "Enter the date as 2026-12-31.")?;
-            let time = time_of(&read(&inputs.time)).ok_or("Enter the time as 9:30 AM or 21:30.")?;
-            let minutes: i64 = read(&inputs.duration).parse().map_err(|_| "The duration is a number of minutes.")?;
-            fields["start"] = json!(format!("{}T{}", date.format("%Y-%m-%d"), time.format("%H:%M")));
-            fields["duration"] = json!(minutes);
-            fields["timezone"] = json!(iana_time_zone::get_timezone().unwrap_or_else(|_| "UTC".into()));
-        }
-        Ok(fields)
-    }
-
-    fn save(&mut self, cx: &mut Context<Self>) {
-        let fields = match self.fields(cx) {
-            Ok(f) => f,
-            Err(e) => {
-                self.error = Some(e);
-                return cx.notify();
-            }
-        };
-        let server = self.account.server.clone();
-        self.busy = true;
-        cx.notify();
-        cx.spawn(async move |this, cx| {
-            let made = io(async move { server.create_meeting(&fields).await }).await;
-            let _ = this.update(cx, |this, cx| {
-                this.busy = false;
-                match made {
-                    Ok(_) => cx.emit(ScheduleEvent::Saved),
-                    Err(err) => this.error = Some(err.to_string()),
-                }
-                cx.notify();
-            });
-        })
-        .detach();
-    }
-}
-
-/// A passcode as the server makes them: eight letters and digits.
+/// A passcode as the web form makes them: eight letters and digits.
 fn room_passcode() -> String {
     const CHARS: &[u8] = b"ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
     let seed = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(7);
@@ -147,66 +92,235 @@ fn room_passcode() -> String {
         .collect()
 }
 
-impl Render for ScheduleDialog {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        self.inputs(window, cx);
-        let p = palette(cx);
-        let inputs = self.inputs.as_ref().expect("made");
-        let weak = cx.entity().downgrade();
-        let close = move |_: &mut Window, cx: &mut gpui_kit::App| {
-            let _ = weak.update(cx, |_, cx| cx.emit(ScheduleEvent::Close));
-        };
-        let (anytime, waiting, theater) = (self.anytime, self.waiting_room, self.theater);
-        let when = div()
-            .flex()
-            .gap(px(12.))
-            .child(div().flex_1().child(field(&p, "Date", &inputs.date)))
-            .child(div().flex_1().child(field(&p, "Time", &inputs.time)))
-            .child(div().w(px(110.)).child(field(&p, "Minutes", &inputs.duration)));
-        let body = div()
-            .flex()
-            .flex_col()
-            .gap(px(14.))
-            .child(field(&p, "Topic", &inputs.topic))
-            .child(switch(
-                &p,
-                "theater",
-                "Theater: for watching a video together, with chat and reactions",
-                theater,
-                cx.listener(|this, _, window, cx| this.toggle_theater(window, cx)),
-            ))
-            .child(switch(
-                &p,
-                "anytime",
-                "No set time: always available, with one link",
-                anytime,
-                cx.listener(|this, _, _, cx| {
-                    this.anytime = !this.anytime;
-                    cx.notify();
-                }),
-            ))
-            .when(!anytime, |d| d.child(when))
-            .child(field(&p, "Passcode", &inputs.passcode))
-            .child(switch(
-                &p,
-                "waiting-room",
-                "Waiting room: the host lets people in",
-                waiting,
-                cx.listener(|this, _, _, cx| {
-                    this.waiting_room = !this.waiting_room;
-                    cx.notify();
-                }),
-            ))
-            .children(self.error.clone().map(|e| error_line(&p, e)))
-            .child(
-                div().flex().justify_end().child(
-                    primary(&p, "schedule-save", if self.busy { "Saving…" } else { "Save" }, self.busy)
-                        .w(px(120.))
-                        .on_click(cx.listener(|this, _, _, cx| this.save(cx))),
+impl ScheduleDialog {
+    pub fn new(account: Account, cx: &mut Context<Self>) -> Self {
+        Self::open(account, None, cx)
+    }
+
+    /// Editing meeting `id`, filled from what the server keeps.
+    pub fn edit(account: Account, id: i64, cx: &mut Context<Self>) -> Self {
+        Self::open(account, Some(id), cx)
+    }
+
+    fn open(account: Account, editing: Option<i64>, cx: &mut Context<Self>) -> Self {
+        let server = account.server.clone();
+        cx.spawn(async move |this, cx| {
+            let got = io(async move {
+                let settings = server.settings().await?;
+                let meeting = match editing {
+                    Some(id) => Some(server.meeting(id).await?),
+                    None => None,
+                };
+                Ok::<_, room_core::api::ApiError>(Loaded { settings, meeting })
+            })
+            .await;
+            let _ = this.update(cx, |this, cx| {
+                match got {
+                    Ok(loaded) => this.loaded = Some(loaded),
+                    Err(err) => this.error = Some(err.to_string()),
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+        Self {
+            account,
+            editing,
+            kind: "scheduled".into(),
+            inputs: None,
+            loaded: None,
+            ready: false,
+            anytime: false,
+            theater: false,
+            duration: 60,
+            timezone: String::new(),
+            recurrence: "none".into(),
+            options: Map::new(),
+            labels: HashMap::new(),
+            timezones: Vec::new(),
+            theater_options: Map::new(),
+            open: None,
+            open_at: None,
+            viewport: Bounds::default(),
+            busy: false,
+            error: None,
+        }
+    }
+
+    fn inputs(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.inputs.is_none() {
+            let make = |placeholder: &str, window: &mut Window, cx: &mut Context<Self>| {
+                let placeholder = placeholder.to_owned();
+                cx.new(|cx| InputState::new(window, cx).placeholder(placeholder))
+            };
+            self.inputs = Some(Inputs {
+                topic: make(
+                    &format!("{}'s {}", self.account.me.name, if self.theater { "Theater" } else { "Meeting" }),
+                    window,
+                    cx,
                 ),
-            );
-        let title = if theater { "Schedule a theater" } else { "Schedule a meeting" };
-        crate::modal::dialog(&p, title, 520., close, body)
+                agenda: cx.new(|cx| TextareaState::new(window, cx).auto_grow(3, 8)),
+                date: make("2026-12-31", window, cx),
+                time: make("9:30 AM", window, cx),
+                passcode: make("", window, cx),
+                alt: make("emails, separated by commas", window, cx),
+            });
+        }
+        if let Some(loaded) = self.loaded.take() {
+            self.fill(loaded, window, cx);
+        }
+    }
+
+    /// The form as the server's answer fills it: a meeting being edited,
+    /// or a new one from the account's defaults, at the next half hour in
+    /// this computer's time zone.
+    fn fill(&mut self, loaded: Loaded, window: &mut Window, cx: &mut Context<Self>) {
+        let Loaded { settings, meeting } = loaded;
+        self.labels = settings.option_labels;
+        self.timezones = settings.timezones;
+        self.theater_options = settings.theater_options;
+        let here = iana_time_zone::get_timezone().ok().filter(|z| self.timezones.contains(z));
+        let next = Local::now() + Duration::minutes(30 - (Local::now().minute() % 30) as i64);
+        let (mut date, mut time) = (next.format("%Y-%m-%d").to_string(), next.format("%-I:%M %p").to_string());
+        let (topic, agenda, passcode, alt);
+        match meeting {
+            Some(m) => {
+                if let Some(at) = m.start.as_deref().and_then(|s| wall_time(s, &m.timezone)) {
+                    (date, time) = at;
+                }
+                (topic, agenda, passcode, alt) = (m.topic, m.agenda, m.passcode, m.alt_hosts);
+                self.kind = m.kind;
+                self.anytime = self.kind == "anytime";
+                self.timezone = m.timezone;
+                self.duration = m.duration;
+                self.recurrence = if m.recurrence.is_empty() { "none".into() } else { m.recurrence };
+                self.options = m.options;
+                self.theater = self.options.get("theater").and_then(Value::as_bool).unwrap_or(false);
+            }
+            None => {
+                (topic, agenda, passcode, alt) = (String::new(), String::new(), room_passcode(), String::new());
+                self.timezone = here.unwrap_or(settings.account.timezone);
+                self.options = settings.defaults;
+                if self.theater {
+                    self.options.extend(self.theater_options.clone());
+                }
+            }
+        }
+        let Some(inputs) = &self.inputs else { return };
+        for (input, value) in [
+            (&inputs.topic, topic),
+            (&inputs.date, date),
+            (&inputs.time, time),
+            (&inputs.passcode, passcode),
+            (&inputs.alt, alt),
+        ] {
+            input.update(cx, |i, cx| i.set_value(value, window, cx));
+        }
+        inputs.agenda.update(cx, |i, cx| i.set_value(agenda, window, cx));
+        inputs.topic.update(cx, |i, cx| i.focus(window, cx));
+        self.ready = true;
+    }
+
+    fn flag(&self, key: &str) -> bool {
+        self.options.get(key).and_then(Value::as_bool).unwrap_or(false)
+    }
+
+    fn toggle(&mut self, key: &str) {
+        let on = !self.flag(key);
+        self.options.insert(key.to_owned(), json!(on));
+        if key == "theater" {
+            self.theater = on;
+            if on {
+                self.options.extend(self.theater_options.clone());
+            }
+        }
+    }
+
+    /// Whether the meeting has a time: not one with no set time, an instant
+    /// one or the personal room.
+    fn timed(&self) -> bool {
+        !self.anytime && !matches!(self.kind.as_str(), "instant" | "personal")
+    }
+
+    fn fields(&self, cx: &Context<Self>) -> Result<Value, String> {
+        let inputs = self.inputs.as_ref().ok_or("")?;
+        let read = |i: &Entity<InputState>| i.read(cx).value().trim().to_owned();
+        let mut fields = json!({
+            "topic": read(&inputs.topic),
+            "agenda": inputs.agenda.read(cx).value().to_string(),
+            "passcode": read(&inputs.passcode),
+            "altHosts": read(&inputs.alt),
+            "timezone": self.timezone,
+            "duration": self.duration,
+            "recurrence": self.recurrence,
+            "anytime": self.anytime,
+            "options": self.options,
+        });
+        if self.timed() {
+            let date = NaiveDate::parse_from_str(&read(&inputs.date), "%Y-%m-%d")
+                .map_err(|_| "Enter the date as 2026-12-31.")?;
+            let time = time_of(&read(&inputs.time)).ok_or("Enter the time as 9:30 AM or 21:30.")?;
+            fields["start"] = json!(format!("{}T{}", date.format("%Y-%m-%d"), time.format("%H:%M")));
+        }
+        Ok(fields)
+    }
+
+    /// What the web app says once saved: "Theater saved", "Meeting
+    /// created", "Meeting scheduled".
+    fn saved_words(&self) -> String {
+        let what = if self.theater { "Theater" } else { "Meeting" };
+        let done = if self.editing.is_some() {
+            "saved"
+        } else if self.anytime {
+            "created"
+        } else {
+            "scheduled"
+        };
+        format!("{what} {done}")
+    }
+
+    fn save(&mut self, cx: &mut Context<Self>) {
+        let fields = match self.fields(cx) {
+            Ok(f) => f,
+            Err(e) => {
+                self.error = Some(e);
+                return cx.notify();
+            }
+        };
+        let (server, editing, words) = (self.account.server.clone(), self.editing, self.saved_words());
+        self.busy = true;
+        cx.notify();
+        cx.spawn(async move |this, cx| {
+            let made = io(async move {
+                match editing {
+                    Some(id) => server.update_meeting(id, &fields).await,
+                    None => server.create_meeting(&fields).await,
+                }
+            })
+            .await;
+            let _ = this.update(cx, |this, cx| {
+                this.busy = false;
+                match made {
+                    Ok(_) => cx.emit(ScheduleEvent::Saved(words)),
+                    Err(err) => this.error = Some(err.to_string()),
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    /// The dialog's title, as the web app's: Edit, Create or Schedule, a
+    /// meeting or a theater.
+    fn title(&self) -> String {
+        let what = if self.theater { "theater" } else { "meeting" };
+        if self.editing.is_some() {
+            format!("Edit {what}")
+        } else if self.anytime {
+            format!("Create a {what}")
+        } else {
+            format!("Schedule a {what}")
+        }
     }
 }
 

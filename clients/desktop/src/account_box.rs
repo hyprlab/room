@@ -93,23 +93,41 @@ impl AccountBox {
             )
             .child(div().truncate().text_size(px(11.5)).text_color(p.faint).child(self.me.email.clone()));
         let gear = if self.settings_open { p.accent } else { p.muted };
-        let (on_settings, on_sign_out) = (self.on_settings, self.on_sign_out);
+        let (on_settings, on_sign_out) = (std::rc::Rc::new(self.on_settings), self.on_sign_out);
+        let open = on_settings.clone();
+        // The picture and name open Settings at Account, as the web app's.
+        let who = tip(
+            clickable(div().id("account-open"), p.hover)
+                .flex()
+                .flex_1()
+                .min_w_0()
+                .items_center()
+                .gap(px(7.))
+                .p(px(2.))
+                .rounded(px(10.))
+                .child(face(&self.me.name, self.picture, 36.).relative().child(dot))
+                .child(meta),
+            "Account settings",
+        )
+        .on_click(move |ev, window, cx| open(ev, window, cx));
         div()
             .flex()
             .flex_none()
             .items_center()
             .h(px(56.))
             .gap(px(2.))
-            .pl(px(10.))
+            .pl(px(8.))
             .pr(px(6.))
             .rounded(px(14.))
             .border_1()
             .border_color(p.line)
             .bg(p.bg)
-            .child(face(&self.me.name, self.picture, 36.).relative().child(dot))
-            .child(meta.ml(px(7.)))
+            .child(who)
             .children(self.update)
-            .child(tip(button(p, "account-settings", "settings", gear), "Settings").on_click(on_settings))
+            .child(
+                tip(button(p, "account-settings", "settings", gear), "Settings")
+                    .on_click(move |ev, window, cx| on_settings(ev, window, cx)),
+            )
             .child(tip(button(p, "account-sign-out", "sign-out", p.muted), "Sign out").on_click(on_sign_out))
     }
 }

@@ -6966,6 +6966,7 @@ dependencies = [
  "directories",
  "futures-util",
  "image",
+ "jiff",
  "livekit",
  "log",
  "parking_lot",

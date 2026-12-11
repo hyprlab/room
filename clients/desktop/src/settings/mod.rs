@@ -5,11 +5,12 @@
 //! sections show only when the server sends them, which it does for admins
 //! alone, and every route they post to checks that again.
 //!
-//! What is kept on the server comes from `GET /api/v1/settings` (and
-//! `/api/v1/server` for Overview) and is saved through the routes the web
+//! What is kept on the server comes from `GET /api/v1/settings` and is
+//! saved through the routes the web
 //! app posts to; what is this computer's (its camera, microphone and
 //! speaker) is kept here (store.rs).
 
+mod about;
 mod account;
 mod admin;
 mod frame;
@@ -18,12 +19,11 @@ mod look;
 mod mail;
 mod media;
 mod meetings;
-mod overview;
 mod users;
 
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, Context, EventEmitter, FocusHandle, Task, Window, div};
-use room_core::models::{ServerOverview, Settings};
+use gpui_kit::{AnyElement, Context, EventEmitter, FocusHandle, Window, div};
+use room_core::models::Settings;
 use room_core::rt::io;
 use serde_json::{Value, json};
 
@@ -43,7 +43,6 @@ pub enum Section {
     Meetings,
     Media,
     Shortcuts,
-    Overview,
     General,
     Users,
     Security,
@@ -58,7 +57,6 @@ impl Section {
             Section::Meetings => "Meetings",
             Section::Media => "Audio & video",
             Section::Shortcuts => "Keyboard shortcuts",
-            Section::Overview => "Overview",
             Section::General => "General",
             Section::Users => "Users",
             Section::Security => "Security",
@@ -73,7 +71,6 @@ impl Section {
             Section::Meetings => "calendar",
             Section::Media => "video",
             Section::Shortcuts => "keyboard",
-            Section::Overview => "gauge",
             Section::General => "settings",
             Section::Users => "people",
             Section::Security => "security",
@@ -84,7 +81,7 @@ impl Section {
 
     /// The sections only an admin sees.
     fn server(self) -> bool {
-        matches!(self, Section::Overview | Section::General | Section::Users | Section::Security | Section::Email)
+        matches!(self, Section::General | Section::Users | Section::Security | Section::Email)
     }
 }
 
@@ -92,8 +89,6 @@ pub struct SettingsPage {
     pub account: Option<Account>,
     section: Section,
     pub data: Option<Settings>,
-    /// Overview's numbers and the meetings running, while it is open.
-    pub overview: Option<ServerOverview>,
     devices: Option<Devices>,
     /// The drop-down that is open, by name, and where its box is.
     pub open: Option<&'static str>,
@@ -108,8 +103,6 @@ pub struct SettingsPage {
     /// pressed for once (a second press deletes).
     pub resetting: Option<i64>,
     pub deleting: Option<i64>,
-    /// The meeting End was pressed for once, in Overview.
-    pub ending: Option<i64>,
     /// Add user: whether the password is temporary (its user chooses their
     /// own at their first sign-in), and another one for the box, from the
     /// server, put there at the next render; and whether the server emails
@@ -118,7 +111,6 @@ pub struct SettingsPage {
     pub email_them: bool,
     pub suggested: Option<String>,
     focus: FocusHandle,
-    _refresh: Option<Task<()>>,
 }
 
 impl EventEmitter<SettingsEvent> for SettingsPage {}
@@ -130,7 +122,6 @@ impl SettingsPage {
             account,
             section,
             data: None,
-            overview: None,
             devices: None,
             open: None,
             open_at: None,
@@ -144,12 +135,10 @@ impl SettingsPage {
             avatar: None,
             resetting: None,
             deleting: None,
-            ending: None,
             temporary: true,
             email_them: false,
             suggested: None,
             focus: cx.focus_handle(),
-            _refresh: None,
         };
         page.load(cx);
         page.find_devices(cx);
@@ -205,18 +194,14 @@ impl SettingsPage {
         }
         list.extend([(Section::Media, "Preferences"), (Section::Shortcuts, "Preferences")]);
         if self.is_admin() {
-            list.extend(
-                [Section::Overview, Section::General, Section::Users, Section::Security, Section::Email]
-                    .map(|s| (s, "Server")),
-            );
+            list.extend([Section::General, Section::Users, Section::Security, Section::Email].map(|s| (s, "Server")));
         }
         list
     }
 
     pub fn open_section(&mut self, section: Section, cx: &mut Context<Self>) {
         self.section = section;
-        (self.error, self.notice, self.open, self.ending) = (None, None, None, None);
-        self._refresh = (section == Section::Overview).then(|| self.watch_overview(cx));
+        (self.error, self.notice, self.open) = (None, None, None);
         cx.notify();
     }
 
@@ -280,7 +265,6 @@ impl SettingsPage {
             Section::Meetings => self.meetings_pane(p, cx).into_any_element(),
             Section::Media => self.media_pane(p, cx).into_any_element(),
             Section::Shortcuts => self.shortcuts_pane(p).into_any_element(),
-            Section::Overview => self.overview_pane(p, cx).into_any_element(),
             Section::General => self.general_pane(p, cx).into_any_element(),
             Section::Users => self.users_pane(p, cx).into_any_element(),
             Section::Security => self.security_pane(p, cx).into_any_element(),

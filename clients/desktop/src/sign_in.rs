@@ -26,8 +26,11 @@ use crate::ui::{clickable, error_line, field, hint, logo, notice_line, primary};
 use crate::warp::Warp;
 
 pub enum SignInEvent {
-    Done(Account),
+    /// Signed in; whether to stay signed in next time.
+    Done(Account, bool),
     Back,
+    /// Join a listed meeting by its link, as a guest.
+    Join(String),
 }
 
 pub struct SignIn {
@@ -45,6 +48,15 @@ pub struct SignIn {
     error: Option<String>,
     /// What the server said after Forgot your password?
     notice: Option<String>,
+    /// Keep me signed in: the account's cookies are kept for next time.
+    pub keep: bool,
+    /// What the typed server offers: new accounts, and a link to set a
+    /// forgotten password; None until it answers.
+    offers: Option<(bool, bool)>,
+    /// The meetings the typed server lists on its sign-in page.
+    pub listed: Option<Vec<room_core::models::Listed>>,
+    /// Counts the server box's changes, so only the last asks the server.
+    probing: u64,
     arriving: Option<Arriving>,
     _subs: Vec<Subscription>,
 }
@@ -65,7 +77,7 @@ impl SignIn {
         let password = input("", String::new(), true, window, cx);
         let new_password = input("", String::new(), true, window, cx);
         let confirm = input("", String::new(), true, window, cx);
-        let subs = [&server, &name, &email, &password, &new_password, &confirm]
+        let mut subs: Vec<Subscription> = [&server, &name, &email, &password, &new_password, &confirm]
             .map(|i| {
                 cx.subscribe_in(i, window, |this, _, ev: &InputEvent, window, cx| {
                     if let InputEvent::PressEnter { .. } = ev {
@@ -74,6 +86,11 @@ impl SignIn {
                 })
             })
             .into();
+        subs.push(cx.subscribe(&server, |this, _, ev: &InputEvent, cx| {
+            if let InputEvent::Change = ev {
+                this.probe_later(cx);
+            }
+        }));
         Self {
             server,
             name,
@@ -86,9 +103,58 @@ impl SignIn {
             busy: false,
             error: None,
             notice: None,
+            keep: true,
+            offers: None,
+            listed: None,
+            probing: 0,
             arriving: None,
             _subs: subs,
         }
+    }
+
+    /// The server's address as typed, made whole.
+    pub fn server_url(&self, cx: &gpui_kit::App) -> Option<String> {
+        origin(self.server.read(cx).value().trim())
+    }
+
+    /// Asks the typed server what it offers, once typing pauses.
+    fn probe_later(&mut self, cx: &mut Context<Self>) {
+        self.probing += 1;
+        let n = self.probing;
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(std::time::Duration::from_millis(600)).await;
+            let _ = this.update(cx, |this, cx| {
+                if this.probing == n {
+                    this.probe(cx);
+                }
+            });
+        })
+        .detach();
+    }
+
+    /// What the server offers, and the meetings on its sign-in page.
+    pub fn probe(&mut self, cx: &mut Context<Self>) {
+        let Some(url) = self.server_url(cx) else {
+            (self.offers, self.listed) = (None, None);
+            return cx.notify();
+        };
+        cx.spawn(async move |this, cx| {
+            let got = io(async move {
+                let server = Server::new(&url, Jar::default());
+                let hello = server.hello().await?;
+                let listed = server.listed().await.unwrap_or_default();
+                Ok::<_, room_core::api::ApiError>((hello, listed))
+            })
+            .await;
+            let _ = this.update(cx, |this, cx| {
+                (this.offers, this.listed) = match got {
+                    Ok((hello, listed)) => (Some((hello.registration, hello.resets)), Some(listed)),
+                    Err(_) => (None, None),
+                };
+                cx.notify();
+            });
+        })
+        .detach();
     }
 
     fn value(input: &Entity<InputState>, cx: &Context<Self>) -> String {
@@ -207,8 +273,8 @@ impl SignIn {
     }
 
     fn form(&self, p: &Palette, cx: &mut Context<Self>) -> Div {
-        let (heading, button) =
-            if self.creating { ("Create an account", "Create account") } else { ("Sign in", "Sign in") };
+        let button = if self.creating { "Create account" } else { "Sign in" };
+        let (registration, resets) = self.offers.unwrap_or((false, false));
         let switch = div()
             .flex()
             .justify_center()
@@ -231,14 +297,22 @@ impl SignIn {
                     }))
                     .child(if self.creating { "Sign in" } else { "Create an account" }),
             );
-        column(p, heading)
+        let keep = crate::ui::check(p, "keep-signed-in", "Keep me signed in", self.keep).on_click(cx.listener(
+            |this, _, _, cx| {
+                this.keep = !this.keep;
+                cx.notify();
+            },
+        ));
+        column(p)
             .child(field(p, "Server", &self.server))
             .when(self.creating, |d| d.child(field(p, "Your name", &self.name)))
             .child(field(p, "Email", &self.email))
             .child(field(p, "Password", &self.password))
             .when(!self.creating, |d| {
-                d.child(
-                    div().flex().justify_end().mt(px(-6.)).child(
+                // As the web's row: Keep me signed in, and the link where the
+                // server emails one.
+                d.child(div().flex().items_center().justify_between().mt(px(-6.)).child(keep).when(resets, |d| {
+                    d.child(
                         clickable(div().id("forgot"), p.hover)
                             .px(px(8.))
                             .py(px(3.))
@@ -247,8 +321,8 @@ impl SignIn {
                             .text_color(p.muted)
                             .on_click(cx.listener(|this, _, _, cx| this.forgot(cx)))
                             .child("Forgot your password?"),
-                    ),
-                )
+                    )
+                }))
             })
             .children(self.error.clone().map(|e| error_line(p, e)))
             .children(self.notice.clone().map(|n| notice_line(p, n)))
@@ -256,13 +330,14 @@ impl SignIn {
                 primary(p, "sign-in", if self.busy { "One moment…" } else { button }, self.busy)
                     .on_click(cx.listener(|this, _, window, cx| this.submit(window, cx))),
             )
-            .child(switch)
+            .when(registration || self.creating, |d| d.child(switch))
             .child(back(p).on_click(cx.listener(|_, _, _, cx| cx.emit(SignInEvent::Back))))
     }
 
     /// After a sign-in with a temporary password: the account's own, twice.
     fn choose_form(&self, p: &Palette, email: &str, cx: &mut Context<Self>) -> Div {
-        column(p, "Choose your password")
+        column(p)
+            .child(div().text_center().text_size(px(15.)).font_weight(FontWeight::BOLD).child("Choose your password"))
             .child(hint(p, format!("{email} has a temporary password from an admin. Choose your own to go on.")))
             .child(field(p, "New password", &self.new_password))
             .child(field(p, "Confirm password", &self.confirm))
@@ -278,15 +353,16 @@ impl SignIn {
     }
 }
 
-/// The form's column: the logo, and what it asks for.
-fn column(p: &Palette, heading: &'static str) -> Div {
+/// The form's column: the logo and the tagline, as the web app's
+/// auth_head, over what it asks for.
+fn column(p: &Palette) -> Div {
     div()
         .w(px(380.))
         .flex()
         .flex_col()
         .gap(px(16.))
         .child(div().flex().justify_center().child(logo(32., p)))
-        .child(div().text_center().text_size(px(15.)).text_color(p.muted).child(heading))
+        .child(div().text_center().text_size(px(15.)).text_color(p.muted).child("Self-hosted video meetings"))
 }
 
 fn back(p: &Palette) -> gpui_kit::Stateful<Div> {
@@ -313,7 +389,7 @@ impl SignIn {
         if crate::warp::PLAYS {
             self.arriving = Some(Arriving { account, warp: None, shown: None });
         } else {
-            cx.emit(SignInEvent::Done(account));
+            cx.emit(SignInEvent::Done(account, self.keep));
         }
     }
 
@@ -359,7 +435,7 @@ impl SignIn {
         if let Some((_, old)) = done.shown {
             cx.drop_image(old, None);
         }
-        cx.emit(SignInEvent::Done(done.account));
+        cx.emit(SignInEvent::Done(done.account, self.keep));
         true
     }
 
@@ -411,16 +487,25 @@ impl Render for SignIn {
         self.arrive(window, cx);
         let fading =
             self.arriving.as_ref().and_then(|a| a.warp.as_ref()).map_or(1., |w| 1. - (w.elapsed() / 0.25).min(1.));
+        if self.offers.is_none() && self.listed.is_none() && self.probing == 0 {
+            // A server kept from last time: its list at once.
+            self.probing = 1;
+            self.probe(cx);
+        }
+        // Wide windows only, as the web's panel.
+        let wide = f32::from(window.viewport_size().width) > 900.;
+        let form = div().flex_1().h_full().flex().items_center().justify_center().child(div().opacity(fading).child(
+            match self.choosing.as_ref().map(|(a, _)| a.me.email.clone()) {
+                Some(email) => self.choose_form(&p, &email, cx),
+                None => self.form(&p, cx),
+            },
+        ));
         div()
             .relative()
             .size_full()
             .flex()
-            .items_center()
-            .justify_center()
-            .child(div().opacity(fading).child(match self.choosing.as_ref().map(|(a, _)| a.me.email.clone()) {
-                Some(email) => self.choose_form(&p, &email, cx),
-                None => self.form(&p, cx),
-            }))
+            .child(form)
+            .when(wide, |d| d.child(self.listed_panel(&p, cx).opacity(fading)))
             .children(self.arrival(&p, window))
     }
 }

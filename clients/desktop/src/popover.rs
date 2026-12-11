@@ -177,6 +177,32 @@ impl Popover {
 /// How long a popover takes to fade out.
 pub const LEAVE: Duration = Duration::from_millis(120);
 
+/// What a drop-down list's row does when chosen.
+pub type Chosen = Box<dyn Fn(&gpui_kit::ClickEvent, &mut Window, &mut App)>;
+
+/// A drop-down's open list under its box at `at`, as the web app's
+/// `<select>`: (words, chosen, what choosing does) for each row, scrolling
+/// past 300 pixels, inside `area`.
+pub fn choice_list(
+    p: &Palette,
+    name: &str,
+    at: Bounds<Pixels>,
+    area: Bounds<Pixels>,
+    rows: Vec<(String, bool, Chosen)>,
+    close: impl Fn(&mut Window, &mut App) + Clone + 'static,
+) -> AnyElement {
+    let rows = rows.into_iter().enumerate().map(|(i, (words, chosen, then))| {
+        crate::ui::menu_choice(p, ElementId::Name(SharedString::from(format!("{name}-{i}"))), words, chosen)
+            .on_click(move |ev, window, cx| then(ev, window, cx))
+    });
+    let list =
+        div().id(ElementId::Name(SharedString::from(format!("{name}-list")))).max_h(px(300.)).overflow_y_scroll();
+    let place = Place::list(at);
+    let panel = crate::ui::menu_panel(p, place.width).child(list.children(rows));
+    Popover { id: ElementId::Name(SharedString::from(format!("{name}-pop"))), place, panel, leaving: None }
+        .render(p, area, close)
+}
+
 #[cfg(test)]
 mod tests {
     use super::{Place, Side, horizontal};

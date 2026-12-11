@@ -199,6 +199,12 @@ impl Server {
         Ok(hello)
     }
 
+    /// The meetings shown on the server's sign-in page.
+    pub async fn listed(&self) -> ApiResult<Vec<crate::models::Listed>> {
+        let body = self.get_value("/api/v1/listed").await?;
+        serde_json::from_value(body["meetings"].clone()).map_err(|_| ApiError::NotRoom)
+    }
+
     pub async fn sign_in(&self, email: &str, password: &str) -> ApiResult<Me> {
         let body = self.post_value("/api/v1/sign-in", &json!({"email": email, "password": password})).await?;
         self.signed_in(body)
@@ -247,6 +253,33 @@ impl Server {
     pub async fn create_meeting(&self, fields: &Value) -> ApiResult<Meeting> {
         let body = self.post_value("/meetings", fields).await?;
         serde_json::from_value(body["meeting"].clone()).map_err(|_| ApiError::NotRoom)
+    }
+
+    /// One of the account's meetings as the schedule form edits it.
+    pub async fn meeting(&self, id: i64) -> ApiResult<Meeting> {
+        let body = self.get_value(&format!("/meetings/{id}.json")).await?;
+        serde_json::from_value(body["meeting"].clone()).map_err(|_| ApiError::NotRoom)
+    }
+
+    pub async fn update_meeting(&self, id: i64, fields: &Value) -> ApiResult<Meeting> {
+        let body = self.post_value(&format!("/meetings/{id}"), fields).await?;
+        serde_json::from_value(body["meeting"].clone()).map_err(|_| ApiError::NotRoom)
+    }
+
+    /// A meeting's page: the meeting and its past sessions.
+    pub async fn meeting_page(&self, id: i64) -> ApiResult<crate::models::MeetingPage> {
+        self.get(&format!("/api/v1/meetings/{id}")).await
+    }
+
+    /// A session's report: attendance, polls, recordings.
+    pub async fn report(&self, session_id: i64) -> ApiResult<crate::models::Report> {
+        self.get(&format!("/api/v1/sessions/{session_id}")).await
+    }
+
+    /// The polls written ahead for a meeting, as the meeting sends them.
+    pub async fn meeting_polls(&self, id: i64) -> ApiResult<Vec<Value>> {
+        let body = self.get_value(&format!("/meetings/{id}/polls")).await?;
+        Ok(body["polls"].as_array().cloned().unwrap_or_default())
     }
 
     pub async fn delete_meeting(&self, id: i64) -> ApiResult<()> {

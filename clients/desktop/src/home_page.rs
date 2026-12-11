@@ -13,7 +13,7 @@ use room_core::models::{LiveMeeting, Meeting, local};
 
 use crate::motion::ease_bg;
 use crate::palette::Palette;
-use crate::portal::{Portal, PortalEvent};
+use crate::portal::{Page, Portal, PortalEvent};
 use crate::ui::{card, clickable, icon, icon_button, label, segment, segmented, tip};
 
 /// A second action inside a tile: a pill of its own, so it reads as a
@@ -277,7 +277,7 @@ impl Portal {
 
     /// A row of a meeting list: when, over its day (or what stands in for
     /// one), then what and its facts. The caller adds the actions.
-    fn row(&self, p: &Palette, day: &str, when: String, topic: &str, facts: String) -> Div {
+    fn row(&self, p: &Palette, day: &str, when: String, topic: impl IntoElement, facts: impl IntoElement) -> Div {
         card(p)
             .px(px(16.))
             .py(px(12.))
@@ -299,17 +299,7 @@ impl Portal {
                     )
                     .child(div().text_size(px(14.5)).font_weight(FontWeight::BOLD).child(when)),
             )
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .flex()
-                    .flex_col()
-                    .child(
-                        div().truncate().text_size(px(15.)).font_weight(FontWeight::SEMIBOLD).child(topic.to_owned()),
-                    )
-                    .child(div().truncate().text_size(px(12.5)).text_color(p.faint).child(facts)),
-            )
+            .child(div().flex_1().min_w_0().flex().flex_col().child(topic).child(facts))
     }
 
     /// A row's Start or Join.
@@ -325,26 +315,54 @@ impl Portal {
             .child(text)
     }
 
-    /// One meeting in a list: when, what, and Start, Copy link, Delete.
+    /// Under a meeting's topic, as the web app's .mrow-sub: its ID, how
+    /// long, how it repeats, a theater, and Live while it runs.
+    pub fn meeting_facts(&self, p: &Palette, m: &Meeting, timed: bool) -> Div {
+        let mut line = div().flex().items_center().gap(px(4.)).text_size(px(12.5)).text_color(p.faint);
+        let mut words = format!("ID {}", m.pretty);
+        if timed {
+            words.push_str(&format!(" · {}", crate::lists::minutes(m.duration * 60)));
+        }
+        line = line.child(words);
+        if m.recurrence != "none" && !m.recurrence.is_empty() {
+            let mut how = m.recurrence.clone();
+            how[..1].make_ascii_uppercase();
+            line = line.child(" · ").child(icon("repeat", 13., p.faint)).child(how);
+        }
+        if m.theater {
+            line = line.child(" · ").child(icon("film", 13., p.faint)).child("Theater");
+        }
+        line.when(m.live, |d| d.child(div().ml(px(4.)).child(crate::ui::chip(p, "Live"))))
+    }
+
+    /// One meeting in a list, as the web app's meeting_row: when, what (its
+    /// page), and Start or Join, Copy invitation, Edit and Delete.
     pub fn meeting_row(&self, p: &Palette, key: &str, m: &Meeting, deletable: bool, cx: &mut Context<Self>) -> Div {
-        let (when, day) = match m.starts() {
-            Some(t) if m.kind == "scheduled" => (t.format("%-I:%M %p").to_string(), t.format("%a, %b %-d").to_string()),
-            _ if m.kind == "personal" => ("Personal".into(), "ALWAYS ON".into()),
-            _ => ("Any time".into(), "NO SET TIME".into()),
+        let start = m.starts().filter(|_| m.kind == "scheduled");
+        let (when, day) = match start {
+            Some(t) => (t.format("%-I:%M %p").to_string(), t.format("%a, %b %-d").to_string()),
+            None => ("Any time".into(), "No set time".into()),
         };
         let id = |what: &str| ElementId::Name(SharedString::from(format!("{key}-{what}-{}", m.id)));
-        let (start, copy, gone) = (m.clone(), m.clone(), m.clone());
-        let facts = format!("ID {}{}", m.pretty, if m.theater { " · Theater" } else { "" });
-        self.row(p, &day, when, &m.topic, facts)
+        let (go, gone, meeting_id) = (m.clone(), m.clone(), m.id);
+        let title = topic_line(&m.topic, format!("{key}-title-{}", m.id))
+            .cursor_pointer()
+            .hover(|s| s.underline())
+            .on_click(cx.listener(move |this, _, _, cx| this.go(Page::Meeting(meeting_id), cx)));
+        self.row(p, &day, when, title, self.meeting_facts(p, m, start.is_some()))
             .child(
                 self.go_button(p, id("start"), if m.live { "Join" } else { "Start" })
-                    .on_click(cx.listener(move |this, _, _, cx| this.start(&start, cx))),
+                    .on_click(cx.listener(move |this, _, _, cx| this.start(&go, cx))),
             )
             .child(
-                tip(icon_button(p, id("copy"), "copy", 16.), "Copy link")
-                    .on_click(cx.listener(move |this, _, _, cx| this.copy_link(&copy, cx))),
+                tip(icon_button(p, id("copy"), "copy", 16.), "Copy invitation")
+                    .on_click(cx.listener(move |this, _, _, cx| this.copy_invitation(meeting_id, cx))),
             )
-            .when(deletable, |d| {
+            .child(
+                tip(icon_button(p, id("edit"), "edit", 16.), "Edit")
+                    .on_click(cx.listener(move |this, _, _, cx| this.edit(meeting_id, cx))),
+            )
+            .when(deletable && m.kind != "personal", |d| {
                 d.child(
                     tip(icon_button(p, id("delete"), "delete", 16.), "Delete")
                         .on_click(cx.listener(move |this, _, _, cx| this.delete(&gone, cx))),
@@ -358,10 +376,22 @@ impl Portal {
     fn live_row(&self, p: &Palette, live: &LiveMeeting, cx: &mut Context<Self>) -> Div {
         let since = local(&live.started).map(|t| t.format("%-I:%M %p").to_string()).unwrap_or_default();
         let people = if live.present == 1 { "1 person".to_owned() } else { format!("{} people", live.present) };
-        let facts = format!("{} · {people}{}", live.host, if live.theater { " · Theater" } else { "" });
-        let (code, passcode) = (live.code.clone(), live.passcode.clone());
+        let facts = div()
+            .flex()
+            .items_center()
+            .gap(px(4.))
+            .text_size(px(12.5))
+            .text_color(p.faint)
+            .child(format!("{} · {people}", live.host))
+            .when(live.theater, |d| d.child(" · ").child(icon("film", 13., p.faint)).child("Theater"));
+        let (code, passcode, meeting_id) = (live.code.clone(), live.passcode.clone(), live.meeting_id);
         let id = ElementId::Name(SharedString::from(format!("live-join-{}", live.id)));
-        self.row(p, "Since", since, &live.topic, facts).child(
+        let title = topic_line(&live.topic, format!("live-title-{}", live.id)).when(live.mine, |d| {
+            d.cursor_pointer()
+                .hover(|s| s.underline())
+                .on_click(cx.listener(move |this, _, _, cx| this.go(Page::Meeting(meeting_id), cx)))
+        });
+        self.row(p, "Since", since, title, facts).child(
             self.go_button(p, id, "Join").on_click(cx.listener(move |this, _, _, cx| this.enter(&code, &passcode, cx))),
         )
     }
@@ -373,8 +403,9 @@ impl Portal {
             .flex_col()
             .items_center()
             .gap(px(8.))
-            .child(div().text_size(px(16.)).font_weight(FontWeight::BOLD).child(title.to_owned()))
-            .child(div().text_size(px(14.)).text_color(p.muted).text_center().child(text.to_owned()))
+            .child(div().text_size(px(17.)).font_weight(FontWeight::EXTRA_BOLD).child(title.to_owned()))
+            // As the web's .empty-text, about 42 characters wide.
+            .child(div().max_w(px(360.)).text_size(px(14.)).text_color(p.muted).text_center().child(text.to_owned()))
     }
 
     /// In progress or Scheduled, over Home's list.
@@ -450,4 +481,14 @@ impl Portal {
         let side = if self.agenda_live { self.live_list(p, side, cx) } else { self.scheduled_list(p, side, cx) };
         div().flex().flex_wrap().gap(px(48.)).items_start().child(self.tiles(p, cx)).child(side)
     }
+}
+
+/// A meeting's topic in a row, cut short to fit.
+fn topic_line(topic: &str, id: String) -> Stateful<Div> {
+    div()
+        .id(ElementId::Name(SharedString::from(id)))
+        .truncate()
+        .text_size(px(15.))
+        .font_weight(FontWeight::SEMIBOLD)
+        .child(topic.to_owned())
 }

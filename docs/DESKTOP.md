@@ -17,38 +17,51 @@ x86_64 and for ARM (aarch64), the ARM ones on GitHub's ARM runners
   account: a meeting link carries its server and passcode; an ID alone takes
   the server's address too.
 - **Sign in** to a server, or create an account where it takes new ones,
-  on a form alone in the window, then the portal. The web app's way in, the
+  as the web app's page (`sign_in.rs`, `sign_in_side.rs`): the form, with
+  Keep me signed in, and beside it on a wide window the accent panel of the
+  meetings the server's hosts list there, each to join as a guest; then the
+  portal. The web app's way in, the
   tunnel of video tiles drawn on the computer's cores (`warp.rs`, the web
   app's shader ported), is kept but off (`warp::PLAYS`).
-  The session is kept between runs (`~/.config/room/accounts.json`, readable
-  only by you), so the app opens signed in.
+  With Keep me signed in, the session is kept between runs
+  (`~/.config/room/accounts.json`, readable only by you), so the app opens
+  signed in.
 - **The portal**, laid out as the web app's: the sidebar (Home, Meetings,
-  Recordings, Join a meeting, and at its foot your picture and name with
-  Settings and Sign out), the top bar (Schedule, New
+  Recordings, Dashboard for admins, Join a meeting, and at its foot your
+  picture and name, which open Settings at Account, with Settings and Sign
+  out), the top bar (Schedule, New
   meeting), and the pages. Home has New meeting, Join, Schedule and Copy my
   room link, the time, and a list switched between In progress (first: every
   meeting running on the server, to join at once; another's still asks its
   passcode) and Scheduled (the next seven days and the meetings always
   available), current every 20 seconds as on the web.
-  Meetings has Upcoming, Always available, Previous and Personal room.
-  Recordings downloads a recording to the Downloads folder.
-- **Schedule** a meeting: topic, date, time and length in this computer's
-  time zone, or no set time; the passcode; the waiting room.
+  Meetings has Upcoming, Always available, Previous (a table, each with its
+  Report) and Personal room (its card, with the host key); each meeting
+  opens its page (`pages.rs`: its facts and tools, the polls written ahead
+  for it, `poll_dialog.rs`, and its past sessions), and a report shows the
+  attendance, polls and recordings. Deleting a meeting offers Undo.
+  Recordings are cards that open in this computer's player, to download or
+  delete. Dashboard (`dashboard.rs`) has the server's numbers and the
+  meetings running, to join or end.
+- **Schedule** or **edit** a meeting (`schedule_dialog/`), with every field
+  of the web app's form: topic, description, theater, no set time, when in
+  the meeting's time zone, duration, time zone, repeats, passcode,
+  alternative hosts, and the meeting's options.
 - **Settings** takes the whole window, as Flaq's does: its sections where
   the sidebar was, a back arrow (or Escape, or the gear) to return. Preferences: Account
   (picture, name, timezone, personal room and host key, password), Meetings
   (how new meetings start out), Audio & video (this computer's camera,
   microphone and speaker, then the account's preferences), Keyboard
   shortcuts. Server, for admins only (the server sends it to no
-  one else and checks every change again): Overview (the web app's
-  dashboard: the numbers, and the meetings running, to join or end),
-  General (sign-up, people per meeting, the background work), Users (add,
+  one else and checks every change again): General (sign-up, people per meeting, the background work), Users (add,
   reset a password, make admin, delete), Security (Turnstile; turning
   it on takes its challenge, which needs a browser, so the button opens
   the website's Security section) and Email (the mail server that sends
   links for forgotten passwords, and a test message). Sign-in has Forgot
-  your password?, which asks the server to email that link. About, as Flaq's: the version, the
-  server and what's new. All but the devices are the account's, saved on
+  your password?, which asks the server to email that link. About, as the web app's
+  (`settings/about.rs`): the version, who built it, its license and
+  source, what the app is built with, the server, updates and the
+  changelog. All but the devices are the account's, saved on
   the server, and meetings in the app follow them (`meeting/choices.rs`): joining muted or without video,
   the preview, asking before leaving, mirror, HD, names on video, hiding
   self or non-video tiles, people per page, and the microphone's
