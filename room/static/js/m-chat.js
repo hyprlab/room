@@ -166,7 +166,8 @@ compose.addEventListener("submit", function (e) {
   e.preventDefault();
   var body = text.value.trim();
   if (!body) return;
-  if (body.length > 4000) { toast("Messages are limited to 4000 characters.", null, null, true); return; }
+  // Characters, as the desktop app counts them: an emoji is one.
+  if (Array.from(body).length > 4000) { toast("Messages are limited to 4000 characters.", null, null, true); return; }
   var to = toSelect.value;
   sealMessage(to, { t: body }).then(function (sealed) {
     return post("chat", { body: sealed, to: to, replyTo: replyTo });

@@ -1,7 +1,7 @@
 //! The message box under the chat: it grows a line at a time as the text
 //! does, up to 300 pixels, then scrolls. Enter sends and Shift+Enter starts
-//! a new line. A message holds 2000 characters: the count shows from 1900,
-//! yellow, and turns red at 2000, but typing goes on; sending something
+//! a new line. A message holds 4000 characters: the count shows from 3900,
+//! yellow, and turns red at 4000, but typing goes on; sending something
 //! longer offers to send it as several messages, cut where a paragraph, a
 //! line, a sentence or a word ends.
 
@@ -17,9 +17,9 @@ use crate::popover::anchor;
 use crate::ui::{ghost, icon, icon_button, primary, tip};
 
 /// The most one message holds, in characters.
-pub const LIMIT: usize = 2000;
+pub const LIMIT: usize = 4000;
 /// From here the count shows.
-const NEAR: usize = 1900;
+const NEAR: usize = 3900;
 const LINE_H: f32 = 20.;
 /// As many lines as fit in 300 pixels, with the box's padding.
 const MOST_LINES: usize = 14;

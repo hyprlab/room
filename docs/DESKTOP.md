@@ -99,8 +99,8 @@ x86_64 and for ARM (aarch64), the ARM ones on GitHub's ARM runners
     made by `dev/emoji-list.py` from Unicode's emoji-test.txt). The
     message box (`meeting/composer.rs`) grows with the text up to 300
     pixels, then scrolls; Enter sends and Shift+Enter starts a line. A
-    message holds 2000 characters: the count shows from 1900, yellow, red
-    from 2000, and a longer one is offered as several messages, cut where
+    message holds 4000 characters: the count shows from 3900, yellow, red
+    from 4000, and a longer one is offered as several messages, cut where
     a paragraph, sentence or word ends;
   - right-click menus (`meeting/context.rs`), in meetings and theaters: on
     someone's tile or row (message privately; my own microphone, camera,
