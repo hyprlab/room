@@ -24,6 +24,10 @@ pub struct Choices {
     pub noise_suppression: bool,
     pub echo_cancellation: bool,
     pub auto_gain: bool,
+    /// Captions on from joining.
+    pub captions: bool,
+    /// Hold Space to talk while muted.
+    pub push_to_talk: bool,
 }
 
 impl Choices {
@@ -44,6 +48,8 @@ impl Choices {
             noise_suppression: flag("noise_suppression", true),
             echo_cancellation: flag("echo_cancellation", true),
             auto_gain: flag("auto_gain", true),
+            captions: flag("captions", false),
+            push_to_talk: flag("push_to_talk", false),
         };
         if !config.signed_in {
             choices.mute_on_join = local.join_muted;

@@ -3,7 +3,7 @@
 //! panel, toolbar), with whatever menu is open above it.
 
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, Context, KeyDownEvent, Window, div, px};
+use gpui_kit::{AnyElement, Context, KeyDownEvent, KeyUpEvent, Window, div, px};
 
 use super::bar::{BAR_H, TOP_H};
 use super::panels::PANEL_W;
@@ -13,7 +13,8 @@ use crate::palette::palette;
 
 impl MeetingView {
     /// Zoom's shortcuts, which the web app has too: Alt+A mute, Alt+V video,
-    /// Alt+S share, Alt+H chat, Alt+U participants, Alt+Y raise hand.
+    /// Alt+S share, Alt+H chat, Alt+U participants, Alt+Y raise hand, Alt+C
+    /// captions, Alt+F full screen, Alt+Q leave; and hold Space to talk.
     fn shortcut(&mut self, ev: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         let keys = &ev.keystroke;
         if keys.key == "escape" && self.pop.is_some() {
@@ -22,6 +23,17 @@ impl MeetingView {
         }
         if keys.key == "escape" && self.cinema.on {
             window.toggle_fullscreen();
+            return cx.stop_propagation();
+        }
+        // Hold Space to talk while muted, when Settings says so; not while
+        // typing in a box.
+        let plain = !keys.modifiers.alt && !keys.modifiers.control && !keys.modifiers.platform;
+        if self.phase == Phase::In && keys.key == "space" && plain && self.focus.is_focused(window) {
+            let muted = !self.call.as_ref().is_some_and(|c| c.mic_on());
+            if self.choices.push_to_talk && muted && !ev.is_held && !self.talking {
+                self.talking = true;
+                self.toggle_mic(cx);
+            }
             return cx.stop_propagation();
         }
         if self.phase != Phase::In || !keys.modifiers.alt || keys.modifiers.control || keys.modifiers.platform {
@@ -33,11 +45,16 @@ impl MeetingView {
             "s" => self.toggle_share(cx),
             "h" => self.toggle_panel(Panel::Chat, cx),
             "u" => self.toggle_panel(Panel::People, cx),
+            "c" => {
+                let on = self.captions.shown;
+                self.set_captions(!on, cx)
+            }
             "y" => {
                 let up = !self.my_hand();
                 self.act("hand", serde_json::json!({"value": up}), cx);
             }
             "f" => window.toggle_fullscreen(),
+            "q" => self.open_dialog(super::dialogs::Dialog::Leave, cx),
             _ => return,
         }
         cx.stop_propagation();
@@ -151,6 +168,15 @@ impl Render for MeetingView {
         crate::assets::emoji_fallback(div())
             .track_focus(&self.focus)
             .on_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| this.shortcut(ev, window, cx)))
+            .on_key_up(cx.listener(|this, ev: &KeyUpEvent, _, cx| {
+                // Space let go: muted again.
+                if ev.keystroke.key == "space" && this.talking {
+                    this.talking = false;
+                    if this.call.as_ref().is_some_and(|c| c.mic_on()) {
+                        this.toggle_mic(cx);
+                    }
+                }
+            }))
             .relative()
             .size_full()
             .font_family("Inter")

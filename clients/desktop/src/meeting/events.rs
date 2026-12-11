@@ -62,6 +62,8 @@ impl MeetingView {
                 }
             }
             CallEvent::Peer { topic, from, data } if topic == "film" => self.film_news(from, &data),
+            CallEvent::Peer { topic, from, data } if topic == "caption" => self.caption_news(&from, &data),
+            CallEvent::Peer { topic, from, data } if topic == "caption-want" => self.caption_want(&from, &data),
             CallEvent::Peer { .. } => {}
             CallEvent::Reconnecting(true) => self.say("Reconnecting…", cx),
             CallEvent::Reconnecting(false) => self.say("Connected again.", cx),

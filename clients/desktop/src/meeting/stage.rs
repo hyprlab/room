@@ -466,6 +466,7 @@ impl MeetingView {
                     ),
                 )
             })
+            .children(self.captions_view(w))
             .children(self.banner_view(p, cx))
             .children(self.toasts(p, cx))
     }

@@ -10,6 +10,7 @@
 mod actions;
 mod asks;
 mod bar;
+mod captions;
 mod chat;
 mod choices;
 mod cinema;
@@ -90,6 +91,7 @@ pub enum Panel {
     Chat,
     Polls,
     Rooms,
+    Transcript,
 }
 
 impl Panel {
@@ -105,6 +107,7 @@ impl Panel {
             Panel::Chat => "Chat",
             Panel::Polls => "Polls",
             Panel::Rooms => "Breakout rooms",
+            Panel::Transcript => "Transcript",
         }
     }
 }
@@ -249,10 +252,14 @@ pub struct MeetingView {
     pub rooms: rooms::RoomsUi,
     /// Polls (polls.rs).
     pub polls: polls::PollsUi,
+    /// Captions and the transcript (captions.rs).
+    pub captions: captions::CaptionsUi,
     pub room_name: String,
     pub last_speaker: Option<String>,
     /// Who spoke lately, most recent first (not me).
     pub recent: Vec<String>,
+    /// Space is held to talk while muted.
+    pub talking: bool,
     pub hide_self: bool,
     pub hide_no_video: bool,
     /// Who I pinned, on this screen only, first first.
@@ -388,9 +395,11 @@ impl MeetingView {
             banner: None,
             rooms: rooms::RoomsUi::default(),
             polls: polls::PollsUi::default(),
+            captions: captions::CaptionsUi::default(),
             room_name: String::new(),
             last_speaker: None,
             recent: Vec::new(),
+            talking: false,
             hide_self: choices.hide_self,
             hide_no_video: choices.hide_non_video,
             pins: Vec::new(),

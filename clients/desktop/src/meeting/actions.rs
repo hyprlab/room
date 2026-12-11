@@ -112,6 +112,7 @@ impl MeetingView {
                     this.phase = Phase::In;
                     this.call = Some(call.clone());
                     this.load_polls(cx);
+                    this.captions_joined(cx);
                     this.listen(events, cx);
                     this.publish_start(call, cx);
                     let server = server.clone();

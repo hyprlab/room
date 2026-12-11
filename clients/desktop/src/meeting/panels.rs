@@ -268,6 +268,7 @@ impl MeetingView {
             Panel::Chat => self.chat_body(p, window, cx),
             Panel::Rooms => self.rooms_body(p, window, cx),
             Panel::Polls => self.polls_body(p, window, cx),
+            Panel::Transcript => self.transcript_body(p, window, cx),
         }
     }
 

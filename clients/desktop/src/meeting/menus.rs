@@ -276,6 +276,19 @@ impl MeetingView {
                     this.toggle_panel(super::Panel::Rooms, cx);
                 })))
             })
+            .when(self.captions_offered(), |d| {
+                let on = self.captions.shown;
+                d.child(entry("more-captions", "captions", "Captions").on_click(cx.listener(move |this, _, _, cx| {
+                    this.close_pop(cx);
+                    this.set_captions(!on, cx);
+                })))
+                .child(entry("more-transcript", "text", "Transcript").on_click(cx.listener(
+                    |this, _, _, cx| {
+                        this.close_pop(cx);
+                        this.toggle_panel(super::Panel::Transcript, cx);
+                    },
+                )))
+            })
             .child(entry("more-save-chat", "download", "Save chat").on_click(cx.listener(|this, _, _, cx| {
                 this.close_pop(cx);
                 this.save_chat(cx);
