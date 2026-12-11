@@ -272,6 +272,8 @@ pub struct MeetingView {
     pub recent: Vec<String>,
     /// Space is held to talk while muted.
     pub talking: bool,
+    /// Whose share shows when several share at once.
+    pub chosen_share: Option<String>,
     /// The connection dropped and is being made again.
     pub reconnecting: bool,
     /// The microphone's level before joining, and why the camera won't show.
@@ -419,6 +421,7 @@ impl MeetingView {
             last_speaker: None,
             recent: Vec::new(),
             talking: false,
+            chosen_share: None,
             reconnecting: false,
             meter: None,
             camera_note: None,

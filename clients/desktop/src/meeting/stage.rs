@@ -346,21 +346,106 @@ impl MeetingView {
             .child(div().flex_1().flex().items_center().children(main.map(|m| self.tile(p, m, mw, mh, cx))))
     }
 
-    fn share_view(&self, p: &Palette, sharer: &Person, w: f32, h: f32, cx: &Context<Self>) -> Div {
-        let picture = self.image(&format!("{}:screen", sharer.identity));
+    /// Who shares a screen now: the others whose screens come in, and me
+    /// when I share mine, by identity and name, in the order they began.
+    pub fn shares(&self) -> Vec<(String, String)> {
+        let mut list: Vec<(String, String)> = self
+            .people
+            .iter()
+            .filter(|p| p.screen.is_some() && !p.local)
+            .map(|p| (p.identity.clone(), p.name.clone()))
+            .collect();
+        if self.call.as_ref().is_some_and(|c| c.sharing()) {
+            list.push((self.me.clone(), "You".into()));
+        }
+        list
+    }
+
+    /// My own screen while I share it, as the web app's note: a screen
+    /// showing itself would recede forever.
+    fn my_share_card(&self, p: &Palette, cx: &Context<Self>) -> AnyElement {
+        let card = div()
+            .w(px(420.))
+            .max_w_full()
+            .px(px(28.))
+            .py(px(36.))
+            .rounded(px(20.))
+            .bg(p.surface)
+            .border_1()
+            .border_color(p.line)
+            .flex()
+            .flex_col()
+            .items_center()
+            .gap(px(14.))
+            .child(div().text_size(px(22.)).font_weight(FontWeight::EXTRA_BOLD).child("You are sharing your screen"))
+            .child(div().text_size(px(13.)).text_color(p.faint).child("Everyone in the meeting can see it."))
+            .child(
+                crate::ui::primary(p, "stop-my-share", "Stop sharing", false)
+                    .bg(p.leave)
+                    .text_color(gpui_kit::white())
+                    .on_click(cx.listener(|this, _, _, cx| this.toggle_share(cx))),
+            );
+        div().size_full().flex().items_center().justify_center().child(card).into_any_element()
+    }
+
+    fn share_view(&self, p: &Palette, w: f32, h: f32, cx: &Context<Self>) -> Div {
+        let shares = self.shares();
+        let chosen = self.chosen_share.clone().filter(|c| shares.iter().any(|s| &s.0 == c));
+        let (id, _) = chosen
+            .and_then(|c| shares.iter().find(|s| s.0 == c).cloned())
+            .or_else(|| shares.last().cloned())
+            .unwrap_or_default();
+        let sharer = self.people.iter().find(|x| x.identity == id && !x.local);
         let side_w = if w > 900. { 220. } else { 0. };
         let screen_w = if side_w > 0. { w - side_w - GAP } else { w };
-        let screen: AnyElement = match picture {
-            Some(image) => fitted(image, screen_w, h),
-            None => div()
-                .size_full()
-                .flex()
-                .items_center()
-                .justify_center()
-                .text_color(p.faint)
-                .child("Loading the shared screen…")
-                .into_any_element(),
+        let tabs_h = if shares.len() > 1 { 38. } else { 0. };
+        let screen: AnyElement = match sharer {
+            None => self.my_share_card(p, cx),
+            Some(s) => match self.image(&format!("{}:screen", s.identity)) {
+                Some(image) => fitted(image, screen_w, h - tabs_h),
+                None => self.waiting_for_picture(p),
+            },
         };
+        let label = sharer.map(|s| {
+            let words = match &s.film {
+                Some(title) => format!("Now showing: {title}"),
+                None => format!("{}'s screen", s.name),
+            };
+            div().absolute().top(px(10.)).left_0().right_0().flex().justify_center().child(
+                div()
+                    .px(px(12.))
+                    .py(px(5.))
+                    .rounded_full()
+                    .bg(gpui_kit::black().opacity(0.7))
+                    .text_color(gpui_kit::white())
+                    .text_size(px(12.5))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(words),
+            )
+        });
+        // Several shares at once: a tab for each, as on the web.
+        let tabs = (shares.len() > 1).then(|| {
+            div().h(px(tabs_h)).flex().items_center().gap(px(6.)).px(px(6.)).children(shares.iter().map(
+                |(who, name)| {
+                    let on = *who == id;
+                    let pick = who.clone();
+                    div()
+                        .id(ElementId::Name(SharedString::from(format!("share-tab-{who}"))))
+                        .px(px(12.))
+                        .py(px(5.))
+                        .rounded_full()
+                        .bg(if on { p.accent } else { gpui_kit::white().opacity(0.08) })
+                        .text_color(if on { p.accent_ink } else { p.muted })
+                        .text_size(px(12.5))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.chosen_share = Some(pick.clone());
+                            cx.notify();
+                        }))
+                        .child(name.clone())
+                },
+            ))
+        });
         let side = div().w(px(side_w)).flex_none().flex().flex_col().gap(px(GAP)).children(
             self.tiles()
                 .into_iter()
@@ -372,31 +457,17 @@ impl MeetingView {
             .flex()
             .gap(px(GAP))
             .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .h_full()
-                    .relative()
-                    .rounded(px(10.))
-                    .overflow_hidden()
-                    .bg(gpui_kit::black())
-                    .child(screen)
-                    .child(
-                        div()
-                            .absolute()
-                            .top(px(8.))
-                            .left(px(8.))
-                            .px(px(8.))
-                            .py(px(4.))
-                            .rounded(px(6.))
-                            .bg(gpui_kit::black().opacity(0.6))
-                            .text_color(gpui_kit::white())
-                            .text_size(px(12.5))
-                            .child(match &sharer.film {
-                                Some(title) => format!("Now showing: {title}"),
-                                None => format!("{}'s screen", sharer.name),
-                            }),
-                    ),
+                div().flex_1().min_w_0().h_full().flex().flex_col().children(tabs).child(
+                    div()
+                        .flex_1()
+                        .min_h_0()
+                        .relative()
+                        .rounded(px(10.))
+                        .overflow_hidden()
+                        .bg(gpui_kit::black())
+                        .child(screen)
+                        .children(label),
+                ),
             )
             .when(side_w > 0., |d| d.child(side))
     }
@@ -407,12 +478,12 @@ impl MeetingView {
         let (iw, ih) = (w - 2. * pad, h - 2. * pad);
         // A theater's full screen shows everyone here in place of the film.
         let theater = self.is_theater() && self.cinema_shows().is_none();
-        let sharer = self.sharer().filter(|_| !self.is_theater());
-        let body = match (sharer, self.view) {
+        let sharing = !self.is_theater() && !self.shares().is_empty();
+        let body = match (sharing, self.view) {
             _ if theater => self.theater_stage(p, iw, ih, cx),
-            (Some(sharer), _) => self.share_view(p, sharer, iw, ih, cx),
-            (None, View::Speaker) => self.speaker_view(p, iw, ih, cx),
-            (None, View::Gallery) => self.gallery(p, iw, ih, cx),
+            (true, _) => self.share_view(p, iw, ih, cx),
+            (false, View::Speaker) => self.speaker_view(p, iw, ih, cx),
+            (false, View::Gallery) => self.gallery(p, iw, ih, cx),
         };
         let pages = self.pages();
         let arrow = |id: &'static str, glyph: &'static str, left: bool| {
@@ -431,7 +502,7 @@ impl MeetingView {
                 .justify_center()
                 .child(icon(glyph, 22., gpui_kit::white()))
         };
-        let gallery_pages = !theater && sharer.is_none() && self.view == View::Gallery && pages > 1;
+        let gallery_pages = !theater && !sharing && self.view == View::Gallery && pages > 1;
         self.with_menu(div(), Pop::Stage, cx)
             .relative()
             .w(px(w))

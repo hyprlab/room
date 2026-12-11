@@ -281,7 +281,7 @@ impl MeetingView {
         }
     }
 
-    fn waiting_for_picture(&self, p: &Palette) -> AnyElement {
+    pub fn waiting_for_picture(&self, p: &Palette) -> AnyElement {
         div()
             .size_full()
             .flex()
