@@ -22,7 +22,7 @@ const BURST: usize = 9;
 const MOST: usize = 150;
 const QUEUE: usize = 12;
 const PILL_SECONDS: f32 = 2.4;
-const STRIP_H: f32 = 84.;
+pub const STRIP_H: f32 = 84.;
 const GAP: f32 = 8.;
 
 /// An emoji falling down the screen.

@@ -10,6 +10,7 @@ use room_core::rt::io;
 use serde_json::Value;
 use tokio::sync::mpsc::UnboundedReceiver;
 
+use super::cinema::Show;
 use super::{MeetingView, Phase, View};
 
 impl MeetingView {
@@ -181,10 +182,14 @@ impl MeetingView {
     /// Who is drawn now, and who of them large.
     pub fn on_stage(&self) -> (Vec<String>, Vec<String>) {
         let tiles = self.tiles();
-        if self.is_theater() {
-            return (self.theater_strip(), Vec::new());
+        match self.cinema_shows() {
+            Some(Show::Film) => return (Vec::new(), Vec::new()),
+            Some(Show::FilmPeople) => return (tiles.iter().map(|p| p.identity.clone()).collect(), Vec::new()),
+            Some(Show::People) => {}
+            None if self.is_theater() => return (self.theater_strip(), Vec::new()),
+            None => {}
         }
-        if self.sharer().is_some() {
+        if self.sharer().is_some() && !self.is_theater() {
             return (tiles.iter().take(6).map(|p| p.identity.clone()).collect(), Vec::new());
         }
         match self.view {

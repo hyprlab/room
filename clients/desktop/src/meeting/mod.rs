@@ -209,6 +209,8 @@ pub struct MeetingView {
     pub last_speaker: Option<String>,
     pub hide_self: bool,
     pub hide_no_video: bool,
+    /// Who I pinned, on this screen only, first first.
+    pub pins: Vec<String>,
     images: HashMap<String, Shown>,
     focus: FocusHandle,
     _subs: Vec<Subscription>,
@@ -335,6 +337,7 @@ impl MeetingView {
             last_speaker: None,
             hide_self: choices.hide_self,
             hide_no_video: choices.hide_non_video,
+            pins: Vec::new(),
             choices,
             images: HashMap::new(),
             focus: cx.focus_handle(),

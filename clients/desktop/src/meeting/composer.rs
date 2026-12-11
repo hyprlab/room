@@ -263,8 +263,8 @@ impl MeetingView {
             .line_height(px(LINE_H));
         div()
             .p(px(12.))
-            // In full screen, level with the control bar beside it.
-            .when(self.cinema.on, |d| d.pb(px(super::cinema::INSET)))
+            // In full screen, level with the toolbar beside it.
+            .when(self.cinema.on, |d| d.pb(px(super::cinema::COMPOSER_PB)))
             .flex()
             .flex_col()
             .gap(px(6.))

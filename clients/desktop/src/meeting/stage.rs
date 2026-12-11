@@ -49,13 +49,42 @@ pub fn fit(n: usize, w: f32, h: f32) -> (usize, f32, f32) {
 }
 
 impl MeetingView {
-    /// Who gets a tile, after Hide self view and Hide non-video participants.
+    /// Who gets a tile, after Hide self view and Hide non-video participants:
+    /// the spotlight first, then whoever I pinned, then the rest as they came.
     pub fn tiles(&self) -> Vec<&Person> {
-        self.people
+        let spotlight = self.meta.spotlight();
+        let rank = |p: &&Person| {
+            let spot = spotlight.iter().position(|s| *s == p.identity);
+            spot.or_else(|| self.pins.iter().position(|s| *s == p.identity).map(|i| 100 + i)).unwrap_or(1000)
+        };
+        let mut tiles: Vec<&Person> = self
+            .people
             .iter()
             .filter(|p| !(p.local && self.hide_self && self.people.len() > 1))
             .filter(|p| !self.hide_no_video || p.camera.is_some() || p.local)
-            .collect()
+            .collect();
+        tiles.sort_by_key(rank);
+        tiles
+    }
+
+    /// Pins `identity` on this screen only, first, or unpins it, as the web
+    /// app does (m-layout.js): up to nine, and the first pin in Gallery
+    /// turns it to Speaker, where the pinned show large.
+    pub fn toggle_pin(&mut self, identity: &str, cx: &mut Context<Self>) {
+        match self.pins.iter().position(|s| s == identity) {
+            Some(at) => {
+                self.pins.remove(at);
+            }
+            None => {
+                self.pins.insert(0, identity.to_owned());
+                self.pins.truncate(9);
+                if self.pins.len() == 1 && self.view == View::Gallery {
+                    self.view = View::Speaker;
+                }
+            }
+        }
+        self.want_cameras();
+        cx.notify();
     }
 
     pub fn page_of<'a>(&self, tiles: &[&'a Person]) -> Vec<&'a Person> {
@@ -74,7 +103,7 @@ impl MeetingView {
         self.people.iter().find(|p| p.screen.is_some())
     }
 
-    /// Who Speaker view shows large: the spotlight, else who spoke last,
+    /// Who Speaker view shows large: the spotlight, else my pin, else who spoke last,
     /// else the first other person, else me.
     pub fn speaker(&self) -> Option<&Person> {
         let find = |id: &str| self.people.iter().find(|p| p.identity == id);
@@ -82,6 +111,7 @@ impl MeetingView {
             .spotlight()
             .first()
             .and_then(|id| find(id))
+            .or_else(|| self.pins.first().and_then(|id| find(id)))
             .or_else(|| self.last_speaker.as_deref().and_then(find))
             .or_else(|| self.people.iter().find(|p| !p.local))
             .or_else(|| self.people.first())
@@ -125,6 +155,7 @@ impl MeetingView {
             .bg(gpui_kit::black().opacity(0.6))
             .text_color(gpui_kit::white())
             .text_size(px(if small { 11. } else { 12.5 }))
+            .when(self.pins.contains(&person.identity), |d| d.child(icon("pin", 12., gpui_kit::white())))
             .when(!person.mic_on, |d| d.child(icon("mic-off", 13., p.live)))
             .child(div().truncate().child(format!("{}{host}{me}", person.name)));
         let hand = (!person.attrs.hand.is_empty()).then(|| {
@@ -264,8 +295,11 @@ impl MeetingView {
     pub fn stage(&self, p: &Palette, w: f32, h: f32, cx: &mut Context<Self>) -> Div {
         let pad = 12.;
         let (iw, ih) = (w - 2. * pad, h - 2. * pad);
-        let body = match (self.sharer(), self.view) {
-            _ if self.is_theater() => self.theater_stage(p, iw, ih, cx),
+        // A theater's full screen shows everyone here in place of the film.
+        let theater = self.is_theater() && self.cinema_shows().is_none();
+        let sharer = self.sharer().filter(|_| !self.is_theater());
+        let body = match (sharer, self.view) {
+            _ if theater => self.theater_stage(p, iw, ih, cx),
             (Some(sharer), _) => self.share_view(p, sharer, iw, ih, cx),
             (None, View::Speaker) => self.speaker_view(p, iw, ih, cx),
             (None, View::Gallery) => self.gallery(p, iw, ih, cx),
@@ -286,7 +320,7 @@ impl MeetingView {
                 .justify_center()
                 .child(icon(glyph, 22., gpui_kit::white()))
         };
-        let gallery_pages = self.sharer().is_none() && self.view == View::Gallery && pages > 1;
+        let gallery_pages = !theater && sharer.is_none() && self.view == View::Gallery && pages > 1;
         self.with_menu(div(), Pop::Stage, cx)
             .relative()
             .w(px(w))

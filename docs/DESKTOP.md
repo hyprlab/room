@@ -62,21 +62,26 @@ x86_64 and for ARM (aarch64), the ARM ones on GitHub's ARM runners
     media and data sealed with LiveKit's per-participant keys, chat sealed
     before it is sent;
   - the stage: Gallery (25 a page, tiles as large as fit), Speaker (whoever
-    speaks or is spotlighted, the rest above), and a shared screen large
-    with the cameras beside it. Tiles show the name, a muted microphone, a
-    raised hand, feedback and reactions, and outline whoever is speaking;
+    is spotlighted, else pinned, else speaks, the rest above), and a shared
+    screen large with the cameras beside it. Tiles show the name, a pin, a
+    muted microphone, a raised hand, feedback and reactions, and outline
+    whoever is speaking. Pin, on anyone's right-click menu, puts them first
+    on this screen only, up to nine, as the web app does;
   - a theater (`meeting/theater.rs`, `film_bar.rs`): the screen always,
     a marquee before the show, the film with where it is, its quality
     (Auto, 720p, 360p) and reactions raining down; the host plays a file
     (room-core's `film.rs`) with play, pause, a jump back, their own
     volume, another file and stop. Full screen (`meeting/cinema.rs`)
-    gives the film the whole screen: the chat floats over it on the
-    right, pinned or sliding away until the pointer reaches the edge (a
-    private message brings it out for a moment), and the controls float
-    at the foot, up while the pointer is near the bottom or kept up by
-    their own button; Escape leaves.
-    The chat's settings there set how solid its background is, and can
-    put it beside the film instead, always out on solid black, the film
+    gives the film the whole screen, and its View menu shows the film
+    alone, the film with everyone in a strip under it that scrolls
+    sideways, or everyone in Speaker or Gallery. The sidebar (Chat and
+    Participants) floats over it on the right, pinned or sliding away
+    until the pointer reaches the edge (a private message brings it out
+    for a moment). The meeting's top bar and toolbar, with the film's
+    controls over the toolbar, come in while the pointer is at the top or
+    the foot, or stay, the film fitting between them; Escape leaves. The
+    chat's settings there set how solid its background is, and can put
+    it beside the film instead, always out on solid black, the film
     shrinking;
   - the toolbar: Mute and Video with their device menus (which also open
     Settings at Audio & video), Security (hosts),

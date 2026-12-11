@@ -176,11 +176,19 @@ impl MeetingView {
         menu
     }
 
-    /// Someone's menu: for me, my own controls; for anyone else, a private
-    /// message, and for a host the moderation.
+    /// Someone's menu: pin or unpin them, then for me my own controls, for
+    /// anyone else a private message, and for a host the moderation.
     pub fn person_menu(&self, p: &Palette, identity: &str, cx: &Context<Self>) -> Div {
         let Some(person) = self.people.iter().find(|x| x.identity == identity) else { return menu_panel(p, 260.) };
-        let menu = menu_panel(p, 260.).child(menu_heading(p, person.name.clone()));
+        let who = identity.to_owned();
+        let pin = if self.pins.contains(&who) { "Unpin" } else { "Pin" };
+        let menu = menu_panel(p, 260.).child(menu_heading(p, person.name.clone())).child(self.entry(
+            p,
+            "pm-pin",
+            pin,
+            cx,
+            move |this, _, cx| this.toggle_pin(&who, cx),
+        ));
         if person.local {
             let spot = self.is_host().then(|| self.roles(p, identity, cx));
             return menu.child(self.my_items(p, cx)).children(spot.map(|s| div().child(menu_separator(p)).child(s)));

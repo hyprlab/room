@@ -8,6 +8,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, Context, Div, ElementId, SharedString, Stateful, Window, div, px};
 use serde_json::json;
 
+use super::cinema::Show;
 use super::{MeetingView, Pop, View};
 use crate::palette::Palette;
 use crate::popover::{LEAVE, Place, Popover, Side};
@@ -247,7 +248,27 @@ impl MeetingView {
                 this.close_pop(cx);
             }))
         };
-        menu_panel(p, Pop::View.width()).child(choice(View::Speaker, "Speaker")).child(choice(View::Gallery, "Gallery"))
+        let menu = menu_panel(p, Pop::View.width());
+        let Some(shows) = self.cinema_shows() else {
+            return menu.child(choice(View::Speaker, "Speaker")).child(choice(View::Gallery, "Gallery"));
+        };
+        // A theater's full screen: the film alone or with everyone under
+        // it, or everyone in place of it.
+        let show = |id: &'static str, text: &'static str, to: Show, view: Option<View>| {
+            let on = shows == to && view.is_none_or(|v| v == self.view);
+            menu_choice(p, id, text, on).on_click(cx.listener(move |this, _, _, cx| {
+                this.cinema.show = to;
+                if let Some(view) = view {
+                    this.view = view;
+                }
+                this.want_cameras();
+                this.close_pop(cx);
+            }))
+        };
+        menu.child(show("show-film", "Film", Show::Film, None))
+            .child(show("show-strip", "Film and people", Show::FilmPeople, None))
+            .child(show("show-speaker", "Speaker", Show::People, Some(View::Speaker)))
+            .child(show("show-gallery", "Gallery", Show::People, Some(View::Gallery)))
     }
 
     /// The code everyone compares (e2ee.rs), or why there is none yet.

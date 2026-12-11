@@ -1,50 +1,83 @@
 //! A theater's full screen, as Viibestream's viewer has it: the window
-//! fills the screen and the film fills the window, with nothing else drawn
-//! around it. The chat floats over the film on the right, on a shade that
-//! darkens toward the edge, as solid as chosen. Pinned, it stays; unpinned,
-//! it slides away and comes back while the pointer is at the right edge or
-//! on it, or for a few seconds when a private message arrives. It can sit
-//! beside the film instead, always out on solid black, the film shrinking
-//! to make room. The film's controls float
-//! in a pill at the foot, out of the way until the pointer nears the
-//! bottom, or pinned there. Small handles show where to point, and fade while the pointer
-//! rests. Escape, or the pill's last button, leaves full screen.
+//! fills the screen and the film fills the window. The View menu shows the
+//! film alone, the film with everyone in a strip under it that scrolls
+//! sideways, or everyone in Speaker or Gallery in place of the film.
+//!
+//! The sidebar floats over the film on the right, Chat and Participants,
+//! on a shade that darkens toward the edge, as solid as chosen. Pinned, it
+//! stays; unpinned, it slides away and comes back while the pointer is at
+//! the right edge or on it, or for a few seconds when a private message
+//! arrives. It can sit beside the film instead, always out on solid black,
+//! the film shrinking to make room.
+//!
+//! The meeting's own bars come to the edges: the top bar while the pointer
+//! is at the top, the toolbar (with the film's controls over it) while it
+//! nears the bottom, or both always, the film fitting between them. Small
+//! handles show where to point, and fade while the pointer rests. Escape,
+//! or the top bar's last button, leaves full screen.
 
 use std::time::{Duration, Instant};
 
 use gpui_kit::component::slider::{Slider, SliderEvent, SliderState};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    Background, Context, Div, Entity, FontWeight, MouseMoveEvent, Stateful, Subscription, Window, div,
-    linear_color_stop, linear_gradient, px,
+    Background, Context, Div, Entity, MouseMoveEvent, Stateful, Subscription, Window, div, linear_color_stop,
+    linear_gradient, px,
 };
 
-use super::film_bar::{BAR_H, button};
+use super::bar::{BAR_H as TOOL_H, TOP_H};
+use super::film_bar::BAR_H as FILM_H;
 use super::panels::PANEL_W;
-use super::{MeetingView, Pop};
+use super::theater::STRIP_H;
+use super::{MeetingView, Panel, Pop};
 use crate::motion::spring_to;
 use crate::palette::Palette;
 use crate::popover::anchor;
 use crate::store::{prefs, update};
-use crate::ui::{count, icon_button, menu_choice, menu_heading, menu_panel, menu_separator, tip};
+use crate::ui::{icon_button, menu_choice, menu_heading, menu_panel, menu_separator, tip};
+use room_core::call::Person;
 
 /// The strip at the right edge that brings an unpinned chat out.
 const EDGE: f32 = 24.;
-/// How near the bottom the pointer brings the controls up.
+/// How near the bottom the pointer brings the controls up; with the strip
+/// of people there, only the very edge, so pointing at them doesn't.
 const FOOT: f32 = 96.;
+/// How near the top the pointer brings the top bar down.
+const HEAD: f32 = 48.;
+const GAP: f32 = 8.;
 pub const INSET: f32 = 16.;
+/// Under the message box in full screen, so a one-line box sits level with
+/// the toolbar beside it: half of what the toolbar is taller by.
+pub const COMPOSER_PB: f32 = (TOOL_H - 46.) / 2.;
 const PEEK: Duration = Duration::from_secs(5);
 const IDLE: Duration = Duration::from_millis(2500);
+
+/// What a theater's full screen shows.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Show {
+    Film,
+    /// The film, with everyone in a strip under it.
+    FilmPeople,
+    /// Everyone, in Speaker or Gallery, in place of the film.
+    People,
+}
 
 pub struct Cinema {
     /// The theater is in full screen.
     pub on: bool,
+    pub show: Show,
     /// The chat stays out; unpinned, it comes when pointed at.
     pub pinned: bool,
     /// The chat sits beside the film rather than over it.
     beside: bool,
-    /// The controls stay up.
+    /// The bars stay out.
     controls_pinned: bool,
+    /// The pointer is near the foot, or the top, and has the bar there out.
+    low: bool,
+    high: bool,
+    /// How near the foot brings the toolbar out, and keeps it out.
+    foot: f32,
+    dock: f32,
     /// Where the pointer is in the window, and when it last moved.
     pointer: (f32, f32),
     moved: Instant,
@@ -60,9 +93,14 @@ impl Default for Cinema {
     fn default() -> Self {
         Cinema {
             on: false,
+            show: Show::Film,
             pinned: true,
             beside: false,
             controls_pinned: false,
+            low: false,
+            high: false,
+            foot: FOOT,
+            dock: FOOT,
             pointer: (0., 0.),
             moved: Instant::now(),
             size: (0., 0.),
@@ -85,7 +123,11 @@ impl Cinema {
     }
 
     fn controls_out(&self) -> bool {
-        self.controls_pinned || self.pointer.1 > self.size.1 - FOOT
+        self.controls_pinned || self.low
+    }
+
+    fn top_out(&self) -> bool {
+        self.controls_pinned || self.high
     }
 
     fn idle(&self) -> bool {
@@ -94,12 +136,19 @@ impl Cinema {
 
     /// The pointer moved to `x`, `y`: true when what shows changes.
     fn point(&mut self, x: f32, y: f32) -> bool {
-        let before = (self.controls_out(), self.pointed, self.idle());
+        let state = |c: &Self| (c.controls_out(), c.top_out(), c.pointed, c.idle());
+        let before = state(self);
         self.pointer = (x, y);
         self.moved = Instant::now();
         let reach = if self.pointed || self.chat_out() { PANEL_W } else { EDGE };
         self.pointed = !self.pinned && !self.beside && x > self.size.0 - reach;
-        before != (self.controls_out(), self.pointed, self.idle())
+        // On the sidebar, the bars stay as they are.
+        if self.chat_out() && x > self.size.0 - PANEL_W {
+            return before != state(self);
+        }
+        self.low = y > self.size.1 - if self.low { self.dock } else { self.foot };
+        self.high = y < if self.high { TOP_H + GAP } else { HEAD };
+        before != state(self)
     }
 }
 
@@ -118,71 +167,72 @@ pub fn shade_slider(cx: &mut Context<MeetingView>) -> (Entity<SliderState>, Subs
 }
 
 impl MeetingView {
+    /// What a theater's full screen shows, when the window is in it.
+    pub fn cinema_shows(&self) -> Option<Show> {
+        self.cinema.on.then_some(self.cinema.show)
+    }
+
     /// In or out of full screen, as the window is: each time in starts
-    /// with the chat pinned.
+    /// with the chat pinned. The cameras wanted change with it.
     pub fn sync_cinema(&mut self, window: &Window) {
         let on = self.is_theater() && window.is_fullscreen();
         if on && !self.cinema.on {
             self.cinema.pinned = true;
             self.cinema.moved = Instant::now();
         }
+        let changed = on != self.cinema.on;
         self.cinema.on = on;
+        if changed {
+            self.want_cameras();
+        }
     }
 
-    /// Pins the chat, or unpins it so it slides away.
-    fn pin_chat(&mut self, pinned: bool, cx: &mut Context<Self>) {
+    /// Pins the sidebar, or unpins it so it slides away.
+    pub fn pin_chat(&mut self, pinned: bool, cx: &mut Context<Self>) {
         self.cinema.pinned = pinned;
         self.cinema.pointed = false;
         self.cinema.peeked = None;
-        if pinned {
+        if pinned && self.side_tab == Panel::Chat {
             self.unread.remove(&self.talking_to.clone());
         }
         cx.notify();
     }
 
-    /// The pill at the foot: the film's controls, then the chat and the
-    /// way out of full screen.
-    fn cinema_bar(&self, p: &Palette, cx: &mut Context<Self>) -> Div {
-        let row = match self.sharer() {
-            Some(sharer) => self.film_bar(p, sharer, cx),
-            None => div().h(px(BAR_H)).px(px(6.)).flex().items_center().gap(px(6.)).child(
-                div()
-                    .flex_1()
-                    .pl(px(10.))
-                    .text_size(px(13.))
-                    .text_color(p.muted)
-                    .child("The show starts when the host plays something."),
-            ),
-        };
-        let pinned = self.cinema.pinned;
-        let unread = self.unread_count();
-        let chat = (!self.cinema.beside).then(|| {
-            let glyph = if pinned { "sidebar-collapse" } else { "sidebar-expand" };
-            let chat = button(p, "cinema-chat", glyph)
-                .relative()
-                .children(
-                    (!self.cinema.chat_out() && unread > 0)
-                        .then(|| div().absolute().top(px(-4.)).right(px(-4.)).child(count(p, unread))),
-                )
-                .on_click(cx.listener(move |this, _, _, cx| this.pin_chat(!pinned, cx)));
-            tip(chat, if pinned { "Collapse chat" } else { "Keep chat open" })
-        });
+    /// In the top bar: keep both bars out, the film fitting between them,
+    /// or let them come and go with the pointer.
+    pub fn controls_toggle(&self, p: &Palette, cx: &mut Context<Self>) -> Stateful<Div> {
         let held = self.cinema.controls_pinned;
         let glyph = if held { "footbar-collapse" } else { "footbar-expand" };
-        let pin = button(p, "cinema-pin-bar", glyph).on_click(cx.listener(move |_, _, _, cx| {
+        let button = icon_button(p, "cinema-pin-bars", glyph, 17.).on_click(cx.listener(move |_, _, _, cx| {
             update(cx, |s| s.prefs.theater_controls_pinned = !held);
             cx.notify();
         }));
-        let pin = tip(pin, if held { "Let the controls hide" } else { "Keep the controls on screen" });
-        let exit = button(p, "cinema-exit", "fullscreen-exit").on_click(|_, window, _| window.toggle_fullscreen());
+        tip(button, if held { "Let the controls hide" } else { "Keep the controls on screen" })
+    }
+
+    /// The film's controls, in a pill over the toolbar.
+    fn film_pill(&self, p: &Palette, sharer: &Person, cx: &mut Context<Self>) -> Div {
         div()
+            .w_full()
             .rounded_full()
             .px(px(8.))
             .bg(gpui_kit::black().opacity(0.72))
             .border_1()
             .border_color(gpui_kit::white().opacity(0.12))
             .shadow_lg()
-            .child(row.children(chat).child(pin).child(tip(exit, "Exit full screen (Esc)")))
+            .child(self.film_bar(p, sharer, cx))
+    }
+
+    /// Everyone, in a strip under the film that scrolls sideways.
+    fn people_strip(&self, p: &Palette, cx: &mut Context<Self>) -> Stateful<Div> {
+        let tiles = self.tiles().into_iter().map(|t| self.tile(p, t, STRIP_H * 16. / 9., STRIP_H, cx));
+        div()
+            .id("cinema-strip")
+            .size_full()
+            .overflow_x_scroll()
+            .flex()
+            .items_center()
+            .child(div().flex().flex_none().gap(px(GAP)).px(px(GAP)).mx_auto().children(tiles))
     }
 
     /// Under the chat: over the film, a shade that darkens toward the edge,
@@ -231,17 +281,17 @@ impl MeetingView {
             )
     }
 
-    /// The chat over the film or beside it: its head, with its settings and
-    /// the button that slides it away, then the conversations, the messages
-    /// and the message box.
+    /// The sidebar over the film or beside it: its head, Chat and
+    /// Participants with its settings and the button that slides it away,
+    /// then the one chosen.
     fn cinema_chat(&mut self, p: &Palette, window: &mut Window, cx: &mut Context<Self>) -> Div {
         let look = icon_button(p, "cinema-chat-look", "settings", 15.)
             .rounded_full()
             .relative()
             .child(anchor("cinema-chat-look"))
             .on_click(cx.listener(|this, _, window, cx| this.open_pop(Pop::ChatLook, "cinema-chat-look", window, cx)));
-        // Pinned, it folds the chat away; out only while pointed at, it
-        // keeps the chat open over the film.
+        // Pinned, it folds the sidebar away; out only while pointed at, it
+        // keeps it open over the film.
         let pinned = self.cinema.pinned;
         let hide = (!self.cinema.beside).then(|| {
             let glyph = if pinned { "sidebar-collapse" } else { "sidebar-expand" };
@@ -249,20 +299,20 @@ impl MeetingView {
                 icon_button(p, "cinema-hide-chat", glyph, 17.)
                     .rounded_full()
                     .on_click(cx.listener(move |this, _, _, cx| this.pin_chat(!pinned, cx))),
-                if pinned { "Collapse chat" } else { "Keep chat open" },
+                if pinned { "Collapse sidebar" } else { "Keep sidebar open" },
             )
         });
         let head = div()
             .flex_none()
             .flex()
             .items_center()
-            .px(px(16.))
-            .pt(px(14.))
-            .pb(px(4.))
-            .gap(px(2.))
-            .child(div().flex_1().text_size(px(15.)).font_weight(FontWeight::BOLD).child("Chat"))
-            .child(tip(look, "Chat settings"))
-            .children(hide);
+            .pr(px(10.))
+            .child(div().flex_1().min_w_0().child(self.head(p, Some(self.side_tab), cx)))
+            .child(div().pt(px(8.)).flex().gap(px(2.)).child(tip(look, "Chat settings")).children(hide));
+        let body = match self.side_tab {
+            Panel::Chat => self.chat_body(p, window, cx),
+            Panel::People => self.people_body(p, cx),
+        };
         div()
             .w(px(PANEL_W))
             .h_full()
@@ -271,24 +321,42 @@ impl MeetingView {
             .bg(self.chat_backing(cx))
             .text_color(p.ink)
             .child(head)
-            .child(self.chat_body(p, window, cx))
+            .child(body)
     }
 
-    /// Where to point: a handle at the foot for the controls, and at the
-    /// right edge for an unpinned chat, both gone while the pointer rests.
-    fn handles(&self, w: f32, h: f32) -> Vec<Div> {
+    /// Where to point: handles at the top and foot for the bars, and at the
+    /// right edge for an unpinned sidebar, all gone while the pointer rests.
+    /// `w` is the bars' width, `low` how far up the foot's sits.
+    fn handles(&self, w: f32, h: f32, low: f32) -> Vec<Div> {
         if self.cinema.idle() {
             return Vec::new();
         }
         let handle = || div().absolute().rounded_full().bg(gpui_kit::white().opacity(0.55)).shadow_md();
         let mut all = Vec::new();
         if !self.cinema.controls_out() {
-            all.push(handle().w(px(48.)).h(px(4.)).bottom(px(8.)).left(px(w / 2. - 24.)));
+            all.push(handle().w(px(48.)).h(px(4.)).bottom(px(low + 8.)).left(px(w / 2. - 24.)));
+        }
+        if !self.cinema.top_out() {
+            all.push(handle().w(px(48.)).h(px(4.)).top(px(8.)).left(px(w / 2. - 24.)));
         }
         if !self.cinema.chat_out() {
             all.push(handle().w(px(4.)).h(px(48.)).right(px(5.)).top(px(h / 2. - 24.)));
         }
         all
+    }
+
+    /// What fills the screen between the bars, `w` by `h`: the film, or
+    /// everyone in its place.
+    fn cinema_area(&mut self, p: &Palette, w: f32, h: f32, cx: &mut Context<Self>) -> Div {
+        if self.cinema.show == Show::People {
+            return self.stage(p, w, h, cx);
+        }
+        div()
+            .size_full()
+            .relative()
+            .child(self.with_menu(div(), Pop::Stage, cx).size_full().child(self.screen(p, w, h, cx)))
+            .children(self.theater.falling(w, h))
+            .children(self.theater.pill_view())
     }
 
     /// The theater in full screen, `w` by `h`.
@@ -300,36 +368,67 @@ impl MeetingView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
-        self.cinema.size = (w, h);
         let kept = prefs(cx);
+        self.cinema.size = (w, h);
         self.cinema.beside = kept.theater_chat_beside;
         self.cinema.controls_pinned = kept.theater_controls_pinned;
-        // Beside the film, the chat takes its width from the film's.
+        let held = self.cinema.controls_pinned;
+        // Beside the film, the sidebar takes its width from the film's; a
+        // pinned one over it, from the bars'.
         let film_w = if self.cinema.beside { w - PANEL_W } else { w };
-        let screen = self
-            .with_menu(div(), Pop::Stage, cx)
+        let side = if self.cinema.pinned || self.cinema.beside { PANEL_W } else { 0. };
+        let film_row = self.sharer().map(|s| div().px(px(INSET)).pb(px(INSET)).child(self.film_pill(p, s, cx)));
+        let dock_h = TOOL_H + if film_row.is_some() { FILM_H + 2. + INSET } else { 0. };
+        let strip = self.cinema.show == Show::FilmPeople && !self.tiles().is_empty();
+        let strip_h = if strip { STRIP_H + 2. * GAP } else { 0. };
+        (self.cinema.foot, self.cinema.dock) = (if strip { EDGE } else { FOOT }, dock_h + strip_h);
+        let top = if held { TOP_H } else { 0. };
+        let area_h = h - top - strip_h - if held { dock_h } else { 0. };
+        // The film runs under a sidebar over it; everyone's tiles keep clear.
+        let area_w = if self.cinema.show == Show::People { w - side } else { film_w };
+        let area = div()
             .absolute()
-            .top_0()
+            .top(px(top))
             .left_0()
-            .w(px(film_w))
-            .h(px(h))
-            .child(self.screen(p, film_w, h, cx));
-        let chat_out = self.cinema.chat_out();
+            .w(px(area_w))
+            .h(px(area_h))
+            .child(self.cinema_area(p, area_w, area_h, cx));
+        // A menu open from a bar keeps both out.
+        let menu = self.pop.is_some();
+        let up = |out: bool| if out || menu { 0. } else { 1. };
+        let bars_w = w - side;
+        let top_bar = spring_to(
+            div().absolute().left_0().w(px(bars_w)).child(self.top_bar(p, px(0.), cx).ends(false, false)),
+            "cinema-top",
+            up(self.cinema.top_out()),
+            |el, t| el.top(px(-(TOP_H + 2.) * t)),
+        );
+        let low = up(self.cinema.controls_out());
+        let dock = spring_to(
+            div().absolute().left_0().w(px(bars_w)).flex().flex_col().children(film_row).child(self.toolbar(
+                p,
+                px(0.),
+                cx,
+            )),
+            "cinema-dock",
+            low,
+            move |el, t| el.bottom(px(-(dock_h + 2.) * t)),
+        );
+        let people = strip.then(|| {
+            spring_to(
+                div().absolute().left_0().w(px(bars_w)).h(px(strip_h)).child(self.people_strip(p, cx)),
+                "cinema-strip",
+                low,
+                move |el, t| el.bottom(px(dock_h * (1. - t))),
+            )
+        });
         let chat = spring_to(
             div().absolute().top_0().bottom_0().child(self.cinema_chat(p, window, cx)),
             "cinema-chat",
-            if chat_out { 0. } else { 1. },
+            if self.cinema.chat_out() { 0. } else { 1. },
             |el, t| el.right(px(-(PANEL_W + 2.) * t)),
         );
-        // A menu open from the pill keeps it up.
-        let bar_out = self.cinema.controls_out() || self.pop.is_some();
-        let right = INSET + if self.cinema.pinned || self.cinema.beside { PANEL_W } else { 0. };
-        let bar = spring_to(
-            div().absolute().left(px(INSET)).right(px(right)).child(self.cinema_bar(p, cx)),
-            "cinema-bar",
-            if bar_out { 0. } else { 1. },
-            |el, t| el.bottom(px(INSET - (BAR_H + INSET + 24.) * t)),
-        );
+        let toasts = (self.cinema.show != Show::People).then(|| self.toasts(p)).flatten();
         div()
             .id("cinema")
             .size_full()
@@ -343,13 +442,13 @@ impl MeetingView {
                     cx.notify();
                 }
             }))
-            .child(screen)
-            .children(self.theater.falling(film_w, h))
-            .children(self.theater.pill_view())
-            .children(self.handles(film_w, h))
-            .child(bar)
+            .child(area)
+            .children(self.handles(bars_w, h, strip_h))
+            .children(people)
+            .child(dock)
+            .child(top_bar)
             .child(chat)
-            .children(self.toasts(p))
+            .children(toasts)
     }
 }
 
@@ -368,6 +467,19 @@ mod tests {
         assert!(!c.controls_out());
         assert!(c.point(900., 1060.));
         assert!(c.controls_out());
+    }
+
+    #[test]
+    fn the_top_bar_comes_down_at_the_top_but_not_from_the_sidebar() {
+        let mut c = cinema(true);
+        c.point(1800., 10.);
+        assert!(!c.top_out(), "on the sidebar");
+        c.point(900., 10.);
+        assert!(c.top_out());
+        c.point(900., 30.);
+        assert!(c.top_out(), "still on the bar");
+        c.point(900., 300.);
+        assert!(!c.top_out());
     }
 
     #[test]

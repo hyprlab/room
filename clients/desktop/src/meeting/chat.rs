@@ -322,11 +322,6 @@ impl MeetingView {
         self.focus_composer(window, cx);
     }
 
-    /// The sidebar's Chat: its head, then the chat.
-    pub fn chat_panel(&mut self, p: &Palette, window: &mut Window, cx: &mut Context<Self>) -> Div {
-        div().size_full().flex().flex_col().child(self.head(p, cx)).child(self.chat_body(p, window, cx))
-    }
-
     /// The conversations, the chosen one's messages, and the message box,
     /// or why there is none.
     pub fn chat_body(&mut self, p: &Palette, window: &mut Window, cx: &mut Context<Self>) -> Div {
