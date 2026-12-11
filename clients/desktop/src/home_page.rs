@@ -1,19 +1,20 @@
 //! Home, as the web app's (home.html) and Zoom's: four large buttons (New
 //! meeting, Join, Schedule, Copy my room link) and a wide one (New theater),
-//! and beside them the time, the meetings of the next seven days and those
-//! always available.
+//! and beside them the time and a list switched between the meetings in
+//! progress on the server (first, so one can be joined at once) and the
+//! account's scheduled ones: the next seven days and those always available.
 
 use chrono::Local;
 use gpui_kit::prelude::*;
 use gpui_kit::{
     AnyElement, App, ClickEvent, Context, Div, ElementId, FontWeight, Hsla, SharedString, Stateful, Window, div, px,
 };
-use room_core::models::Meeting;
+use room_core::models::{LiveMeeting, Meeting, local};
 
 use crate::motion::ease_bg;
 use crate::palette::Palette;
 use crate::portal::{Portal, PortalEvent};
-use crate::ui::{card, clickable, icon, icon_button, label, tip};
+use crate::ui::{card, clickable, icon, icon_button, label, segment, segmented, tip};
 
 /// A second action inside a tile: a pill of its own, so it reads as a
 /// separate thing to click, dark on the yellow tile and light on the grey.
@@ -274,15 +275,9 @@ impl Portal {
             )
     }
 
-    /// One meeting in a list: when, what, and Start, Copy link, Delete.
-    pub fn meeting_row(&self, p: &Palette, key: &str, m: &Meeting, deletable: bool, cx: &mut Context<Self>) -> Div {
-        let (when, day) = match m.starts() {
-            Some(t) if m.kind == "scheduled" => (t.format("%-I:%M %p").to_string(), t.format("%a, %b %-d").to_string()),
-            _ if m.kind == "personal" => ("Personal".into(), "ALWAYS ON".into()),
-            _ => ("Any time".into(), "NO SET TIME".into()),
-        };
-        let id = |what: &str| ElementId::Name(SharedString::from(format!("{key}-{what}-{}", m.id)));
-        let (start, copy, gone) = (m.clone(), m.clone(), m.clone());
+    /// A row of a meeting list: when, over its day (or what stands in for
+    /// one), then what and its facts. The caller adds the actions.
+    fn row(&self, p: &Palette, day: &str, when: String, topic: &str, facts: String) -> Div {
         card(p)
             .px(px(16.))
             .py(px(12.))
@@ -310,23 +305,39 @@ impl Portal {
                     .min_w_0()
                     .flex()
                     .flex_col()
-                    .child(div().truncate().text_size(px(15.)).font_weight(FontWeight::SEMIBOLD).child(m.topic.clone()))
-                    .child(div().text_size(px(12.5)).text_color(p.faint).child(format!(
-                        "ID {}{}",
-                        m.pretty,
-                        if m.theater { " · Theater" } else { "" }
-                    ))),
+                    .child(
+                        div().truncate().text_size(px(15.)).font_weight(FontWeight::SEMIBOLD).child(topic.to_owned()),
+                    )
+                    .child(div().truncate().text_size(px(12.5)).text_color(p.faint).child(facts)),
             )
+    }
+
+    /// A row's Start or Join.
+    fn go_button(&self, p: &Palette, id: ElementId, text: &'static str) -> Stateful<Div> {
+        clickable(div().id(id), p.hover)
+            .px(px(11.))
+            .py(px(5.))
+            .rounded(px(8.))
+            .border_1()
+            .border_color(p.line_strong)
+            .text_size(px(13.))
+            .font_weight(FontWeight::BOLD)
+            .child(text)
+    }
+
+    /// One meeting in a list: when, what, and Start, Copy link, Delete.
+    pub fn meeting_row(&self, p: &Palette, key: &str, m: &Meeting, deletable: bool, cx: &mut Context<Self>) -> Div {
+        let (when, day) = match m.starts() {
+            Some(t) if m.kind == "scheduled" => (t.format("%-I:%M %p").to_string(), t.format("%a, %b %-d").to_string()),
+            _ if m.kind == "personal" => ("Personal".into(), "ALWAYS ON".into()),
+            _ => ("Any time".into(), "NO SET TIME".into()),
+        };
+        let id = |what: &str| ElementId::Name(SharedString::from(format!("{key}-{what}-{}", m.id)));
+        let (start, copy, gone) = (m.clone(), m.clone(), m.clone());
+        let facts = format!("ID {}{}", m.pretty, if m.theater { " · Theater" } else { "" });
+        self.row(p, &day, when, &m.topic, facts)
             .child(
-                clickable(div().id(id("start")), p.hover)
-                    .px(px(11.))
-                    .py(px(5.))
-                    .rounded(px(8.))
-                    .border_1()
-                    .border_color(p.line_strong)
-                    .text_size(px(13.))
-                    .font_weight(FontWeight::BOLD)
-                    .child(if m.live { "Join" } else { "Start" })
+                self.go_button(p, id("start"), if m.live { "Join" } else { "Start" })
                     .on_click(cx.listener(move |this, _, _, cx| this.start(&start, cx))),
             )
             .child(
@@ -341,6 +352,20 @@ impl Portal {
             })
     }
 
+    /// A meeting running on the server: since when, what, whose and how
+    /// many are in it, and Join, which asks for the passcode of one the
+    /// account doesn't host.
+    fn live_row(&self, p: &Palette, live: &LiveMeeting, cx: &mut Context<Self>) -> Div {
+        let since = local(&live.started).map(|t| t.format("%-I:%M %p").to_string()).unwrap_or_default();
+        let people = if live.present == 1 { "1 person".to_owned() } else { format!("{} people", live.present) };
+        let facts = format!("{} · {people}{}", live.host, if live.theater { " · Theater" } else { "" });
+        let (code, passcode) = (live.code.clone(), live.passcode.clone());
+        let id = ElementId::Name(SharedString::from(format!("live-join-{}", live.id)));
+        self.row(p, "Since", since, &live.topic, facts).child(
+            self.go_button(p, id, "Join").on_click(cx.listener(move |this, _, _, cx| this.enter(&code, &passcode, cx))),
+        )
+    }
+
     pub fn empty(&self, p: &Palette, title: &str, text: &str) -> Div {
         div()
             .py(px(36.))
@@ -352,10 +377,42 @@ impl Portal {
             .child(div().text_size(px(14.)).text_color(p.muted).text_center().child(text.to_owned()))
     }
 
-    pub fn home_page(&self, p: &Palette, cx: &mut Context<Self>) -> Div {
-        let mut side =
-            div().flex_1().min_w(px(320.)).max_w(px(520.)).flex().flex_col().gap(px(14.)).child(self.clock(p));
-        side = side.child(label(p, "Next 7 days").mt(px(14.)));
+    /// In progress or Scheduled, over Home's list.
+    fn agenda_switch(&self, p: &Palette, cx: &mut Context<Self>) -> Div {
+        let live = self.home.as_ref().map_or(0, |h| h.live.len());
+        let now = if live > 0 { format!("In progress · {live}") } else { "In progress".to_owned() };
+        let tab = |id: &'static str, text: String, on: bool| {
+            segment(p, id, text, self.agenda_live == on).on_click(cx.listener(move |this, _, _, cx| {
+                this.agenda_live = on;
+                cx.notify();
+            }))
+        };
+        segmented(
+            p,
+            "home-agenda",
+            usize::from(!self.agenda_live),
+            vec![tab("agenda-live", now, true), tab("agenda-scheduled", "Scheduled".into(), false)],
+        )
+        .mt(px(14.))
+    }
+
+    /// Every meeting running on the server, or that none is.
+    fn live_list(&self, p: &Palette, side: Div, cx: &mut Context<Self>) -> Div {
+        match &self.home {
+            Some(home) if home.live.is_empty() => side.child(self.empty(
+                p,
+                "No meetings in progress",
+                "Meetings on this server show here while they run.",
+            )),
+            Some(home) => home.live.clone().iter().fold(side, |side, live| side.child(self.live_row(p, live, cx))),
+            None => side.child(div().text_color(p.faint).child(self.error.clone().unwrap_or("Loading…".into()))),
+        }
+    }
+
+    /// The account's meetings of the next seven days, and those always
+    /// available.
+    fn scheduled_list(&self, p: &Palette, mut side: Div, cx: &mut Context<Self>) -> Div {
+        side = side.child(label(p, "Next 7 days"));
         match &self.home {
             Some(home) if home.upcoming.is_empty() => {
                 side = side.child(self.empty(
@@ -377,6 +434,20 @@ impl Portal {
                 side = side.child(self.meeting_row(p, "any", &m, true, cx));
             }
         }
+        side
+    }
+
+    pub fn home_page(&self, p: &Palette, cx: &mut Context<Self>) -> Div {
+        let side = div()
+            .flex_1()
+            .min_w(px(320.))
+            .max_w(px(520.))
+            .flex()
+            .flex_col()
+            .gap(px(14.))
+            .child(self.clock(p))
+            .child(self.agenda_switch(p, cx));
+        let side = if self.agenda_live { self.live_list(p, side, cx) } else { self.scheduled_list(p, side, cx) };
         div().flex().flex_wrap().gap(px(48.)).items_start().child(self.tiles(p, cx)).child(side)
     }
 }

@@ -13,7 +13,7 @@ from flask_login import current_user, login_required
 from sqlalchemy import func
 
 from . import polls, sessions
-from .main import bp, render_page
+from .main import bp, in_progress, render_page
 from .meeting_models import Attendee, Meeting, MeetingSession, Poll, Recording
 from .models import User, db, utcnow
 from .security import admin_required
@@ -97,16 +97,10 @@ def totals() -> dict:
     }
 
 
-def live_now() -> list[tuple[MeetingSession, int]]:
-    """The meetings running, newest first, with how many people are in each."""
-    live = MeetingSession.query.filter(MeetingSession.ended_at.is_(None))
-    return [(s, s.present().count()) for s in live.order_by(MeetingSession.started_at.desc())]
-
-
 @bp.route("/dashboard")
 @admin_required
 def dashboard():
-    return render_page("dashboard.html", "dashboard", live=live_now(), totals=totals())
+    return render_page("dashboard.html", "dashboard", live=in_progress(), totals=totals())
 
 
 @bp.post("/dashboard/sessions/<int:session_id>/end")

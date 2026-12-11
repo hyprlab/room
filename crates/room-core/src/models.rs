@@ -67,6 +67,9 @@ impl Meeting {
 #[derive(Clone, Debug, Deserialize)]
 pub struct Home {
     pub me: Me,
+    /// Every meeting running on the server (api.py ``live_json``).
+    #[serde(default)]
+    pub live: Vec<LiveMeeting>,
     pub upcoming: Vec<Meeting>,
     pub anytime: Vec<Meeting>,
     pub personal: Meeting,
@@ -322,7 +325,8 @@ pub struct Totals {
     pub uploads: u64,
 }
 
-/// A meeting running now.
+/// A meeting running now. On Home its passcode comes only for one the
+/// account hosts (`mine`); anyone else's asks for it on joining.
 #[derive(Clone, Debug, Deserialize)]
 pub struct LiveMeeting {
     pub id: i64,
@@ -333,6 +337,10 @@ pub struct LiveMeeting {
     pub host: String,
     pub started: String,
     pub present: i64,
+    #[serde(default)]
+    pub theater: bool,
+    #[serde(default)]
+    pub mine: bool,
 }
 
 /// The mail server that sends links for forgotten passwords; its password

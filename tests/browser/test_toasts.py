@@ -42,6 +42,7 @@ def test_a_toast_outside_dialogs_lives_in_the_body(page, api):
             status=400, content_type="application/json", body=json.dumps({"error": "Refused."})
         ),
     )
+    page.locator(".agenda-switch").get_by_text("Scheduled").click()
     page.locator(f'[data-delete-meeting="{meeting["id"]}"]').click()
     expect(page.locator("#toast")).to_have_text("Refused.")
     assert page.evaluate("document.getElementById('toast').parentNode.tagName") == "BODY"

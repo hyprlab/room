@@ -1,5 +1,6 @@
 """After a meeting: its report and attendance; while meetings run: the
-admin dashboard; and the background pass that ends abandoned meetings."""
+admin dashboard and Home's meetings in progress; and the background pass
+that ends abandoned meetings."""
 
 from datetime import timedelta
 
@@ -93,6 +94,25 @@ def test_the_apps_overview_is_the_dashboard(client, host, guest):
     data = client.get("/api/v1/server").get_json()
     assert data["version"] and data["totals"]["users"] >= 1
     assert [(live["topic"], live["present"]) for live in data["live"]] == [("Standup", 2)]
+
+
+def test_home_lists_every_meeting_in_progress(client, meeting, host, guest, second_user):
+    guest("Bo")
+    mine = client.get("/").data.decode()
+    assert "In progress · 1" in mine and "Standup" in mine
+    assert f"/j/{meeting['code']}?pwd={meeting['passcode']}" in mine
+    # Anyone else's lists too, but its Join still asks for the passcode.
+    other, _ = second_user
+    theirs = other.get("/").data.decode()
+    assert "Standup" in theirs and "2 people" in theirs
+    assert f'/j/{meeting["code"]}"' in theirs and meeting["passcode"] not in theirs
+    live = other.get("/api/v1/home").get_json()["live"]
+    assert [(m["topic"], m["present"], m["passcode"], m["mine"]) for m in live] == [("Standup", 2, "", False)]
+    assert client.get("/api/v1/home").get_json()["live"][0]["passcode"] == meeting["passcode"]
+
+
+def test_home_says_when_nothing_is_in_progress(client, meeting):
+    assert "No meetings in progress" in client.get("/").data.decode()
 
 
 def test_the_dashboard_counts_storage(app, client, host):

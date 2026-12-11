@@ -75,6 +75,8 @@ pub struct Portal {
     join_input: Option<Entity<InputState>>,
     /// The Home tile under the pointer, which eases to its hover shade.
     pub hovered: Option<&'static str>,
+    /// Home's list shows the meetings in progress, else those scheduled.
+    pub agenda_live: bool,
     _subs: Vec<Subscription>,
 }
 
@@ -97,18 +99,20 @@ impl Portal {
             online: account_reached,
             join_input: None,
             hovered: None,
+            agenda_live: true,
             _subs: Vec::new(),
         };
         portal.load_picture(picture, cx);
         portal.reload(cx);
-        // The clock on Home, and meetings coming up, stay current.
+        // The clock on Home, the meetings in progress and those coming up
+        // stay current: Home every tick, the other pages every two minutes.
         cx.spawn(async move |this, cx| {
             let mut ticks = 0u32;
             loop {
                 cx.background_executor().timer(std::time::Duration::from_secs(20)).await;
                 ticks += 1;
                 let Ok(()) = this.update(cx, |this, cx| {
-                    if ticks.is_multiple_of(6) {
+                    if this.page == Page::Home || ticks.is_multiple_of(6) {
                         this.reload(cx);
                     }
                     cx.notify();
@@ -219,10 +223,16 @@ impl Portal {
 
     /// Opens the meeting in its window, as its host.
     pub fn start(&mut self, meeting: &Meeting, cx: &mut Context<Self>) {
+        self.enter(&meeting.code, &meeting.passcode, cx);
+    }
+
+    /// Opens meeting `code`'s window; with no passcode, it asks for one
+    /// where the meeting has one.
+    pub fn enter(&mut self, code: &str, passcode: &str, cx: &mut Context<Self>) {
         let target = Target {
             server: self.account.server.clone(),
-            code: meeting.code.clone(),
-            passcode: meeting.passcode.clone(),
+            code: code.to_owned(),
+            passcode: passcode.to_owned(),
             name: self.account.me.name.clone(),
         };
         crate::meeting::open(target, cx);

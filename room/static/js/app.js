@@ -17,6 +17,7 @@ import "./mail.js";
 import "./menus.js";
 import "./timezones.js";
 import "./portal.js";
+import "./agenda.js";
 import "./schedule.js";
 import "./polls-editor.js";
 import "./about.js";

@@ -100,11 +100,31 @@ def _scheduled(pairs) -> list[dict]:
     return [{**as_json(meeting), "at": start.isoformat() + "Z"} for meeting, start in pairs]
 
 
+def live_json(live: MeetingSession, present: int) -> dict:
+    """A meeting in progress, as Home lists it: its passcode only for one
+    this account hosts, so anyone else's still asks for it."""
+    meeting = live.meeting
+    mine = main.hosts(meeting)
+    return {
+        "id": live.id,
+        "topic": meeting.topic,
+        "code": meeting.code,
+        "pretty": meeting.pretty_code,
+        "passcode": (meeting.passcode or "") if mine else "",
+        "host": meeting.host.display_name,
+        "started": live.started_at.isoformat() + "Z",
+        "present": present,
+        "theater": bool(meeting.options.get("theater")),
+        "mine": mine,
+    }
+
+
 @bp.get("/home")
 @login_required
 def home():
     return jsonify(
         me=me_json(current_user),
+        live=[live_json(s, present) for s, present in main.in_progress()],
         upcoming=_scheduled(main.upcoming(days=7)),
         anytime=[as_json(m) for m in main.anytime()],
         personal=as_json(personal_room(current_user)),

@@ -41,6 +41,11 @@
 .tile-action-sub { font-size: 13px; color: var(--muted); }
 
 .home-agenda { display: flex; flex-direction: column; gap: 6px; }
+/* In progress or Scheduled: the pane the switch over them chose. */
+.agenda-switch { margin-bottom: 10px; }
+.agenda-pane { display: flex; flex-direction: column; gap: 6px; }
+.home-agenda:has([name="agenda"][value="live"]:checked) [data-agenda="scheduled"],
+.home-agenda:has([name="agenda"][value="scheduled"]:checked) [data-agenda="live"] { display: none; }
 .clock {
   padding: 22px 22px 18px; margin-bottom: 18px; border-radius: var(--radius);
   background: linear-gradient(135deg, var(--raised), var(--surface) 70%);

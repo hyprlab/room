@@ -26,7 +26,10 @@ x86_64 and for ARM (aarch64), the ARM ones on GitHub's ARM runners
   Recordings, Join a meeting, and at its foot your picture and name with
   Settings and Sign out), the top bar (Schedule, New
   meeting), and the pages. Home has New meeting, Join, Schedule and Copy my
-  room link, the time, the next seven days and the meetings always available.
+  room link, the time, and a list switched between In progress (first: every
+  meeting running on the server, to join at once; another's still asks its
+  passcode) and Scheduled (the next seven days and the meetings always
+  available), current every 20 seconds as on the web.
   Meetings has Upcoming, Always available, Previous and Personal room.
   Recordings downloads a recording to the Downloads folder.
 - **Schedule** a meeting: topic, date, time and length in this computer's

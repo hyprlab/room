@@ -6,6 +6,9 @@ All notable changes to Room are documented here. The format follows
 
 ## Unreleased
 
+### Added
+- Home lists the meetings in progress on the server, on the web and in the desktop app, beside the scheduled ones behind an In progress and Scheduled switch that opens on In progress, so you can sign in and join one at once; someone else's meeting still asks for its passcode
+
 ## [1.0.0-beta.3] — 2026-12-11
 
 ### Fixed
