@@ -11,7 +11,7 @@ All notable changes to Room are documented here. The format follows
 - Desktop app: chat is split into conversations, as in Zoom: a row of circles over it holds Everyone and each private chat, with what's unread in each, and a private chat someone starts with you appears there
 - Desktop app: a theater's full screen gives the film the whole screen, with the chat floating over it on the right (pinned, or sliding in when you point at the edge) and the controls appearing when you point at the bottom
 - Desktop app: the chat's message box grows with what you write, up to 300 pixels, and Shift+Enter starts a new line; near the 4000-character limit of a message it counts, and a longer message can be sent as several
-- Desktop app: in a theater's full screen, the chat's settings set how see-through its background is, and can dock it beside the film instead of over it
+- Desktop app: in a theater's full screen, the chat's settings set how see-through its background is, and can dock it beside the film instead of over it, on solid black
 
 ### Changed
 - Desktop app: the Flatpak is offered for ARM computers too

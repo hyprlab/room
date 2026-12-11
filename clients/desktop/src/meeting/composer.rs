@@ -21,8 +21,11 @@ pub const LIMIT: usize = 4000;
 /// From here the count shows.
 const NEAR: usize = 3900;
 const LINE_H: f32 = 20.;
+/// Around the text, with the editor's own 8: one line makes the box as
+/// tall as a theater's control bar (film_bar.rs BAR_H, and its border).
+const FIELD_PY: f32 = 4.;
 /// As many lines as fit in 300 pixels, with the box's padding.
-const MOST_LINES: usize = 14;
+const MOST_LINES: usize = 13;
 
 /// `text` as messages of at most `limit` characters each, cut at the last
 /// paragraph break before the limit, else the last line break, sentence
@@ -252,9 +255,16 @@ impl MeetingView {
             tip(icon_button(p, "chat-emoji", "smile", 18.), "Emoji").relative().child(anchor("chat-emoji")).on_click(
                 cx.listener(|this, _, window, cx| this.open_picker(EmojiFor::Composer, Some("chat-emoji"), window, cx)),
             );
-        let field = Textarea::new(input).bg(p.field).rounded(px(10.)).text_size(px(14.5)).line_height(px(LINE_H));
+        let field = Textarea::new(input)
+            .py(px(FIELD_PY))
+            .bg(p.field)
+            .rounded(px(10.))
+            .text_size(px(14.5))
+            .line_height(px(LINE_H));
         div()
             .p(px(12.))
+            // In full screen, level with the control bar beside it.
+            .when(self.cinema.on, |d| d.pb(px(super::cinema::INSET)))
             .flex()
             .flex_col()
             .gap(px(6.))
@@ -266,7 +276,7 @@ impl MeetingView {
                     .items_end()
                     .gap(px(6.))
                     .child(div().flex_1().min_w_0().child(field))
-                    .child(div().pb(px(3.)).child(emoji)),
+                    .child(div().pb(px(7.)).child(emoji)),
             )
             .children(self.length(p))
     }

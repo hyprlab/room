@@ -75,7 +75,8 @@ x86_64 and for ARM (aarch64), the ARM ones on GitHub's ARM runners
     private message brings it out for a moment), and the controls float
     at the foot, up while the pointer is near the bottom; Escape leaves.
     The chat's settings there set how solid its background is, and can
-    put it beside the film instead, always out, the film shrinking;
+    put it beside the film instead, always out on solid black, the film
+    shrinking;
   - the toolbar: Mute and Video with their device menus (which also open
     Settings at Audio & video), Security (hosts),
     Share screen, Reactions (emoji, raise hand, feedback), More (copy the

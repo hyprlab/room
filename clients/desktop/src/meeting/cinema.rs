@@ -4,7 +4,8 @@
 //! darkens toward the edge, as solid as chosen. Pinned, it stays; unpinned,
 //! it slides away and comes back while the pointer is at the right edge or
 //! on it, or for a few seconds when a private message arrives. It can sit
-//! beside the film instead, always out, the film shrinking to make room. The film's controls float
+//! beside the film instead, always out on solid black, the film shrinking
+//! to make room. The film's controls float
 //! in a pill at the foot, out of the way until the pointer nears the
 //! bottom. Small handles show where to point, and fade while the pointer
 //! rests. Escape, or the pill's last button, leaves full screen.
@@ -31,7 +32,7 @@ use crate::ui::{count, icon_button, menu_choice, menu_heading, menu_panel, menu_
 const EDGE: f32 = 24.;
 /// How near the bottom the pointer brings the controls up.
 const FOOT: f32 = 96.;
-const INSET: f32 = 16.;
+pub const INSET: f32 = 16.;
 const PEEK: Duration = Duration::from_secs(5);
 const IDLE: Duration = Duration::from_millis(2500);
 
@@ -173,13 +174,13 @@ impl MeetingView {
             .child(row.children(chat).child(tip(exit, "Exit full screen (Esc)")))
     }
 
-    /// Under the chat, as solid as chosen: over the film, a shade that
-    /// darkens toward the edge; beside it, the sidebar's grey.
-    fn chat_backing(&self, p: &Palette, cx: &mut Context<Self>) -> Background {
-        let shade = self.chat_shade.read(cx).value().start();
+    /// Under the chat: over the film, a shade that darkens toward the edge,
+    /// as solid as chosen; beside it, solid black.
+    fn chat_backing(&self, cx: &mut Context<Self>) -> Background {
         if self.cinema.beside {
-            return p.panel.opacity(shade).into();
+            return gpui_kit::black().into();
         }
+        let shade = self.chat_shade.read(cx).value().start();
         linear_gradient(
             90.,
             linear_color_stop(gpui_kit::black().opacity(shade * 0.7), 0.),
@@ -202,19 +203,20 @@ impl MeetingView {
             .child(place("look-over", "Over the film", false))
             .child(place("look-beside", "Beside the film", true))
             .child(menu_separator(p))
-            .child(menu_heading(p, "Background"))
             .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(px(10.))
-                    .px(px(10.))
-                    .pb(px(8.))
-                    .text_size(px(12.5))
-                    .text_color(p.muted)
-                    .child("Clear")
-                    .child(div().flex_1().child(Slider::new(&self.chat_shade)))
-                    .child("Solid"),
+                div().when(beside, |d| d.opacity(0.45)).child(menu_heading(p, "Background")).child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(10.))
+                        .px(px(10.))
+                        .pb(px(8.))
+                        .text_size(px(12.5))
+                        .text_color(p.muted)
+                        .child("Clear")
+                        .child(div().flex_1().child(Slider::new(&self.chat_shade).disabled(beside)))
+                        .child("Solid"),
+                ),
             )
     }
 
@@ -251,7 +253,7 @@ impl MeetingView {
             .h_full()
             .flex()
             .flex_col()
-            .bg(self.chat_backing(p, cx))
+            .bg(self.chat_backing(cx))
             .text_color(p.ink)
             .child(head)
             .child(self.chat_body(p, window, cx))
