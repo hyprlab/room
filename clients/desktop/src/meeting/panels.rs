@@ -31,7 +31,7 @@ impl MeetingView {
             "sidebar-tabs",
             usize::from(on == Some(Panel::People)),
             vec![
-                tab("tab-chat", Panel::Chat, "Chat".into(), (self.unread > 0).then_some(self.unread)),
+                tab("tab-chat", Panel::Chat, "Chat".into(), (self.unread_count() > 0).then_some(self.unread_count())),
                 tab("tab-people", Panel::People, format!("Participants ({})", self.people.len()), waiting),
             ],
         ))

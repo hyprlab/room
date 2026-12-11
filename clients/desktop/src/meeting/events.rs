@@ -10,7 +10,7 @@ use room_core::rt::io;
 use serde_json::Value;
 use tokio::sync::mpsc::UnboundedReceiver;
 
-use super::{MeetingView, Panel, Phase, View};
+use super::{MeetingView, Phase, View};
 
 impl MeetingView {
     pub fn listen(&mut self, mut events: UnboundedReceiver<CallEvent>, cx: &mut Context<Self>) {
@@ -82,9 +82,8 @@ impl MeetingView {
     fn on_server(&mut self, msg: ServerMsg, cx: &mut Context<Self>) {
         match msg {
             ServerMsg::Chat { message } | ServerMsg::ChatUpdate { message } => {
-                let new = !self.chat.iter().any(|m| m.id == message.id);
-                if new && self.panel != Some(Panel::Chat) && message.from != self.me {
-                    self.unread += 1;
+                if !self.chat.iter().any(|m| m.id == message.id) {
+                    self.count_unread(&message);
                 }
                 self.add_chat(message);
             }

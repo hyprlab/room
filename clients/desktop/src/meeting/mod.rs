@@ -1,8 +1,9 @@
 //! A meeting, in a window of its own as Zoom has it: the preview before
 //! joining (prejoin.rs), the waiting room, then the meeting (the stage,
 //! stage.rs; the bars, bar.rs; menus, menus.rs, and right-click menus,
-//! context.rs; Participants and Chat, panels.rs and chat.rs; the emoji
-//! picker, picker.rs). It joins as the web app's meeting page does (join.py and
+//! context.rs; Participants and Chat, panels.rs, chat.rs and its
+//! conversations, convos.rs; the emoji picker, picker.rs; a theater's full
+//! screen, cinema.rs). It joins as the web app's meeting page does (join.py and
 //! m-room.js): the server lets the person in and signs a LiveKit token,
 //! and room-core's call carries the media.
 
@@ -10,7 +11,9 @@ mod actions;
 mod bar;
 mod chat;
 mod choices;
+mod cinema;
 mod context;
+mod convos;
 mod events;
 mod film_bar;
 mod menus;
@@ -103,6 +106,8 @@ pub enum Pop {
     Rename(String),
     /// Every emoji, for a reaction or the message being written.
     Emoji(EmojiFor),
+    /// Whom a new private chat can be with.
+    NewChat,
     /// In a theater: a video file or a screen.
     Share,
     /// The quality of someone else's film or screen.
@@ -167,16 +172,23 @@ pub struct MeetingView {
     pub drawer_hovered: Option<i64>,
     /// The message the next one answers.
     pub replying: Option<i64>,
-    /// Whom the next message goes to privately (identity, name); else
-    /// everyone.
-    pub chat_to: Option<(String, String)>,
+    /// The conversation chosen (convos.rs): "everyone", "hosts", or the
+    /// identity of whom it is private with. The next message goes there.
+    pub talking_to: String,
+    /// Private chats opened with nothing said in them yet.
+    pub started: Vec<convos::Convo>,
+    /// What the message box says before anything is typed, as set.
+    placeholder_for: String,
     pub chat: Vec<ChatMessage>,
-    pub unread: usize,
+    /// Messages unread, by conversation.
+    pub unread: HashMap<String, usize>,
     pub waiting: Vec<Waiting>,
     /// Emoji shown on someone's tile, and since when.
     pub reactions: HashMap<String, (String, Instant)>,
     /// A theater's rain of reactions and its films' news (theater.rs).
     pub theater: theater::Theater,
+    /// A theater in full screen (cinema.rs).
+    pub cinema: cinema::Cinema,
     /// The films' volume, apart from voices: others' and my own.
     pub film_volume: Entity<SliderState>,
     pub notices: Vec<(String, Instant)>,
@@ -291,12 +303,15 @@ impl MeetingView {
             hovered_message: None,
             drawer_hovered: None,
             replying: None,
-            chat_to: None,
+            talking_to: convos::EVERYONE.to_owned(),
+            started: Vec::new(),
+            placeholder_for: String::new(),
             chat: Vec::new(),
-            unread: 0,
+            unread: HashMap::new(),
             waiting: Vec::new(),
             reactions: HashMap::new(),
             theater: theater::Theater::default(),
+            cinema: cinema::Cinema::default(),
             film_volume,
             notices: Vec::new(),
             asked: None,

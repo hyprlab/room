@@ -79,7 +79,7 @@ impl MeetingView {
     /// host the people waiting while Participants is not in view.
     pub fn unseen(&self) -> usize {
         let waiting = if self.is_host() && self.panel != Some(Panel::People) { self.waiting.len() } else { 0 };
-        self.unread + waiting
+        self.unread_count() + waiting
     }
 
     pub fn timer(&self) -> String {

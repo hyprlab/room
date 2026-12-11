@@ -8,6 +8,8 @@ All notable changes to Room are documented here. The format follows
 
 ### Added
 - Desktop app: it updates itself: it looks for a newer Room every few hours and downloads it in the background, and a round button beside Settings restarts into it; a Flatpak updates through the desktop's Flatpak portal
+- Desktop app: chat is split into conversations, as in Zoom: a row of circles over it holds Everyone and each private chat, with what's unread in each, and a private chat someone starts with you appears there
+- Desktop app: a theater's full screen gives the film the whole screen, with the chat floating over it on the right (pinned, or sliding in when you point at the edge) and the controls appearing when you point at the bottom
 
 ### Changed
 - Desktop app: the Flatpak is offered for ARM computers too

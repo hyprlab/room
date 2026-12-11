@@ -127,7 +127,7 @@ impl Theater {
         self.counted = count;
     }
 
-    fn falling(&self, w: f32, h: f32) -> Vec<AnyElement> {
+    pub fn falling(&self, w: f32, h: f32) -> Vec<AnyElement> {
         self.falls
             .iter()
             .filter_map(|f| {
@@ -155,7 +155,7 @@ impl Theater {
             .collect()
     }
 
-    fn pill_view(&self) -> Option<Div> {
+    pub fn pill_view(&self) -> Option<Div> {
         let (pill, at) = self.pill.as_ref()?;
         let t = at.elapsed().as_secs_f32();
         let shown = if t < 0.3 {
@@ -223,11 +223,7 @@ impl MeetingView {
         let sharer = self.sharer();
         let bar_h = if sharer.is_some() { super::film_bar::BAR_H } else { 0. };
         let screen_h = h - strip_h - bar_h;
-        let screen: AnyElement = match sharer.and_then(|s| self.image(&format!("{}:screen", s.identity))) {
-            Some(image) => super::stage::fitted(image, w, screen_h),
-            None if sharer.is_some() => self.waiting_for_picture(p),
-            None => self.marquee(p, screen_h, cx),
-        };
+        let screen = self.screen(p, w, screen_h, cx);
         let strip = div()
             .h(px(STRIP_H))
             .flex()
@@ -252,6 +248,17 @@ impl MeetingView {
             )
             .children(sharer.map(|s| self.film_bar(p, s, cx)))
             .when(strip_h > 0., |d| d.child(div().mt(px(GAP)).child(strip)))
+    }
+
+    /// What the screen shows, `w` by `h`: the film or the screen shared,
+    /// or before the show the marquee.
+    pub fn screen(&self, p: &Palette, w: f32, h: f32, cx: &mut Context<Self>) -> AnyElement {
+        let sharer = self.sharer();
+        match sharer.and_then(|s| self.image(&format!("{}:screen", s.identity))) {
+            Some(image) => super::stage::fitted(image, w, h),
+            None if sharer.is_some() => self.waiting_for_picture(p),
+            None => self.marquee(p, h, cx),
+        }
     }
 
     fn waiting_for_picture(&self, p: &Palette) -> AnyElement {

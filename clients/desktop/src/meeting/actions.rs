@@ -332,7 +332,7 @@ impl MeetingView {
         if text.chars().count() > 4000 {
             return self.say("Messages are limited to 4000 characters.", cx);
         }
-        let to = self.chat_to.as_ref().map_or_else(|| "everyone".to_owned(), |(who, _)| who.clone());
+        let to = self.talking_to.clone();
         // Sealed end to end before it leaves (e2ee.rs).
         let Some(body) = self.call.as_ref().and_then(|c| c.keys.seal_message(&to, &json!({"t": text}))) else {
             return self.say("The meeting's keys aren't ready yet. Try again in a moment.", cx);

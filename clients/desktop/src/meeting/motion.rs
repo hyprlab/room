@@ -53,7 +53,7 @@ impl MeetingView {
             self.side_tab = tab;
         }
         if panel == Some(Panel::Chat) {
-            self.unread = 0;
+            self.unread.remove(&self.talking_to.clone());
         }
         cx.notify();
     }

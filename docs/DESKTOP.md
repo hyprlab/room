@@ -69,7 +69,11 @@ x86_64 and for ARM (aarch64), the ARM ones on GitHub's ARM runners
     a marquee before the show, the film with where it is, its quality
     (Auto, 720p, 360p) and reactions raining down; the host plays a file
     (room-core's `film.rs`) with play, pause, a jump back, their own
-    volume, another file and stop;
+    volume, another file and stop. Full screen (`meeting/cinema.rs`)
+    gives the film the whole screen: the chat floats over it on the
+    right, pinned or sliding away until the pointer reaches the edge (a
+    private message brings it out for a moment), and the controls float
+    at the foot, up while the pointer is near the bottom; Escape leaves;
   - the toolbar: Mute and Video with their device menus (which also open
     Settings at Audio & video), Security (hosts),
     Share screen, Reactions (emoji, raise hand, feedback), More (copy the
@@ -81,9 +85,14 @@ x86_64 and for ARM (aarch64), the ARM ones on GitHub's ARM runners
     all, Remove), and a host's menu per person (mute, ask to unmute or
     start video, rename, spotlight, make host or co-host, lower hand, put
     in the waiting room, remove), Mute all, Lower hands, Invite;
-  - Chat with everyone, or privately with one person, in pills as
-    iMessage has them (mine on the right): replies quote the
-    message they answer, and a drawer on hover reacts with six quick
+  - Chat in conversations, as Zoom has them (`meeting/convos.rs`): a row
+    of circles over it, Everyone first, then the hosts and each person
+    there's a private chat with, each with its unread count, and a plus
+    to start one; a private chat someone starts appears there. The
+    chosen one decides what shows, whom the message box writes to (its
+    placeholder says), and the line under the row says who reads it.
+    Messages are pills as iMessage has them (mine on the right): replies
+    quote the message they answer, and a drawer on hover reacts with six quick
     emoji or any emoji from the picker (`meeting/picker.rs`, its list
     made by `dev/emoji-list.py` from Unicode's emoji-test.txt);
   - right-click menus (`meeting/context.rs`), in meetings and theaters: on
