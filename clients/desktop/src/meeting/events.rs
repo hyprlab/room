@@ -27,7 +27,10 @@ impl MeetingView {
 
     fn on_event(&mut self, event: CallEvent, cx: &mut Context<Self>) {
         match event {
-            CallEvent::People => self.refresh_people(),
+            CallEvent::People => {
+                self.refresh_people();
+                self.record_follow();
+            }
             CallEvent::Speakers(ids) => {
                 if let Some(first) = ids.iter().find(|id| **id != self.me) {
                     self.last_speaker = Some(first.clone());
@@ -47,6 +50,7 @@ impl MeetingView {
             CallEvent::Meta(meta) => {
                 let was_host = self.is_host();
                 self.meta = meta;
+                self.recording_news();
                 if self.is_host() && !was_host {
                     self.load_waiting(cx);
                 }

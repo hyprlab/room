@@ -23,6 +23,8 @@ pub enum Confirm {
     RoomOp(Value),
     /// Erase everyone's drawing on the whiteboard.
     ClearBoard,
+    /// Stop recording on this computer (recorder.rs).
+    StopRecording,
 }
 
 /// What the confirm asks: its title, its text, the yes button's words.
@@ -161,6 +163,18 @@ impl MeetingView {
         )
     }
 
+    /// The confirm's main button, or Enter, as the browser's dialog takes it.
+    pub fn answer_yes(&mut self, then: Confirm, cx: &mut Context<Self>) {
+        self.close_dialog(cx);
+        match then {
+            Confirm::Act(action, data) => self.act(action, data, cx),
+            Confirm::Share => self.start_share(cx),
+            Confirm::RoomOp(data) => self.room_op(data, cx),
+            Confirm::ClearBoard => self.clear_board(),
+            Confirm::StopRecording => self.stop_recording(cx),
+        }
+    }
+
     pub fn confirm_dialog(&self, p: &Palette, q: &Question, cx: &mut Context<Self>) -> Div {
         let then = q.then.clone();
         div()
@@ -172,17 +186,10 @@ impl MeetingView {
                 div()
                     .flex()
                     .gap(px(8.))
-                    .child(primary(p, "confirm-yes", q.yes.clone(), false).on_click(cx.listener(
-                        move |this, _, _, cx| {
-                            this.close_dialog(cx);
-                            match then.clone() {
-                                Confirm::Act(action, data) => this.act(action, data, cx),
-                                Confirm::Share => this.start_share(cx),
-                                Confirm::RoomOp(data) => this.room_op(data, cx),
-                                Confirm::ClearBoard => this.clear_board(),
-                            }
-                        },
-                    )))
+                    .child(
+                        primary(p, "confirm-yes", q.yes.clone(), false)
+                            .on_click(cx.listener(move |this, _, _, cx| this.answer_yes(then.clone(), cx))),
+                    )
                     .child(
                         button_like(ghost(p, "confirm-no", "Cancel"))
                             .on_click(cx.listener(|this, _, _, cx| this.close_dialog(cx))),

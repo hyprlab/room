@@ -33,6 +33,7 @@ mod picker;
 mod pip;
 mod polls;
 mod prejoin;
+mod recorder;
 mod render;
 mod rooms;
 mod stage;
@@ -269,6 +270,8 @@ pub struct MeetingView {
     /// The whiteboard (board.rs) and the marks on shared screens (annotate.rs).
     pub board: board::BoardUi,
     pub marks: annotate::MarksUi,
+    /// Recording on this computer (recorder.rs).
+    pub record: recorder::RecordUi,
     /// Connection statistics, while their dialog is open (stats.rs).
     pub stats: stats::StatsUi,
     /// The meeting's own Settings dialog (msettings.rs).
@@ -426,6 +429,7 @@ impl MeetingView {
             captions: captions::CaptionsUi::default(),
             board: board::BoardUi::default(),
             marks: annotate::MarksUi::default(),
+            record: recorder::RecordUi::default(),
             stats: stats::StatsUi::default(),
             settings: msettings::SettingsUi::default(),
             room_name: String::new(),
@@ -556,6 +560,7 @@ impl MeetingView {
                 let Ok(()) = this.update(cx, |this, cx| {
                     fast = this.is_theater();
                     let fresh = this.refresh_images(cx);
+                    this.record_scene();
                     this.settings_tick(cx);
                     let moving = (fast && this.theater.step()) | this.in_motion();
                     if second {

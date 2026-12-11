@@ -445,6 +445,11 @@ impl Call {
         }
     }
 
+    /// My own shared screen's picture, which a recording shows.
+    pub fn my_screen(&self) -> Option<Arc<Feed>> {
+        self.share.lock().as_ref().map(|(s, _)| s.picture.clone())
+    }
+
     pub fn sharing(&self) -> bool {
         self.share.lock().is_some()
     }

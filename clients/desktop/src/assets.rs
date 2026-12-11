@@ -27,6 +27,12 @@ impl AssetSource for Assets {
     }
 }
 
+/// One of the bundled fonts' files, such as "Inter-SemiBold.ttf", for
+/// drawing outside the window (a saved whiteboard, a recording).
+pub fn font_file(name: &str) -> Vec<u8> {
+    Assets::get(&format!("fonts/{name}")).map(|f| f.data.into_owned()).unwrap_or_default()
+}
+
 /// Inter, and on Linux the emoji font (Noto Color Emoji as color bitmaps,
 /// renamed by dev/emoji-font.py), since GPUI paints none of the emoji fonts
 /// Linux systems ship. Windows and macOS have their own.

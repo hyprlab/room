@@ -21,6 +21,13 @@ impl MeetingView {
             self.close_pop(cx);
             return cx.stop_propagation();
         }
+        if keys.key == "enter"
+            && let Some(super::dialogs::Dialog::Confirm(q)) = &self.dialog
+        {
+            let then = q.then.clone();
+            self.answer_yes(then, cx);
+            return cx.stop_propagation();
+        }
         if keys.key == "escape" && self.cinema.on {
             window.toggle_fullscreen();
             return cx.stop_propagation();
@@ -56,6 +63,7 @@ impl MeetingView {
             "f" => window.toggle_fullscreen(),
             "q" => self.open_dialog(super::dialogs::Dialog::Leave, cx),
             "w" => self.toggle_board(cx),
+            "r" => self.toggle_record(cx),
             _ => return,
         }
         cx.stop_propagation();

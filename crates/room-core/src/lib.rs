@@ -20,6 +20,7 @@ pub mod logfile;
 pub mod models;
 mod monitor;
 pub mod protocol;
+pub mod record;
 pub mod rt;
 pub mod screen;
 pub mod sketch;

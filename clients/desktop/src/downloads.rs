@@ -6,13 +6,22 @@ use std::path::PathBuf;
 /// Writes `bytes` to Downloads as `name` (made safe for a file name), next
 /// to what is there rather than over it, and says where.
 pub fn save(name: &str, bytes: &[u8]) -> Result<PathBuf, String> {
+    let (path, mut file) = create(name)?;
+    std::io::Write::write_all(&mut file, bytes).map_err(|e| e.to_string())?;
+    Ok(path)
+}
+
+/// A new file in Downloads named `name` (made safe), for writing as it
+/// comes, such as a recording.
+pub fn create(name: &str) -> Result<(PathBuf, std::fs::File), String> {
     let dir = directories::UserDirs::new()
         .and_then(|d| d.download_dir().map(|p| p.to_path_buf()))
         .unwrap_or_else(std::env::temp_dir);
+    let _ = std::fs::create_dir_all(&dir);
     let safe: String = name.chars().map(|c| if matches!(c, '/' | '\\' | '\0') { '-' } else { c }).collect();
     let path = free(&dir, if safe.trim().is_empty() { "download" } else { &safe });
-    std::fs::write(&path, bytes).map_err(|e| e.to_string())?;
-    Ok(path)
+    let file = std::fs::File::create(&path).map_err(|e| e.to_string())?;
+    Ok((path, file))
 }
 
 /// `name` in `dir`, or "name (2).ext" and on when that is taken.

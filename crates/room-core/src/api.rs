@@ -323,6 +323,12 @@ impl Server {
         self.get(&format!("/api/m/{code}/token")).await
     }
 
+    /// I started or stopped recording on this computer (recordings.py):
+    /// everyone sees it. Refused when the host hasn't let me record.
+    pub async fn recording(&self, code: &str, on: bool) -> ApiResult<()> {
+        self.post_value(&format!("/api/m/{code}/recording"), &json!({"on": on})).await.map(|_| ())
+    }
+
     pub async fn presence(&self, code: &str, here: bool) -> ApiResult<()> {
         self.post_value(&format!("/api/m/{code}/presence"), &json!({"here": here})).await.map(|_| ())
     }

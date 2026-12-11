@@ -121,9 +121,17 @@ x86_64 and for ARM (aarch64), the ARM ones on GitHub's ARM runners
   - what the server says: muted, asked to unmute, made host, moved to the
     waiting room or a breakout room, the meeting ended.
 
-Not yet in the app, and marked so where the web app has them: recording,
-polls, breakout rooms run by a host, the whiteboard and annotation,
-captions, virtual backgrounds, files in chat, and a meeting's report.
+  - the browser's other meeting tools, in the same places: polls, breakout
+    rooms, captions from others and the transcript, files in chat,
+    backgrounds and low-light adjustment, connection statistics, the
+    meeting's own Settings, the whiteboard and annotation on a shared
+    screen (`meeting/board.rs`, `annotate.rs`, room-core's `sketch.rs`), and
+    Record (`meeting/recorder.rs`, room-core's `record/`): the stage's
+    picture as the browser draws it and everyone's sound, encoded with the
+    VP8 and Opus that LiveKit's WebRTC carries and written to a WebM in
+    Downloads as it goes; nothing goes to the server.
+
+Not yet in the app: a meeting's report.
 
 ## Updates
 

@@ -15,6 +15,7 @@ All notable changes to Room are documented here. The format follows
 - Desktop app: everything the browser's meetings have comes to the app: polls, breakout rooms, captions from others and the transcript, connection statistics, sending and saving files in chat and Save chat, backgrounds (blur, pictures, your own) and low-light adjustment, the meeting's own Settings (Audio, Video, Background, General), sounds for chat and for people joining and leaving, hold Space to talk, and Alt+C and Alt+Q
 - Desktop app: the browser's menus, dialogs and notices: Meeting information, Leave with a new host, Rename, Claim host, the host asking you to unmute, confirmations, the Share menu with its caret, Focus mode, Suspend participant activities, the hosts' More under Participants, and notices with Admit, View and Open
 - Desktop app: the whiteboard and annotating someone's shared screen, with the browser's tools, colors, undo, view-only and Save as an image, and Alt+W; the pre-join screen, reconnecting, picture in picture, your own share and several shares at once, and the theater's controls over the film, all as the browser shows them
+- Desktop app: Record (Alt+R, or in More) records the meeting on this computer as the browser does, the stage's picture and everyone's sound as a WebM in Downloads, written as it goes; everyone sees that you record, and others' recordings are announced
 - Home on the web shows your personal room's ID with Start under the tiles, as the desktop app does
 
 ### Changed

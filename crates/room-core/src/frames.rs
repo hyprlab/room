@@ -4,7 +4,7 @@
 //! the order GPUI draws, and no wider than they are ever shown.
 
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 use livekit::webrtc::native::yuv_helper;
 use livekit::webrtc::video_frame::{I420Buffer, VideoBuffer};
@@ -13,6 +13,10 @@ use parking_lot::Mutex;
 /// The widest picture kept for a tile; a shared screen keeps more.
 pub const TILE_WIDTH: u32 = 960;
 pub const SCREEN_WIDTH: u32 = 1920;
+
+/// While a recording runs, every feed also keeps its newest picture for it
+/// (record/scene.rs), as the window takes its own.
+pub static TAP: AtomicBool = AtomicBool::new(false);
 
 pub struct Frame {
     pub width: u32,
@@ -24,6 +28,7 @@ pub struct Frame {
 pub struct Feed {
     newest: Mutex<Option<Frame>>,
     count: AtomicU64,
+    tapped: Mutex<Option<Arc<Frame>>>,
 }
 
 impl Feed {
@@ -41,7 +46,16 @@ impl Feed {
         self.newest.lock().take()
     }
 
+    /// The newest frame for a recording, if one came since it last looked.
+    pub fn peek(&self) -> Option<Arc<Frame>> {
+        self.tapped.lock().take()
+    }
+
     pub fn put(&self, frame: Frame) {
+        if TAP.load(Ordering::Relaxed) {
+            let copy = Frame { width: frame.width, height: frame.height, bgra: frame.bgra.clone() };
+            *self.tapped.lock() = Some(Arc::new(copy));
+        }
         *self.newest.lock() = Some(frame);
         self.count.fetch_add(1, Ordering::Release);
     }

@@ -105,11 +105,6 @@ pub fn tip(el: Stateful<Div>, text: impl Into<SharedString>) -> Stateful<Div> {
     el.tooltip(move |window, cx| Tooltip::new(text.clone()).build(window, cx))
 }
 
-/// A control the desktop app doesn't have yet, with a tooltip saying so.
-pub fn unbuilt(el: Stateful<Div>) -> Stateful<Div> {
-    el.opacity(0.55).tooltip(|window, cx| Tooltip::new("Not in the desktop app yet").build(window, cx))
-}
-
 pub fn text_box(p: &Palette, input: &Entity<InputState>) -> Input {
     Styled::h(Input::new(input), px(44.)).px(px(14.)).bg(p.field).rounded(px(10.)).text_size(px(15.))
 }

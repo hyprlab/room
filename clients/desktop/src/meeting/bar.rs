@@ -13,7 +13,7 @@ use crate::chrome::WindowBar;
 use crate::palette::Palette;
 use crate::popover::anchor;
 use crate::store::{prefs, update};
-use crate::ui::{count, icon, tip, unbuilt};
+use crate::ui::{count, icon, tip};
 
 pub const TOP_H: f32 = 44.;
 pub const BAR_H: f32 = 72.;
@@ -320,7 +320,22 @@ impl MeetingView {
                         "Sharing options",
                     )),
             )
-            .child(unbuilt(tbtn(p, "btn-record", "record", "Record", p.ink, None)))
+            .child({
+                let on = self.recording();
+                let ink = if !on {
+                    p.ink
+                } else if self.record_blink() {
+                    gpui_kit::transparent_black()
+                } else {
+                    p.live
+                };
+                tip(
+                    tbtn(p, "btn-record", "record", if on { "Stop recording" } else { "Record" }, ink, None)
+                        .when(on, |d| d.text_color(p.accent))
+                        .on_click(cx.listener(|this, _, _, cx| this.toggle_record(cx))),
+                    "Record (Alt+R)",
+                )
+            })
             .child(
                 tbtn(p, "btn-react", "smile", "Reactions", p.ink, None)
                     .on_click(cx.listener(|this, _, window, cx| this.open_pop(Pop::React, "btn-react", window, cx))),

@@ -387,6 +387,7 @@ impl MeetingView {
         self.board = super::board::BoardUi::default();
         self.marks = super::annotate::MarksUi::default();
         self.close_pip(cx);
+        self.stop_recording(cx);
         let Some(call) = self.call.take() else { return };
         let (server, code) = (self.target.server.clone(), self.target.code.clone());
         room_core::rt::spawn(async move {

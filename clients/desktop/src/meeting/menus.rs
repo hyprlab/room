@@ -290,6 +290,10 @@ impl MeetingView {
                     },
                 )))
             })
+            .child(entry("more-record", "record", "Record").on_click(cx.listener(|this, _, _, cx| {
+                this.close_pop(cx);
+                this.toggle_record(cx);
+            })))
             .child(entry("more-save-chat", "download", "Save chat").on_click(cx.listener(|this, _, _, cx| {
                 this.close_pop(cx);
                 this.save_chat(cx);
