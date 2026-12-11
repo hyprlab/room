@@ -367,7 +367,13 @@ impl MeetingView {
             return menu
                 .child(choice(View::Speaker, "Speaker"))
                 .child(choice(View::Gallery, "Gallery"))
-                .child(self.view_choices(p, cx));
+                .child(self.view_choices(p, cx))
+                .child(menu_item(p, "pip", Some("pip"), "Picture in picture", false).on_click(cx.listener(
+                    |this, _, _, cx| {
+                        this.close_pop(cx);
+                        this.picture_in_picture(cx);
+                    },
+                )));
         };
         // A theater's full screen: the film alone or with everyone under
         // it, or everyone in place of it.
@@ -450,7 +456,8 @@ impl Pop {
             Pop::Message(_) => 250.,
             Pop::Waiting(_) | Pop::NewChat => 240.,
             Pop::Emoji(_) => super::picker::PICKER_W,
-            Pop::View | Pop::Quality => 220.,
+            Pop::Quality => 220.,
+            Pop::View => 280.,
             Pop::FilmQuality => 300.,
             Pop::Camera | Pop::React | Pop::Security => 300.,
         }

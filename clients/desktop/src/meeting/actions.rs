@@ -383,6 +383,7 @@ impl MeetingView {
     /// Ends the meeting for everyone first when `end`, then leaves it.
     fn close_call(&mut self, end: bool, cx: &mut Context<Self>) {
         self.preview = None;
+        self.close_pip(cx);
         let Some(call) = self.call.take() else { return };
         let (server, code) = (self.target.server.clone(), self.target.code.clone());
         room_core::rt::spawn(async move {

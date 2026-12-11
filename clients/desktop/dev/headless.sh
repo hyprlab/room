@@ -7,8 +7,9 @@
 #   clients/desktop/dev/headless.sh shot FILE      screenshot the display
 #   clients/desktop/dev/headless.sh stop
 set -eu
-DISPLAY_NUM=:77
-STATE=/tmp/room-headless
+# Another project's checks may use :77 too: HEADLESS_DISPLAY picks another.
+DISPLAY_NUM="${HEADLESS_DISPLAY:-:77}"
+STATE="/tmp/room-headless${HEADLESS_DISPLAY:+-${HEADLESS_DISPLAY#:}}"
 case "$1" in
   start)
     mkdir -p "$STATE"

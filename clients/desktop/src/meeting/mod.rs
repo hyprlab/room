@@ -27,6 +27,7 @@ mod motion;
 mod msettings;
 mod panels;
 mod picker;
+mod pip;
 mod polls;
 mod prejoin;
 mod render;
@@ -274,6 +275,8 @@ pub struct MeetingView {
     pub talking: bool,
     /// Whose share shows when several share at once.
     pub chosen_share: Option<String>,
+    /// The picture-in-picture window, while open (pip.rs).
+    pub pip: Option<AnyWindowHandle>,
     /// The connection dropped and is being made again.
     pub reconnecting: bool,
     /// The microphone's level before joining, and why the camera won't show.
@@ -422,6 +425,7 @@ impl MeetingView {
             recent: Vec::new(),
             talking: false,
             chosen_share: None,
+            pip: None,
             reconnecting: false,
             meter: None,
             camera_note: None,
