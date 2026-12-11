@@ -8,7 +8,7 @@ use gpui_kit::{AnyElement, Context, Div, FontWeight, ImageSource, ObjectFit, Win
 
 use super::{MeetingView, Phase};
 use crate::palette::Palette;
-use crate::ui::{avatar, error_line, field, icon, primary};
+use crate::ui::{avatar, danger, error_line, field, ghost, icon, primary};
 
 impl MeetingView {
     fn prejoin_inputs(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -152,20 +152,51 @@ impl MeetingView {
     }
 
     /// A card in the middle of the window: the waiting room, or the end.
-    pub fn notice_card(&self, p: &Palette, title: String, text: String, cx: &mut Context<Self>) -> Div {
+    /// The card between screens, as the web app's lobby.html and
+    /// ended.html: the logo, a pulse while waiting, the title, the meeting's
+    /// topic, the host's message, a hint, and what can be done.
+    pub fn lobby_card(&self, p: &Palette, title: String, message: String, hint: String, cx: &mut Context<Self>) -> Div {
         let waiting = matches!(self.phase, Phase::Waiting(_) | Phase::WaitHost | Phase::Loading);
-        let pulse = div().size(px(64.)).rounded_full().bg(p.wash).flex().items_center().justify_center().child(icon(
-            if waiting { "clock" } else { "leave" },
-            28.,
-            p.accent,
-        ));
-        let close = (!waiting).then(|| {
-            primary(p, "close-window", "Close", false).w(px(160.)).on_click(|_, window, _| window.remove_window())
-        });
-        div().size_full().flex().items_center().justify_center().child(
+        let pulse = div()
+            .size(px(64.))
+            .rounded_full()
+            .bg(p.wash)
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(icon("clock", 30., p.accent));
+        let topic = self.config.as_ref().map(|c| c.topic.clone()).unwrap_or_default();
+        let actions = match &self.phase {
+            Phase::Loading => div(),
+            Phase::Waiting(_) | Phase::WaitHost => div().flex().gap(px(10.)).child(
+                danger(p, "lobby-leave", "Leave")
+                    .on_click(cx.listener(|this, _, window, cx| this.leave(false, window, cx))),
+            ),
+            Phase::Ended(why, _) => {
+                let again = !matches!(why.as_str(), "removed" | "denied" | "error");
+                div()
+                    .flex()
+                    .gap(px(10.))
+                    .when(again, |d| {
+                        d.child(
+                            primary(p, "ended-rejoin", "Rejoin", false)
+                                .on_click(cx.listener(|this, _, _, cx| this.rejoin(cx))),
+                        )
+                    })
+                    .child(
+                        ghost(p, "ended-back", "Back to Room")
+                            .h(px(42.))
+                            .on_click(|_, window, _| window.remove_window()),
+                    )
+            }
+            _ => div(),
+        };
+        div().size_full().flex().items_center().justify_center().p(px(16.)).child(
             div()
-                .w(px(420.))
-                .p(px(32.))
+                .w(px(520.))
+                .max_w_full()
+                .px(px(28.))
+                .py(px(36.))
                 .rounded(px(20.))
                 .bg(p.surface)
                 .border_1()
@@ -175,23 +206,21 @@ impl MeetingView {
                 .flex_col()
                 .items_center()
                 .gap(px(14.))
-                .child(pulse)
-                .child(div().text_center().text_size(px(19.)).font_weight(FontWeight::BOLD).child(title))
-                .when(!text.is_empty(), |d| {
-                    d.child(div().text_center().text_size(px(14.)).text_color(p.muted).child(text))
+                .child(crate::ui::logo(24., p))
+                .when(waiting, |d| d.child(pulse))
+                .child(div().text_center().text_size(px(22.)).font_weight(FontWeight::EXTRA_BOLD).child(title))
+                .when(!topic.is_empty(), |d| {
+                    d.child(div().text_center().text_color(p.muted).font_weight(FontWeight::SEMIBOLD).child(topic))
                 })
-                .children(close)
-                .when(waiting, |d| {
+                .when(!message.is_empty(), |d| {
                     d.child(
-                        div()
-                            .id("leave-waiting")
-                            .text_size(px(13.))
-                            .text_color(p.faint)
-                            .cursor_pointer()
-                            .on_click(cx.listener(|this, _, window, cx| this.leave(false, window, cx)))
-                            .child("Leave"),
+                        div().px(px(14.)).py(px(10.)).rounded(px(10.)).bg(p.field).text_size(px(14.)).child(message),
                     )
-                }),
+                })
+                .when(!hint.is_empty(), |d| {
+                    d.child(div().text_center().text_size(px(13.)).text_color(p.faint).child(hint))
+                })
+                .child(actions),
         )
     }
 }

@@ -44,6 +44,24 @@ impl MeetingView {
     }
 }
 
+/// Under the waiting card: why it is fine to wait here.
+const WATCHING: &str = "This window checks every few seconds. Keep it open.";
+
+/// The ended card's title and hint, by why, as the web app's m-prejoin.js
+/// ENDED; "error" says what went wrong.
+fn ended_text(why: &str, detail: &str) -> (String, String) {
+    let (title, hint) = match why {
+        "left" => ("You left the meeting.", ""),
+        "ended" => ("The host has ended this meeting.", "Thanks for joining."),
+        "removed" => ("The host removed you from this meeting.", ""),
+        "denied" => ("The host didn't let you in.", "You can ask the host for a new invitation."),
+        "elsewhere" => ("You joined from another window.", "This window is no longer in the meeting."),
+        "error" => ("This meeting can't be opened.", detail),
+        _ => ("The connection to the meeting was lost.", "Check your network, then rejoin."),
+    };
+    (title.to_owned(), hint.to_owned())
+}
+
 impl Render for MeetingView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let p = palette(cx);
@@ -84,7 +102,7 @@ impl Render for MeetingView {
                 .flex()
                 .flex_col()
                 .child(framed_bar())
-                .child(self.notice_card(&p, "Opening the meeting…".into(), String::new(), cx))
+                .child(self.lobby_card(&p, "Opening the meeting…".into(), String::new(), String::new(), cx))
                 .into_any_element(),
             Phase::Prejoin | Phase::Joining => div()
                 .size_full()
@@ -93,35 +111,42 @@ impl Render for MeetingView {
                 .child(framed_bar())
                 .child(div().flex_1().min_h_0().child(self.prejoin(&p, window, cx)))
                 .into_any_element(),
-            Phase::Waiting(message) => {
-                let text = if message.is_empty() { "The host will let you in soon.".to_owned() } else { message };
-                div()
-                    .size_full()
-                    .flex()
-                    .flex_col()
-                    .child(framed_bar())
-                    .child(self.notice_card(&p, "Please wait, the host will let you in soon".into(), text, cx))
-                    .into_any_element()
-            }
+            Phase::Waiting(message) => div()
+                .size_full()
+                .flex()
+                .flex_col()
+                .child(framed_bar())
+                .child(self.lobby_card(
+                    &p,
+                    "Please wait, the host will let you in soon.".into(),
+                    message,
+                    WATCHING.into(),
+                    cx,
+                ))
+                .into_any_element(),
             Phase::WaitHost => div()
                 .size_full()
                 .flex()
                 .flex_col()
                 .child(framed_bar())
-                .child(self.notice_card(
+                .child(self.lobby_card(
                     &p,
-                    "Waiting for the host to start this meeting".into(),
-                    "You'll join as soon as the host starts it.".into(),
+                    "Waiting for the host to start this meeting.".into(),
+                    String::new(),
+                    WATCHING.into(),
                     cx,
                 ))
                 .into_any_element(),
-            Phase::Ended(title, text) => div()
-                .size_full()
-                .flex()
-                .flex_col()
-                .child(framed_bar())
-                .child(self.notice_card(&p, title, text, cx))
-                .into_any_element(),
+            Phase::Ended(why, detail) => {
+                let (title, hint) = ended_text(&why, &detail);
+                div()
+                    .size_full()
+                    .flex()
+                    .flex_col()
+                    .child(framed_bar())
+                    .child(self.lobby_card(&p, title, String::new(), hint, cx))
+                    .into_any_element()
+            }
         };
         crate::assets::emoji_fallback(div())
             .track_focus(&self.focus)
@@ -136,5 +161,6 @@ impl Render for MeetingView {
             .when(corner > px(0.), |d| d.border_1().border_color(p.line_strong))
             .child(body)
             .children(self.render_pop(&p, window, cx))
+            .children(self.dialog_layer(&p, window, cx))
     }
 }

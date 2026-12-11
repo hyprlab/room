@@ -196,26 +196,12 @@ impl MeetingView {
             .child(menu_separator(p))
             .child(
                 entry("more-info", "info", "Meeting information")
-                    .on_click(cx.listener(|this, _, _, cx| this.swap_pop(Pop::Info, cx))),
+                    .on_click(cx.listener(|this, _, _, cx| this.open_dialog(super::dialogs::Dialog::Info, cx))),
             )
             .child(entry("more-invite", "link", "Copy invite link").on_click(cx.listener(|this, _, _, cx| {
                 this.copy_invite(cx);
                 this.close_pop(cx);
             })))
-    }
-
-    fn leave_menu(&self, p: &Palette, cx: &mut Context<Self>) -> Div {
-        let mut menu = menu_panel(p, Pop::Leave.width());
-        if self.is_host() {
-            menu = menu.child(
-                menu_item(p, "end-all", None, "End meeting for all", true)
-                    .on_click(cx.listener(|this, _, window, cx| this.leave(true, window, cx))),
-            );
-        }
-        menu.child(
-            menu_item(p, "leave-me", None, "Leave meeting", false)
-                .on_click(cx.listener(|this, _, window, cx| this.leave(false, window, cx))),
-        )
     }
 
     fn security_menu(&self, p: &Palette, cx: &mut Context<Self>) -> Div {
@@ -284,51 +270,9 @@ impl MeetingView {
     }
 
     /// The code everyone compares (e2ee.rs), or why there is none yet.
-    fn security_code(&self) -> String {
+    pub fn security_code(&self) -> String {
         let code = self.call.as_ref().and_then(|c| c.keys.code(&c.room));
         code.unwrap_or_else(|| "Waiting for everyone's keys".to_owned())
-    }
-
-    fn info_menu(&self, p: &Palette, cx: &mut Context<Self>) -> Div {
-        let pretty = self.config.as_ref().map(|c| c.pretty.clone()).unwrap_or_else(|| self.target.code.clone());
-        let row = |k: &str, v: String| {
-            div()
-                .flex()
-                .gap(px(12.))
-                .py(px(3.))
-                .text_size(px(13.5))
-                .child(div().w(px(90.)).text_color(p.faint).child(k.to_owned()))
-                .child(v)
-        };
-        menu_panel(p, Pop::Info.width())
-            .p(px(14.))
-            .gap(px(4.))
-            .child(
-                div()
-                    .pb(px(6.))
-                    .text_size(px(15.))
-                    .font_weight(gpui_kit::FontWeight::BOLD)
-                    .child(self.meta.topic.clone()),
-            )
-            .child(row("Meeting ID", pretty))
-            .child(row("Host", self.meta.host.clone()))
-            .when(!self.meta.passcode.is_empty(), |d| d.child(row("Passcode", self.meta.passcode.clone())))
-            .child(row("Server", self.target.server.url.clone()))
-            .child(row("Encryption", "End-to-end".to_owned()))
-            .child(row("Security code", self.security_code()))
-            .child(
-                div()
-                    .pt(px(2.))
-                    .text_size(px(12.5))
-                    .text_color(p.faint)
-                    .child("Everyone in the meeting sees the same code. Compare it aloud: if someone's differs, someone may be listening in."),
-            )
-            .child(div().pt(px(8.)).child(menu_item(p, "info-copy", Some("link"), "Copy invite link", false).on_click(
-                cx.listener(|this, _, _, cx| {
-                    this.copy_invite(cx);
-                    this.close_pop(cx);
-                }),
-            )))
     }
 
     /// The open menu, or the one fading out, beside its control.
@@ -343,10 +287,8 @@ impl MeetingView {
             Pop::Camera => (self.camera_menu(p, cx), Side::Above),
             Pop::React => (self.react_menu(p, cx), Side::Above),
             Pop::More => (self.more_menu(p, cx), Side::Above),
-            Pop::Leave => (self.leave_menu(p, cx), Side::Above),
             Pop::Security => (self.security_menu(p, cx), Side::Above),
             Pop::View => (self.view_menu(p, cx), Side::Below),
-            Pop::Info => (self.info_menu(p, cx), Side::Below),
             Pop::Person(id) => (self.person_menu(p, id, cx), Side::Auto),
             Pop::Message(id) => (self.message_menu(p, *id, cx), Side::Auto),
             Pop::Waiting(id) => (self.waiting_menu(p, id, cx), Side::Auto),
@@ -376,10 +318,9 @@ impl Pop {
     pub fn width(&self) -> f32 {
         match self {
             Pop::Mic => 320.,
-            Pop::Info => 380.,
             Pop::More => 290.,
             Pop::Share => 280.,
-            Pop::Leave | Pop::Person(_) | Pop::Stage | Pop::ChatLook => 260.,
+            Pop::Person(_) | Pop::Stage | Pop::ChatLook => 260.,
             Pop::Message(_) => 250.,
             Pop::Waiting(_) | Pop::NewChat => 240.,
             Pop::Rename(_) => 300.,
@@ -396,10 +337,8 @@ impl Pop {
             Pop::Camera => "camera".into(),
             Pop::React => "react".into(),
             Pop::More => "more".into(),
-            Pop::Leave => "leave".into(),
             Pop::Security => "security".into(),
             Pop::View => "view".into(),
-            Pop::Info => "info".into(),
             Pop::Person(id) => format!("person-{id}"),
             Pop::Message(id) => format!("message-{id}"),
             Pop::Waiting(id) => format!("waiting-{id}"),

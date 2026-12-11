@@ -62,8 +62,8 @@ impl MeetingView {
                 self.phase = Phase::WaitHost;
                 self.wait(cx);
             }
-            "ended" => self.phase = Phase::Ended("This meeting has ended".into(), String::new()),
-            _ => self.phase = Phase::Ended("You can't join this meeting".into(), "The host didn't let you in.".into()),
+            "ended" => self.phase = Phase::Ended("ended".into(), String::new()),
+            _ => self.phase = Phase::Ended("denied".into(), String::new()),
         }
         cx.notify();
     }
@@ -298,12 +298,7 @@ impl MeetingView {
     }
 
     pub fn copy_invite(&mut self, cx: &mut Context<Self>) {
-        let server = &self.target.server;
-        let mut link = format!("{}/j/{}", server.url, self.target.code);
-        if !self.meta.passcode.is_empty() {
-            link.push_str(&format!("?pwd={}", self.meta.passcode));
-        }
-        cx.write_to_clipboard(ClipboardItem::new_string(link));
+        cx.write_to_clipboard(ClipboardItem::new_string(self.invite_link()));
         self.say("Invite link copied", cx);
     }
 
@@ -383,9 +378,13 @@ impl MeetingView {
         cx.notify();
     }
 
-    /// Leave, or end it for everyone, and close the window.
+    /// Leave, or end it for everyone, and say so, as the web app does:
+    /// from there, Rejoin or Back to Room.
     pub fn leave(&mut self, end: bool, window: &mut gpui_kit::Window, cx: &mut Context<Self>) {
+        let _ = window;
         self.close_call(end, cx);
-        window.remove_window();
+        self.dialog = None;
+        self.phase = Phase::Ended(if end { "ended" } else { "left" }.into(), String::new());
+        cx.notify();
     }
 }

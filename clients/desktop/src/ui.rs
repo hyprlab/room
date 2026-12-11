@@ -141,6 +141,27 @@ pub fn primary(p: &Palette, id: impl Into<ElementId>, text: impl Into<SharedStri
         .when(!text.is_empty(), |d| d.child(text))
 }
 
+/// A button for what can't be taken back lightly, as the web app's
+/// .btn--danger: red text in a faint red outline.
+pub fn danger(p: &Palette, id: impl Into<ElementId>, text: impl Into<SharedString>) -> Stateful<Div> {
+    let red = p.danger;
+    div()
+        .id(id)
+        .h(px(42.))
+        .px(px(18.))
+        .rounded(px(10.))
+        .border_1()
+        .border_color(red.opacity(0.35))
+        .text_color(red)
+        .font_weight(FontWeight::BOLD)
+        .text_size(px(14.5))
+        .flex()
+        .items_center()
+        .justify_center()
+        .hover(move |s| s.bg(red.opacity(0.1)).border_color(red))
+        .child(text.into())
+}
+
 /// A small outlined button, as list rows have.
 pub fn ghost(p: &Palette, id: impl Into<ElementId>, text: impl Into<SharedString>) -> Stateful<Div> {
     clickable(div().id(id), p.hover)

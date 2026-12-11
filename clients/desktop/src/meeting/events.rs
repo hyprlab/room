@@ -129,15 +129,8 @@ impl MeetingView {
         if matches!(self.phase, Phase::Ended(..) | Phase::Waiting(_)) {
             return;
         }
-        let (title, text) = match why {
-            "ended" => ("The meeting has ended", "The host ended this meeting for everyone."),
-            "removed" => ("You were removed", "The host removed you from this meeting."),
-            "elsewhere" => ("You joined somewhere else", "This meeting is open in another window or app."),
-            "left" => ("You left the meeting", ""),
-            _ => ("The connection was lost", "Check your connection, then join again."),
-        };
         self.leave_quietly(cx);
-        self.phase = Phase::Ended(title.into(), text.into());
+        self.phase = Phase::Ended(why.into(), String::new());
     }
 
     /// Into or out of a breakout room: a new token, a new room.

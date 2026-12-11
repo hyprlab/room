@@ -139,9 +139,7 @@ impl MeetingView {
             .py(px(5.))
             .rounded(px(8.))
             .hover(|s| s.bg(gpui_kit::white().opacity(0.07)))
-            .relative()
-            .child(anchor("info"))
-            .on_click(cx.listener(|this, _, window, cx| this.open_pop(Pop::Info, "info", window, cx)))
+            .on_click(cx.listener(|this, _, _, cx| this.open_dialog(super::dialogs::Dialog::Info, cx)))
             .child(icon("shield", 16., p.muted))
             .child(div().max_w(px(380.)).truncate().text_size(px(13.5)).font_weight(FontWeight::SEMIBOLD).child(topic));
         let (view_glyph, view_name) = self.view_label();
@@ -180,7 +178,7 @@ impl MeetingView {
             .border_color(p.line_strong)
             .rounded_t(corner)
             .text_color(p.ink)
-            .child(info)
+            .child(tip(info, "Meeting information"))
             .when(self.is_theater(), |d| d.child(chip("film", "Theater", p.accent)))
             .when(self.meta.recording(), |d| d.child(chip("record", "Recording", p.live)))
             .when(self.meta.on("locked"), |d| d.child(chip("lock", "Locked", p.ink)))
@@ -319,7 +317,7 @@ impl MeetingView {
             .on_click(cx.listener(|this, _, window, cx| {
                 // Ask first, unless Settings says not to; a host always has End to choose.
                 if this.choices.confirm_leave || this.is_host() {
-                    this.open_pop(Pop::Leave, "btn-leave", window, cx)
+                    this.open_dialog(super::dialogs::Dialog::Leave, cx)
                 } else {
                     this.leave(false, window, cx)
                 }

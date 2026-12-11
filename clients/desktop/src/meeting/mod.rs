@@ -15,6 +15,7 @@ mod cinema;
 mod composer;
 mod context;
 mod convos;
+mod dialogs;
 mod events;
 mod files;
 mod film_bar;
@@ -69,7 +70,8 @@ pub enum Phase {
     /// The meeting hasn't started and only its host can start it.
     WaitHost,
     In,
-    /// Out, with a heading and why.
+    /// Out, and why: "left", "ended", "removed", "denied", "elsewhere",
+    /// "lost", or "error" with what went wrong.
     Ended(String, String),
 }
 
@@ -93,10 +95,8 @@ pub enum Pop {
     Camera,
     React,
     More,
-    Leave,
     Security,
     View,
-    Info,
     /// What can be done to someone, from Participants or their tile.
     Person(String),
     /// A chat message's right-click menu.
@@ -168,6 +168,12 @@ pub struct MeetingView {
     pub view: View,
     pub page: usize,
     pub panel: Option<Panel>,
+    /// The dialog open over the meeting (dialogs.rs).
+    pub dialog: Option<dialogs::Dialog>,
+    /// In the open dialog: the value its drop-down has chosen, and whether
+    /// its list is open.
+    pub dialog_pick: Option<String>,
+    pub dialog_list: bool,
     /// The sidebar's last choice, where it opens again.
     pub side_tab: Panel,
     /// The open menu, and where its control is.
@@ -314,6 +320,9 @@ impl MeetingView {
             view: View::Gallery,
             page: 0,
             panel: None,
+            dialog: None,
+            dialog_pick: None,
+            dialog_list: false,
             side_tab: Panel::Chat,
             pop: None,
             pop_leaving: None,
@@ -361,7 +370,7 @@ impl MeetingView {
             let _ = this.update(cx, |this, cx| {
                 match found {
                     Ok(config) => this.loaded(config, cx),
-                    Err(err) => this.phase = Phase::Ended("This meeting can't be opened".into(), err.to_string()),
+                    Err(err) => this.phase = Phase::Ended("error".into(), err.to_string()),
                 }
                 cx.notify();
             });
@@ -389,6 +398,25 @@ impl MeetingView {
         if straight_in {
             self.join(cx);
         }
+    }
+
+    /// Back into the meeting after leaving it, as a fresh start: the
+    /// web app reloads its page.
+    pub fn rejoin(&mut self, cx: &mut Context<Self>) {
+        let Some(config) = self.config.clone() else { return };
+        self.chat.clear();
+        self.unread.clear();
+        self.started.clear();
+        self.talking_to = convos::EVERYONE.to_owned();
+        self.replying = None;
+        self.waiting.clear();
+        self.reactions.clear();
+        self.pins.clear();
+        self.dialog = None;
+        self.panel = None;
+        self.error = None;
+        self.loaded(config, cx);
+        cx.notify();
     }
 
     pub fn start_preview(&mut self, cx: &mut Context<Self>) {
