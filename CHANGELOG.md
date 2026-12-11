@@ -16,6 +16,7 @@ All notable changes to Room are documented here. The format follows
 ### Changed
 - In the browser, Chat and Participants share one Sidebar button and switch at the sidebar's head, as in the desktop app; Save chat moved to More
 - In the browser, the meeting's host sees End where others see Leave, Chat privately is called Message privately, and hiding your own view keeps you on screen while you are alone
+- In the browser, a meeting in progress offers Join instead of Start, and Settings › Account has Sign out, with the Admin chip as the desktop app writes it
 
 ## [1.0.0-beta.3] — 2026-12-11
 

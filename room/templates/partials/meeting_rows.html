@@ -21,7 +21,7 @@
     </span>
   </div>
   <div class="mrow-actions">
-    <a class="btn btn--ghost btn--xs" href="{{ url_for('join.page', code=meeting.code) }}">Start</a>
+    <a class="btn btn--ghost btn--xs" href="{{ url_for('join.page', code=meeting.code) }}">{{ "Join" if meeting.live_session else "Start" }}</a>
     {{ meeting_tools(meeting) }}
   </div>
 </li>

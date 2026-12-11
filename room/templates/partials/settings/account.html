@@ -35,4 +35,10 @@
         <p class="form-error" id="pw-error" hidden></p>
         <button class="btn btn--primary" type="submit">Update password</button>
       </form>
-      <p class="hint account-meta">Signed in as <strong>{{ current_user.username }}</strong>{% if current_user.is_admin %} <span class="chip">admin</span>{% endif %} · member since {{ current_user.created_at.strftime('%B %Y') }}</p>
+      <div class="account-foot">
+        <p class="hint account-meta">Signed in as <strong>{{ current_user.username }}</strong>{% if current_user.is_admin %} <span class="chip">Admin</span>{% endif %} · member since {{ current_user.created_at.strftime('%B %Y') }}</p>
+        <form method="post" action="{{ url_for('auth.logout') }}">
+          <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+          <button class="btn btn--ghost">Sign out</button>
+        </form>
+      </div>

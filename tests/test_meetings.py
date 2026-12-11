@@ -9,6 +9,8 @@ from room.meeting_models import Meeting
 from room.meetings import next_start
 from room.models import utcnow
 
+from .fakes import Person
+
 SOON = (datetime.now() + timedelta(days=2)).strftime("%Y-%m-%dT%H:%M")
 
 
@@ -233,3 +235,11 @@ def test_the_personal_room_takes_no_time(post, admin):
     room = post("/meetings/personal").get_json()["meeting"]
     m = post(f"/meetings/{room['id']}", {"start": SOON, "anytime": True}).get_json()["meeting"]
     assert (m["kind"], m["start"]) == ("personal", None)
+
+
+def test_a_meeting_in_progress_offers_join(client, post, admin):
+    m = schedule(post).get_json()["meeting"]
+    start = f'href="/j/{m["code"]}">'
+    assert start + "Start</a>" in client.get("/").data.decode()
+    assert Person(client, m["code"]).join("Ada").status_code == 200
+    assert start + "Join</a>" in client.get("/").data.decode()
