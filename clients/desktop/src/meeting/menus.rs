@@ -302,6 +302,10 @@ impl MeetingView {
                 this.copy_invite(cx);
                 this.close_pop(cx);
             })))
+            .child(entry("more-stats", "stats", "Connection statistics").on_click(cx.listener(|this, _, _, cx| {
+                this.close_pop(cx);
+                this.open_stats(cx);
+            })))
     }
 
     fn security_menu(&self, p: &Palette, cx: &mut Context<Self>) -> Div {

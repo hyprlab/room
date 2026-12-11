@@ -21,4 +21,5 @@ mod monitor;
 pub mod protocol;
 pub mod rt;
 pub mod screen;
+pub mod stats;
 pub mod update;

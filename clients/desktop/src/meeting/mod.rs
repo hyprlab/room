@@ -30,6 +30,7 @@ mod prejoin;
 mod render;
 mod rooms;
 mod stage;
+mod stats;
 mod theater;
 
 use std::collections::HashMap;
@@ -254,6 +255,8 @@ pub struct MeetingView {
     pub polls: polls::PollsUi,
     /// Captions and the transcript (captions.rs).
     pub captions: captions::CaptionsUi,
+    /// Connection statistics, while their dialog is open (stats.rs).
+    pub stats: stats::StatsUi,
     pub room_name: String,
     pub last_speaker: Option<String>,
     /// Who spoke lately, most recent first (not me).
@@ -396,6 +399,7 @@ impl MeetingView {
             rooms: rooms::RoomsUi::default(),
             polls: polls::PollsUi::default(),
             captions: captions::CaptionsUi::default(),
+            stats: stats::StatsUi::default(),
             room_name: String::new(),
             last_speaker: None,
             recent: Vec::new(),
@@ -513,6 +517,7 @@ impl MeetingView {
                         this.expire();
                         this.each_second();
                         this.rooms_second(cx);
+                        this.stats_second(cx);
                     }
                     if fresh || moving || second {
                         cx.notify();
