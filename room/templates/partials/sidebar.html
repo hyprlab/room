@@ -1,3 +1,4 @@
+{% from "partials/avatar.html" import avatar %}
 {% macro navitem(name, label, icon_name, endpoint) %}
         <a class="navitem {{ 'is-active' if page == name }}" href="{{ url_for(endpoint) }}"{% if page == name %} aria-current="page"{% endif %}>
           {{ icon(icon_name) }}
@@ -33,7 +34,7 @@
 
     <div class="sidebar-foot">
       <button type="button" class="user" data-open="settings-modal" data-settings-section="account" title="Account settings">
-        {% include "partials/avatar.html" %}
+        {{ avatar(current_user, id="user-avatar") }}
         <span class="user-meta">
           <span class="user-name" id="user-name">{{ current_user.display_name }}</span>
           <span class="user-email" id="user-email" {% if not current_user.name %}hidden{% endif %}>{{ current_user.username }}</span>

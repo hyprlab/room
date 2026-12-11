@@ -121,7 +121,7 @@ def test_changing_the_name(page):
     page.locator("#acct-name").press("Tab")
     expect(page.locator("#toast")).to_have_text("Name saved")
     expect(page.locator("#user-name")).to_have_text("Grace Hopper")
-    expect(page.locator("#user-avatar")).to_have_text("G")
+    expect(page.locator("#user-avatar")).to_have_text("GH")
     expect(page.locator("#user-email")).to_be_visible()
     page.fill("#acct-name", "")
     page.locator("#acct-name").press("Tab")

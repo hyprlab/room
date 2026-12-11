@@ -1,3 +1,4 @@
+{% from "partials/avatar.html" import avatar %}
 {# Settings, Server, Users: adding an account, and everyone's. Its controls
    are admin.js's. #}
       <p class="setting-label">Add a user</p>
@@ -25,7 +26,7 @@
         {% for u in admin_users %}
         {% set n = admin_meeting_counts.get(u.id, 0) %}
         <li class="manage-item" data-user="{{ u.id }}" data-username="{{ u.username }}">
-          <span class="avatar">{% if u.avatar %}<img src="/avatars/{{ u.avatar }}" alt="">{% else %}{{ u.display_name[0]|upper }}{% endif %}</span>
+          {{ avatar(u) }}
           <div class="manage-meta">
             <span class="manage-title">{{ u.display_name }}
               {% if u.is_admin %}<span class="chip">admin</span>{% endif %}

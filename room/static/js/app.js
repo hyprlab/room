@@ -11,6 +11,7 @@ import "./sidebar.js";
 import "./dialogs.js";
 import "./settings.js";
 import "./preferences.js";
+import "./devices.js";
 import "./admin.js";
 import "./turnstile.js";
 import "./mail.js";

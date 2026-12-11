@@ -12,7 +12,7 @@ from flask_login import current_user, login_required, login_user, logout_user
 from . import auth, mail, main, turnstile
 from .join import client_config, meeting_by_code
 from .meeting_models import MeetingSession
-from .meetings import as_json, personal_room
+from .meetings import as_json, on_sign_in, personal_room
 from .recordings import file_of, recordings_for
 from .security import csrf_token
 from .sessions import browser_key
@@ -54,6 +54,23 @@ def hello():
         resets=mail.offers_resets(),
         setup=needs_setup(),
     )
+
+
+@bp.get("/listed")
+def listed():
+    """The meetings their hosts show on the sign-in page, for an app's own
+    sign-in page: no account needed, as the web page's isn't."""
+    found = [
+        {
+            "topic": m.topic,
+            "code": m.code,
+            "start": start.isoformat() + "Z",
+            "duration": m.duration,
+            "live": m.live_session is not None,
+        }
+        for m, start in on_sign_in()
+    ]
+    return jsonify(meetings=found)
 
 
 @bp.post("/sign-in")
@@ -107,6 +124,7 @@ def live_json(live: MeetingSession, present: int) -> dict:
     mine = main.hosts(meeting)
     return {
         "id": live.id,
+        "meetingId": meeting.id,
         "topic": meeting.topic,
         "code": meeting.code,
         "pretty": meeting.pretty_code,
@@ -137,6 +155,7 @@ def session_json(live: MeetingSession) -> dict:
         "id": live.id,
         "meetingId": live.meeting_id,
         "topic": live.meeting.topic,
+        "pretty": live.meeting.pretty_code,
         "started": live.started_at.isoformat() + "Z",
         "seconds": int((ended - live.started_at).total_seconds()),
         "people": live.peak,
@@ -152,8 +171,13 @@ def meetings():
     if tab == "previous":
         return jsonify(sessions=[session_json(s) for s in main.previous_sessions()])
     if tab == "personal":
-        return jsonify(meetings=[as_json(personal_room(current_user))])
+        return jsonify(meetings=[as_json(personal_room(current_user))], hostKey=current_user.host_key)
     return jsonify(meetings=_scheduled(main.upcoming()))
+
+
+def recording_url(rec) -> str:
+    """Where a kept recording plays, for an account that may watch it."""
+    return f"/recordings/{rec.token}.{file_of(rec).suffix[1:] or 'webm'}"
 
 
 @bp.get("/recordings")
@@ -161,7 +185,6 @@ def meetings():
 def recordings():
     found = []
     for rec in recordings_for(current_user):
-        ext = file_of(rec).suffix[1:] or "webm"
         found.append(
             {
                 "token": rec.token,
@@ -172,7 +195,7 @@ def recordings():
                 "size": rec.size,
                 "mime": rec.mime,
                 "status": rec.status,
-                "url": f"/recordings/{rec.token}.{ext}",
+                "url": recording_url(rec),
             }
         )
     return jsonify(recordings=found)
@@ -187,5 +210,6 @@ def meeting(code):
     return jsonify(client_config(found))
 
 
-# The settings window's answer and asking for a new password join this blueprint.
-from . import api_settings, forgot  # noqa: E402, F401
+# A meeting's page and report, the settings window's answer and asking for
+# a new password join this blueprint.
+from . import api_pages, api_settings, forgot  # noqa: E402, F401

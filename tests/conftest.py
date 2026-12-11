@@ -127,3 +127,33 @@ def guest(app, meeting):
         return person
 
     return make
+
+
+@pytest.fixture()
+def app_client(app):
+    """A client that talks only JSON, the way the desktop app does: hello
+    first for the CSRF token, then every POST carries it."""
+    client = app.test_client()
+
+    class Api:
+        csrf = ""
+
+        def get(self, url):
+            return client.get(url, headers={"Accept": "application/json"})
+
+        def post(self, url, body=None):
+            return client.post(url, json=body or {}, headers={"X-CSRF": self.csrf})
+
+        def hello(self):
+            data = self.get("/api/v1/hello").get_json()
+            self.csrf = data["csrf"]
+            return data
+
+    return Api()
+
+
+@pytest.fixture()
+def signed_in(app_client, admin):
+    app_client.hello()
+    app_client.post("/api/v1/sign-in", {"email": "admin@example.com", "password": "password1"})
+    return app_client

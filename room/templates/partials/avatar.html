@@ -1,2 +1,5 @@
-{#- The signed-in account's picture, or its initial. -#}
-<span class="avatar" id="user-avatar">{% if current_user.avatar %}<img src="/avatars/{{ current_user.avatar }}" alt="">{% else %}{{ current_user.display_name[0]|upper }}{% endif %}</span>
+{#- An account's picture, or its initials on its color (templating.py
+    initials and hue), as the meeting and the desktop app show them. -#}
+{% macro avatar(user, cls="", id="") -%}
+<span class="avatar {{ cls }}"{% if id %} id="{{ id }}"{% endif %}{% if not user.avatar %} style="background: {{ hue(user.display_name) }}"{% endif %}>{% if user.avatar %}<img src="/avatars/{{ user.avatar }}" alt="">{% else %}{{ initials(user.display_name) }}{% endif %}</span>
+{%- endmacro %}

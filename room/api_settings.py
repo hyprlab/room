@@ -9,7 +9,7 @@ from flask_login import current_user, login_required
 from . import account, admin, auth, main, reports
 from .api import bp, live_json, me_json
 from .meeting_models import pretty_code
-from .options import prefs_with_defaults, with_defaults
+from .options import THEATER, prefs_with_defaults, with_defaults
 from .security import admin_required
 
 
@@ -58,6 +58,7 @@ def settings():
         version=__version__,
         account=_account(),
         defaults=with_defaults(current_user.meeting_defaults),
+        theaterOptions=THEATER,
         prefs=prefs_with_defaults(current_user.prefs),
         optionLabels=account.OPTION_LABELS,
         prefLabels=account.PREF_LABELS,

@@ -19,7 +19,7 @@ from .models import User, db, utcnow
 from .security import admin_required
 
 
-def _session(session_id: int) -> MeetingSession:
+def own_session(session_id: int) -> MeetingSession:
     """A session of the account's own meeting; an admin sees every one."""
     live = db.session.get(MeetingSession, session_id)
     if live is None or (live.meeting.host_id != current_user.id and not current_user.is_admin):
@@ -36,7 +36,7 @@ def attendance(live: MeetingSession) -> list[Attendee]:
 @bp.route("/reports/<int:session_id>")
 @login_required
 def report(session_id):
-    live = _session(session_id)
+    live = own_session(session_id)
     polls_run = live.meeting.polls.filter(Poll.session_id == live.id).order_by(Poll.id)
     return render_page(
         "report.html",
@@ -52,7 +52,7 @@ def report(session_id):
 @bp.route("/reports/<int:session_id>/attendance.csv")
 @login_required
 def attendance_csv(session_id):
-    live = _session(session_id)
+    live = own_session(session_id)
     out = io.StringIO()
     writer = csv.writer(out)
     writer.writerow(["Name", "Account", "Role", "First joined (UTC)", "Left (UTC)", "Minutes"])

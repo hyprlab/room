@@ -94,6 +94,26 @@ def ago(dt: datetime) -> str:
     return dt.strftime("%b %-d, %Y")
 
 
+HUES = (262, 200, 160, 24, 330, 290, 120, 45, 185, 0)
+
+
+def initials(name: str) -> str:
+    """The first letters of the first and last words, as names.js and the
+    desktop app take them: "Ada Lovelace" is AL."""
+    parts = str(name or "?").split() or ["?"]
+    last = parts[-1][0] if len(parts) > 1 else ""
+    return (parts[0][0] + last).upper()
+
+
+def hue(seed: str) -> str:
+    """The avatar color for a name, the same as names.js and the desktop
+    app give it."""
+    total = 0
+    for byte in str(seed).encode():
+        total = (total * 31 + byte) & 0xFFFFFFFF
+    return f"hsl({HUES[total % len(HUES)]} 45% 48%)"
+
+
 def init_app(app: Flask, version: str) -> None:
     @app.context_processor
     def inject_globals():
@@ -111,6 +131,8 @@ def init_app(app: Flask, version: str) -> None:
         }
 
     app.add_template_global(static_url)
+    app.add_template_global(initials)
+    app.add_template_global(hue)
     app.add_template_global(icons.icon)
     app.add_template_global(js_preloads)
     app.add_template_global(js_import_map)

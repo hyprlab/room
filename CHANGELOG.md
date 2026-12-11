@@ -18,9 +18,13 @@ All notable changes to Room are documented here. The format follows
 - Desktop app: Record (Alt+R, or in More) records the meeting on this computer as the browser does, the stage's picture and everyone's sound as a WebM in Downloads, written as it goes; everyone sees that you record, and others' recordings are announced
 - Desktop app: Share screen with its sound, in the Share menu as in the browser: on Linux it sends what every other app plays, through PipeWire or PulseAudio, and never the meeting's own sound
 - Desktop app: Picture quality lists the copies the sender actually sends, with their size and Mbps, after Auto, as in the browser
+- Desktop app: a meeting's own page and a session's report; Previous as a table with Report, the Personal room card, editing a meeting with every field of the browser's form, polls written ahead on a meeting's page, Undo after deleting a meeting, deleting recordings, Dashboard for admins in the sidebar, and the sign-in page's Upcoming meetings and Keep me signed in, all as the browser has them
+- On the web, Settings › Audio & video has Devices: the camera, microphone and speaker a meeting starts with, remembered on this browser, as the desktop app has them
 - Home on the web shows your personal room's ID with Start under the tiles, as the desktop app does
 
 ### Changed
+- On the web, your account at the sidebar's foot is a card with your initials on your color, as in meetings and the desktop app
+- Desktop app: Settings › About shows what the app is built with and the changelog, Keyboard shortcuts lists all twelve, and Overview moved from Settings to Dashboard in the sidebar, as on the web
 - In the browser, Chat and Participants share one Sidebar button and switch at the sidebar's head, as in the desktop app; Save chat moved to More
 - In the browser, the meeting's host sees End where others see Leave, Chat privately is called Message privately, and hiding your own view keeps you on screen while you are alone
 - In the browser, a meeting in progress offers Join instead of Start, and Settings › Account has Sign out, with the Admin chip as the desktop app writes it

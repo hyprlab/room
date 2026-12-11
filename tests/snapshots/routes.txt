@@ -42,10 +42,13 @@
 /api/v1/forgot POST api.forgot_link
 /api/v1/hello GET api.hello
 /api/v1/home GET api.home
+/api/v1/listed GET api.listed
 /api/v1/m/<code> GET api.meeting
 /api/v1/meetings GET api.meetings
+/api/v1/meetings/<int:meeting_id> GET api.meeting_page
 /api/v1/recordings GET api.recordings
 /api/v1/server GET api.server
+/api/v1/sessions/<int:session_id> GET api.report
 /api/v1/settings GET api.settings
 /api/v1/sign-in POST api.sign_in
 /api/v1/sign-out POST api.sign_out
