@@ -19,6 +19,10 @@ All notable changes to Room are documented here. The format follows
 - Desktop app: the Flatpak is offered for ARM computers too
 - A new install follows the beta image by default, since there is no stable release yet
 
+### Fixed
+- Desktop app: the New meeting button's icon sits evenly inside it
+- Chat in the browser counts an emoji as one character toward a message's 4000, as the desktop app does
+
 ## [1.0.0-beta.1] — 2026-12-08
 
 ### Added
