@@ -36,6 +36,10 @@
 .tile-action--primary .tile-action-alt { background: rgb(0 0 0 / .1); }
 .tile-action--primary .tile-action-alt:hover { background: rgb(0 0 0 / .18); }
 .tile-action--wide { grid-column: 1 / -1; min-height: 0; }
+/* Under the tiles, as the desktop app's: the personal room's ID, to start it. */
+.home-personal { grid-column: 1 / -1; margin-top: 4px; display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--faint); }
+.home-personal-start { color: var(--ink); font-weight: 600; font-size: 13px; }
+.home-personal-start:hover { text-decoration: underline; }
 .tile-action--wide .tile-action-main { flex-direction: row; align-items: center; gap: 16px; padding-bottom: 8px; }
 .tile-action-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .tile-action-sub { font-size: 13px; color: var(--muted); }
