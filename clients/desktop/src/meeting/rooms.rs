@@ -10,16 +10,17 @@ use std::time::{Duration, Instant};
 
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::prelude::*;
-use gpui_kit::{AppContext, Context, Div, ElementId, Entity, FontWeight, SharedString, Stateful, Window, div, px};
+use gpui_kit::{AppContext, Context, Div, ElementId, Entity, FontWeight, SharedString, Window, div, px};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::asks::Confirm;
 use super::dialogs::Dialog;
 use super::motion::BannerDo;
+use super::polls::small_button;
 use super::{MeetingView, Panel, Pop};
 use crate::palette::Palette;
-use crate::ui::{error_line, field, ghost, icon, menu_choice, menu_panel, primary, select_box, text_box};
+use crate::ui::{error_line, field, icon, menu_choice, menu_panel, primary, select_box, text_box};
 
 /// The plan as the host last set it (breakouts.py).
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -221,15 +222,6 @@ impl MeetingView {
 
     // ———— the panel ————
 
-    fn small(p: &Palette, id: impl Into<ElementId>, text: impl Into<SharedString>, kind: u8) -> Stateful<Div> {
-        let b = match kind {
-            1 => primary(p, id, text, false),
-            2 => crate::ui::danger(p, id, text),
-            _ => ghost(p, id, text),
-        };
-        b.h(px(28.)).px(px(10.)).text_size(px(12.5)).rounded(px(8.))
-    }
-
     fn card(p: &Palette) -> Div {
         div()
             .p(px(12.))
@@ -275,12 +267,12 @@ impl MeetingView {
                 .flex()
                 .gap(px(6.))
                 .child(
-                    Self::small(p, "room-help", "Ask for help", 0)
+                    small_button(p, "room-help", "Ask for help", 0)
                         .on_click(cx.listener(|this, _, _, cx| this.ask_help(cx))),
                 )
                 .when(plan.allow_return, |d| {
                     d.child(
-                        Self::small(p, "room-leave", "Leave room", 0)
+                        small_button(p, "room-leave", "Leave room", 0)
                             .on_click(cx.listener(|this, _, _, cx| this.go_to_room(None, cx))),
                     )
                 });
@@ -303,7 +295,7 @@ impl MeetingView {
                     .child(div().text_size(px(14.)).font_weight(FontWeight::BOLD).child(format!("{}{yours}", r.name)))
                     .child(
                         div().flex().child(
-                            Self::small(p, ("room-join", id as usize), "Join", 1)
+                            small_button(p, ("room-join", id as usize), "Join", 1)
                                 .on_click(cx.listener(move |this, _, _, cx| this.go_to_room(Some(id), cx))),
                         ),
                     )
@@ -382,10 +374,10 @@ impl MeetingView {
         let rows: Vec<Div> = people.iter().map(|who| self.assign_row(p, who, Some(id), plan, cx)).collect();
         let here = self.my_room().is_some_and(|r| r.id == id);
         let tool = if plan.open {
-            Self::small(p, ("room-go", id as usize), if here { "You are here" } else { "Join" }, 0)
+            small_button(p, ("room-go", id as usize), if here { "You are here" } else { "Join" }, 0)
                 .on_click(cx.listener(move |this, _, _, cx| this.go_to_room(Some(id), cx)))
         } else {
-            Self::small(p, ("room-del", id as usize), "Delete room", 0)
+            small_button(p, ("room-del", id as usize), "Delete room", 0)
                 .on_click(cx.listener(move |this, _, _, cx| this.room_op(json!({"op": "delete_room", "room": id}), cx)))
         };
         Self::card(p)
@@ -423,7 +415,7 @@ impl MeetingView {
         let minutes = number(self, "minutes", plan.minutes, window, cx);
         let countdown = number(self, "countdown", plan.countdown, window, cx);
         let check = |key: &'static str, words: &'static str, on: bool| {
-            menu_choice(p, key, words, on).on_click(cx.listener(move |this, _, _, cx| {
+            crate::ui::checkbox(p, key, words, on).on_click(cx.listener(move |this, _, _, cx| {
                 this.room_op(json!({"op": "options", key: !on}), cx);
             }))
         };
@@ -483,12 +475,12 @@ impl MeetingView {
             .items_center()
             .gap(px(6.))
             .child(div().flex_1().child(text_box(p, &input)))
-            .child(Self::small(p, "room-broadcast", "Broadcast", 0).on_click(send))
+            .child(small_button(p, "room-broadcast", "Broadcast", 0).on_click(send))
     }
 
     fn host_foot(&self, p: &Palette, plan: &Plan, cx: &mut Context<Self>) -> Div {
         // Each shares the row, as the web's .panel-foot buttons.
-        let small = |id: &'static str, text: &'static str, kind: u8| Self::small(p, id, text, kind).flex_1();
+        let small = |id: &'static str, text: &'static str, kind: u8| small_button(p, id, text, kind).flex_1();
         let foot = div().flex().flex_wrap().gap(px(6.)).p(px(10.));
         let foot = if plan.open {
             foot.child(
@@ -529,7 +521,7 @@ impl MeetingView {
         let Some(plan) = self.plan() else {
             let body = Self::empty(p, "Split the meeting into smaller groups, then bring everyone back.");
             let foot = div().p(px(10.)).child(
-                Self::small(p, "rooms-create", "Create breakout rooms", 1)
+                small_button(p, "rooms-create", "Create breakout rooms", 1)
                     .on_click(cx.listener(|this, _, window, cx| this.open_rooms_dialog(window, cx))),
             );
             return (body, Some(foot));

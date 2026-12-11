@@ -37,6 +37,8 @@ pub enum Dialog {
     Confirm(super::asks::Question),
     /// Create breakout rooms (rooms.rs).
     Rooms,
+    /// A poll to answer, its thanks, or its results (polls.rs).
+    Poll,
 }
 
 impl MeetingView {
@@ -308,6 +310,7 @@ impl MeetingView {
                     Dialog::Leave => ("Leave the meeting?".into(), 420., self.leave_dialog(p, cx)),
                     Dialog::Rename(_) => ("Rename".into(), 420., self.rename_dialog(p, cx)),
                     Dialog::Rooms => ("Create breakout rooms".into(), 560., self.rooms_dialog(p, cx)),
+                    Dialog::Poll => (self.poll_title(), 560., self.poll_dialog(p, cx)),
                     _ => ("Claim host".into(), 420., self.claim_dialog(p, cx)),
                 };
                 crate::modal::dialog(p, title, width, close.clone(), body)

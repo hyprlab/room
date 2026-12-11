@@ -162,6 +162,33 @@ pub fn danger(p: &Palette, id: impl Into<ElementId>, text: impl Into<SharedStrin
         .child(text.into())
 }
 
+/// A checkbox with its words, as the web app's .check: a small box,
+/// yellow and ticked when on.
+pub fn checkbox(p: &Palette, id: impl Into<ElementId>, text: impl Into<SharedString>, on: bool) -> Stateful<Div> {
+    let mark = div()
+        .size(px(15.))
+        .flex_none()
+        .rounded(px(3.))
+        .border_1()
+        .border_color(if on { p.accent } else { p.muted })
+        .when(on, |d| d.bg(p.accent))
+        .flex()
+        .items_center()
+        .justify_center()
+        .when(on, |d| d.child(icon("tick", 12., p.accent_ink)));
+    div()
+        .id(id)
+        .flex()
+        .items_center()
+        .gap(px(9.))
+        .py(px(4.))
+        .text_size(px(14.))
+        .text_color(p.muted)
+        .cursor_pointer()
+        .child(mark)
+        .child(text.into())
+}
+
 /// A small outlined button, as list rows have.
 pub fn ghost(p: &Palette, id: impl Into<ElementId>, text: impl Into<SharedString>) -> Stateful<Div> {
     clickable(div().id(id), p.hover)

@@ -136,11 +136,12 @@ impl MeetingView {
             ServerMsg::Broadcast { from, text } => {
                 self.banner(format!("{}: {text}", or_host(&from)), Vec::new(), Some(std::time::Duration::from_secs(15)))
             }
-            ServerMsg::Poll { .. } => self.say("The host started a poll. Polls are in the web app for now.", cx),
+            ServerMsg::Poll { poll } => self.poll_news(poll, false, cx),
+            ServerMsg::PollResults { poll } => self.poll_news(poll, true, cx),
             ServerMsg::BreakoutMove { .. } => self.move_rooms(cx),
             ServerMsg::BreakoutClosing { seconds } => self.rooms_closing(seconds, cx),
             ServerMsg::Help { from, room } => self.help_asked(&from, room),
-            ServerMsg::Rights | ServerMsg::PollResults { .. } | ServerMsg::Other => {}
+            ServerMsg::Rights | ServerMsg::Other => {}
         }
     }
 

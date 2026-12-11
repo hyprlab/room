@@ -24,6 +24,7 @@ mod menus;
 mod motion;
 mod panels;
 mod picker;
+mod polls;
 mod prejoin;
 mod render;
 mod rooms;
@@ -87,6 +88,7 @@ pub enum View {
 pub enum Panel {
     People,
     Chat,
+    Polls,
     Rooms,
 }
 
@@ -101,6 +103,7 @@ impl Panel {
         match self {
             Panel::People => "Participants",
             Panel::Chat => "Chat",
+            Panel::Polls => "Polls",
             Panel::Rooms => "Breakout rooms",
         }
     }
@@ -120,6 +123,8 @@ pub enum Pop {
     PeopleMore,
     /// Which breakout room someone goes to, by identity.
     Assign(String),
+    /// One answer or several, for a question being written.
+    PollKind(usize),
     /// What can be done to someone, from Participants or their tile.
     Person(String),
     /// A chat message's right-click menu.
@@ -242,6 +247,8 @@ pub struct MeetingView {
     pub banner: Option<motion::Banner>,
     /// Breakout rooms (rooms.rs), and the media server's room I'm in.
     pub rooms: rooms::RoomsUi,
+    /// Polls (polls.rs).
+    pub polls: polls::PollsUi,
     pub room_name: String,
     pub last_speaker: Option<String>,
     /// Who spoke lately, most recent first (not me).
@@ -380,6 +387,7 @@ impl MeetingView {
             notices: Vec::new(),
             banner: None,
             rooms: rooms::RoomsUi::default(),
+            polls: polls::PollsUi::default(),
             room_name: String::new(),
             last_speaker: None,
             recent: Vec::new(),

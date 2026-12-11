@@ -264,6 +264,12 @@ impl MeetingView {
             |id: &'static str, glyph: &'static str, text: &'static str| menu_item(p, id, Some(glyph), text, false);
         let rooms = (self.is_host() && self.meta.allowed("breakout_rooms")) || self.plan().is_some();
         menu_panel(p, Pop::More.width())
+            .when(self.polls_allowed(), |d| {
+                d.child(entry("more-polls", "poll", "Polls").on_click(cx.listener(|this, _, _, cx| {
+                    this.close_pop(cx);
+                    this.open_polls(cx);
+                })))
+            })
             .when(rooms, |d| {
                 d.child(entry("more-rooms", "rooms", "Breakout rooms").on_click(cx.listener(|this, _, _, cx| {
                     this.close_pop(cx);
@@ -397,6 +403,7 @@ impl MeetingView {
             Pop::More => (self.more_menu(p, cx), Side::Above),
             Pop::PeopleMore => (self.people_more_menu(p, cx), Side::Above),
             Pop::Assign(id) => (self.assign_menu(p, id, cx), Side::Auto),
+            Pop::PollKind(qi) => (self.poll_kind_menu(p, *qi, cx), Side::Auto),
             Pop::Security => (self.security_menu(p, cx), Side::Above),
             Pop::View => (self.view_menu(p, cx), Side::Below),
             Pop::Person(id) => (self.person_menu(p, id, cx), Side::Auto),
@@ -429,7 +436,7 @@ impl Pop {
             Pop::Mic => 320.,
             Pop::More => 290.,
             Pop::PeopleMore => 370.,
-            Pop::Assign(_) => 220.,
+            Pop::Assign(_) | Pop::PollKind(_) => 220.,
             Pop::Share => 280.,
             Pop::Person(_) | Pop::Stage | Pop::ChatLook => 260.,
             Pop::Message(_) => 250.,
@@ -449,6 +456,7 @@ impl Pop {
             Pop::More => "more".into(),
             Pop::PeopleMore => "people-more".into(),
             Pop::Assign(id) => format!("assign-{id}"),
+            Pop::PollKind(qi) => format!("poll-kind-{qi}"),
             Pop::Security => "security".into(),
             Pop::View => "view".into(),
             Pop::Person(id) => format!("person-{id}"),
