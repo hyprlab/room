@@ -10,6 +10,9 @@ MEETING_PATHS = {
     "sidebar-collapse": '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M14.5 4.5v15M7.5 9.5 10 12l-2.5 2.5"/>',
     # And back out of it.
     "sidebar-expand": '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M14.5 4.5v15M10 9.5 7.5 12l2.5 2.5"/>',
+    # A bar along the foot that folds away down, and one that stays up.
+    "footbar-collapse": '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M3.5 14.5h17M9.5 8.25l2.5 2.5 2.5-2.5"/>',
+    "footbar-expand": '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M3.5 14.5h17M9.5 10.75l2.5-2.5 2.5 2.5"/>',
     "mic": '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/>',
     "mic-off": '<path d="M15 9.5V6a3 3 0 0 0-5.7-1.3M9 9v2a3 3 0 0 0 4.6 2.5M5.5 11a6.5 6.5 0 0 0 10.4 5.2M18.5 11a6.4 6.4 0 0 1-.6 2.7M12 17.5V21M8.5 21h7M3.5 3.5l17 17"/>',
     "video": '<rect x="3" y="6" width="12.5" height="12" rx="2.5"/><path d="m15.5 10.5 5-3v9l-5-3"/>',

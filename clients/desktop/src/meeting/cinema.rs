@@ -165,16 +165,15 @@ impl MeetingView {
                         .then(|| div().absolute().top(px(-4.)).right(px(-4.)).child(count(p, unread))),
                 )
                 .on_click(cx.listener(move |this, _, _, cx| this.pin_chat(!pinned, cx)));
-            tip(chat, if pinned { "Collapse chat" } else { "Expand chat" })
+            tip(chat, if pinned { "Collapse chat" } else { "Keep chat open" })
         });
         let held = self.cinema.controls_pinned;
-        let pin = button(p, "cinema-pin-bar", "pin").when(held, |d| d.bg(gpui_kit::white().opacity(0.18))).on_click(
-            cx.listener(move |_, _, _, cx| {
-                update(cx, |s| s.prefs.theater_controls_pinned = !held);
-                cx.notify();
-            }),
-        );
-        let pin = tip(pin, if held { "Hide the controls when not in use" } else { "Keep the controls on screen" });
+        let glyph = if held { "footbar-collapse" } else { "footbar-expand" };
+        let pin = button(p, "cinema-pin-bar", glyph).on_click(cx.listener(move |_, _, _, cx| {
+            update(cx, |s| s.prefs.theater_controls_pinned = !held);
+            cx.notify();
+        }));
+        let pin = tip(pin, if held { "Let the controls hide" } else { "Keep the controls on screen" });
         let exit = button(p, "cinema-exit", "fullscreen-exit").on_click(|_, window, _| window.toggle_fullscreen());
         div()
             .rounded_full()
@@ -241,12 +240,16 @@ impl MeetingView {
             .relative()
             .child(anchor("cinema-chat-look"))
             .on_click(cx.listener(|this, _, window, cx| this.open_pop(Pop::ChatLook, "cinema-chat-look", window, cx)));
+        // Pinned, it folds the chat away; out only while pointed at, it
+        // keeps the chat open over the film.
+        let pinned = self.cinema.pinned;
         let hide = (!self.cinema.beside).then(|| {
+            let glyph = if pinned { "sidebar-collapse" } else { "sidebar-expand" };
             tip(
-                icon_button(p, "cinema-hide-chat", "sidebar-collapse", 17.)
+                icon_button(p, "cinema-hide-chat", glyph, 17.)
                     .rounded_full()
-                    .on_click(cx.listener(|this, _, _, cx| this.pin_chat(false, cx))),
-                "Collapse chat",
+                    .on_click(cx.listener(move |this, _, _, cx| this.pin_chat(!pinned, cx))),
+                if pinned { "Collapse chat" } else { "Keep chat open" },
             )
         });
         let head = div()
