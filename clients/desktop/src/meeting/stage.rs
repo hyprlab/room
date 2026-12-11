@@ -388,7 +388,7 @@ impl MeetingView {
         div().size_full().flex().items_center().justify_center().child(card).into_any_element()
     }
 
-    fn share_view(&self, p: &Palette, w: f32, h: f32, cx: &Context<Self>) -> Div {
+    fn share_view(&self, p: &Palette, w: f32, h: f32, cx: &mut Context<Self>) -> Div {
         let shares = self.shares();
         let chosen = self.chosen_share.clone().filter(|c| shares.iter().any(|s| &s.0 == c));
         let (id, _) = chosen
@@ -399,13 +399,28 @@ impl MeetingView {
         let side_w = if w > 900. { 220. } else { 0. };
         let screen_w = if side_w > 0. { w - side_w - GAP } else { w };
         let tabs_h = if shares.len() > 1 { 38. } else { 0. };
+        let frame_h = h - tabs_h;
+        // Marks over someone's screen lie exactly on its picture.
+        let mut marks = None;
         let screen: AnyElement = match sharer {
+            _ if self.board_shown() => self.board_view(p, screen_w, h, cx).into_any_element(),
             None => self.my_share_card(p, cx),
             Some(s) => match self.image(&format!("{}:screen", s.identity)) {
-                Some(image) => fitted(image, screen_w, h - tabs_h),
+                Some(image) => {
+                    let size = image.size(0);
+                    let (iw, ih) = (size.width.0.max(1) as f32, size.height.0.max(1) as f32);
+                    let scale = (screen_w / iw).min(frame_h / ih);
+                    let (dw, dh) = (iw * scale, ih * scale);
+                    if s.film.is_none() {
+                        marks =
+                            self.marks_layer(p, &s.identity, ((screen_w - dw) / 2., (frame_h - dh) / 2., dw, dh), cx);
+                    }
+                    fitted(image, screen_w, frame_h)
+                }
                 None => self.waiting_for_picture(p),
             },
         };
+        let sharer = sharer.filter(|_| !self.board_shown());
         let label = sharer.map(|s| {
             let words = match &s.film {
                 Some(title) => format!("Now showing: {title}"),
@@ -466,7 +481,8 @@ impl MeetingView {
                         .overflow_hidden()
                         .bg(gpui_kit::black())
                         .child(screen)
-                        .children(label),
+                        .children(label)
+                        .children(marks),
                 ),
             )
             .when(side_w > 0., |d| d.child(side))
@@ -478,7 +494,7 @@ impl MeetingView {
         let (iw, ih) = (w - 2. * pad, h - 2. * pad);
         // A theater's full screen shows everyone here in place of the film.
         let theater = self.is_theater() && self.cinema_shows().is_none();
-        let sharing = !self.is_theater() && !self.shares().is_empty();
+        let sharing = (self.board_shown() && !theater) || (!self.is_theater() && !self.shares().is_empty());
         let body = match (sharing, self.view) {
             _ if theater => self.theater_stage(p, iw, ih, cx),
             (true, _) => self.share_view(p, iw, ih, cx),

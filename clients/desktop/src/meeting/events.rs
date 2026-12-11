@@ -63,6 +63,8 @@ impl MeetingView {
             }
             CallEvent::Peer { topic, from, data } if topic == "film" => self.film_news(from, &data),
             CallEvent::Peer { topic, from, data } if topic == "caption" => self.caption_news(&from, &data),
+            CallEvent::Peer { topic, from, data } if topic == "wb" => self.board_news(&from, &data),
+            CallEvent::Peer { topic, from, data } if topic == "anno" => self.marks_news(&from, &data),
             CallEvent::Peer { topic, from, data } if topic == "caption-want" => self.caption_want(&from, &data),
             CallEvent::Peer { .. } => {}
             // A chip in the top bar while it lasts, as on the web.
@@ -103,6 +105,14 @@ impl MeetingView {
                 self.push_notice(text, Some(("View", super::motion::Then::People)));
             }
         }
+        // The marks follow the share on screen.
+        let showing = self
+            .shares()
+            .into_iter()
+            .map(|s| s.0)
+            .find(|id| *id != self.me && Some(id) == self.chosen_share.as_ref())
+            .or_else(|| self.shares().into_iter().map(|s| s.0).rfind(|id| *id != self.me));
+        self.marks_follow(showing.as_deref());
         self.want_cameras();
     }
 
@@ -169,6 +179,8 @@ impl MeetingView {
 
     /// Into or out of a breakout room: a new token, a new room.
     pub fn move_rooms(&mut self, cx: &mut Context<Self>) {
+        self.board = super::board::BoardUi::default();
+        self.marks = super::annotate::MarksUi::default();
         let (server, code) = (self.target.server.clone(), self.target.code.clone());
         if let Some(call) = self.call.take() {
             room_core::rt::spawn(async move { call.leave().await });

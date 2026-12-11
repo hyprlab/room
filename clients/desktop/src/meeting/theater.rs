@@ -222,7 +222,12 @@ impl MeetingView {
         let strip_h = if people.is_empty() { 0. } else { STRIP_H + GAP };
         let sharer = self.sharer();
         let screen_h = h - strip_h;
-        let screen = self.screen(p, w, screen_h, cx);
+        // The whiteboard takes the screen's place, as on the web.
+        let screen = if self.board_shown() {
+            self.board_view(p, w, screen_h, cx).into_any_element()
+        } else {
+            self.screen(p, w, screen_h, cx)
+        };
         let strip = div()
             .h(px(STRIP_H))
             .flex()

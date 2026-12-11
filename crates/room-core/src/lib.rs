@@ -22,6 +22,7 @@ mod monitor;
 pub mod protocol;
 pub mod rt;
 pub mod screen;
+pub mod sketch;
 pub mod sound;
 pub mod stats;
 pub mod update;

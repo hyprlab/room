@@ -114,6 +114,7 @@ impl MeetingView {
                     this.call = Some(call.clone());
                     this.load_polls(cx);
                     this.captions_joined(cx);
+                    this.ask_for_board(cx);
                     this.listen(events, cx);
                     this.publish_start(call, cx);
                     let server = server.clone();
@@ -383,6 +384,8 @@ impl MeetingView {
     /// Ends the meeting for everyone first when `end`, then leaves it.
     fn close_call(&mut self, end: bool, cx: &mut Context<Self>) {
         self.preview = None;
+        self.board = super::board::BoardUi::default();
+        self.marks = super::annotate::MarksUi::default();
         self.close_pip(cx);
         let Some(call) = self.call.take() else { return };
         let (server, code) = (self.target.server.clone(), self.target.code.clone());

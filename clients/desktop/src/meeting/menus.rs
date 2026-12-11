@@ -173,6 +173,12 @@ impl MeetingView {
                     this.toggle_share(cx);
                 })),
         );
+        menu = menu.child(menu_item(p, "share-board", Some("whiteboard"), "Whiteboard", false).on_click(cx.listener(
+            |this, _, _, cx| {
+                this.close_pop(cx);
+                this.toggle_board(cx);
+            },
+        )));
         if !self.is_host() {
             return menu;
         }
@@ -251,7 +257,14 @@ impl MeetingView {
         let entry =
             |id: &'static str, glyph: &'static str, text: &'static str| menu_item(p, id, Some(glyph), text, false);
         let rooms = (self.is_host() && self.meta.allowed("breakout_rooms")) || self.plan().is_some();
+        let board = self.is_host() || self.meta.allowed("whiteboard");
         menu_panel(p, Pop::More.width())
+            .when(board, |d| {
+                d.child(entry("more-board", "whiteboard", "Whiteboard").on_click(cx.listener(|this, _, _, cx| {
+                    this.close_pop(cx);
+                    this.toggle_board(cx);
+                })))
+            })
             .when(self.polls_allowed(), |d| {
                 d.child(entry("more-polls", "poll", "Polls").on_click(cx.listener(|this, _, _, cx| {
                     this.close_pop(cx);

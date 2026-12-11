@@ -8,9 +8,11 @@
 //! and room-core's call carries the media.
 
 mod actions;
+mod annotate;
 mod asks;
 mod backgrounds;
 mod bar;
+mod board;
 mod captions;
 mod chat;
 mod choices;
@@ -19,6 +21,7 @@ mod composer;
 mod context;
 mod convos;
 mod dialogs;
+mod drawpad;
 mod events;
 mod files;
 mod film_bar;
@@ -263,6 +266,9 @@ pub struct MeetingView {
     pub polls: polls::PollsUi,
     /// Captions and the transcript (captions.rs).
     pub captions: captions::CaptionsUi,
+    /// The whiteboard (board.rs) and the marks on shared screens (annotate.rs).
+    pub board: board::BoardUi,
+    pub marks: annotate::MarksUi,
     /// Connection statistics, while their dialog is open (stats.rs).
     pub stats: stats::StatsUi,
     /// The meeting's own Settings dialog (msettings.rs).
@@ -418,6 +424,8 @@ impl MeetingView {
             rooms: rooms::RoomsUi::default(),
             polls: polls::PollsUi::default(),
             captions: captions::CaptionsUi::default(),
+            board: board::BoardUi::default(),
+            marks: annotate::MarksUi::default(),
             stats: stats::StatsUi::default(),
             settings: msettings::SettingsUi::default(),
             room_name: String::new(),

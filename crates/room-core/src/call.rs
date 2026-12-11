@@ -614,6 +614,18 @@ impl Call {
     // ———— messages, devices, leaving ————
 
     /// A message to the other apps in the room on `topic` (reactions...).
+    /// A message on `topic` to only the people named, as the web app's
+    /// publishData with destinationIdentities (a whiteboard for a newcomer).
+    pub async fn send_peer_to(&self, topic: &str, data: &Value, to: &[String]) {
+        let packet = DataPacket {
+            payload: serde_json::to_vec(data).unwrap_or_default(),
+            topic: Some(topic.to_owned()),
+            reliable: true,
+            destination_identities: to.iter().map(|id| ParticipantIdentity(id.clone())).collect(),
+        };
+        let _ = self.room.local_participant().publish_data(packet).await;
+    }
+
     pub async fn send_peer(&self, topic: &str, data: &Value, reliable: bool) {
         let packet = DataPacket {
             payload: serde_json::to_vec(data).unwrap_or_default(),

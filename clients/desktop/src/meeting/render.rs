@@ -55,6 +55,7 @@ impl MeetingView {
             }
             "f" => window.toggle_fullscreen(),
             "q" => self.open_dialog(super::dialogs::Dialog::Leave, cx),
+            "w" => self.toggle_board(cx),
             _ => return,
         }
         cx.stop_propagation();
