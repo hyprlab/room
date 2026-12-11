@@ -100,7 +100,8 @@ pub struct Call {
     /// The computer's sound beside my shared screen, when I share it.
     share_sound: Mutex<Option<(SystemSound, LocalTrackPublication)>>,
     film: Mutex<Option<Playing>>,
-    screen_quality: Mutex<VideoQuality>,
+    /// The copy of a screen or film I chose to receive; None is Auto.
+    screen_quality: Mutex<Option<VideoQuality>>,
     /// How much my film may send.
     film_quality: Mutex<FilmQuality>,
     /// Others' screens' sound (their films'), by track sid, played at the
@@ -158,7 +159,7 @@ pub async fn connect(
         share: Mutex::default(),
         share_sound: Mutex::default(),
         film: Mutex::default(),
-        screen_quality: Mutex::new(VideoQuality::High),
+        screen_quality: Mutex::new(None),
         film_quality: Mutex::new(FilmQuality::High),
         heard: Mutex::default(),
         film_volume: Mutex::new(1.),
@@ -192,7 +193,7 @@ impl Call {
                 let widest = if screen { SCREEN_WIDTH } else { TILE_WIDTH };
                 if screen {
                     let _runtime = crate::rt::runtime().enter();
-                    publication.set_video_quality(*self.screen_quality.lock());
+                    publication.set_video_quality(self.screen_quality.lock().unwrap_or(VideoQuality::High));
                 }
                 self.watch(publication.sid().to_string(), track, widest);
                 Some(CallEvent::People)
@@ -606,10 +607,11 @@ impl Call {
         let _ = self.tx.send(CallEvent::People);
     }
 
-    /// The largest copy of others' screens to receive: High, or a smaller
-    /// one on a slow connection, as the web app's quality menu chooses.
-    pub fn set_screen_quality(&self, quality: VideoQuality) {
-        *self.screen_quality.lock() = quality;
+    /// The copy of shared screens and films to receive: one of their
+    /// layers, or None for Auto (the best the connection takes).
+    pub fn set_screen_quality(&self, choice: Option<VideoQuality>) {
+        *self.screen_quality.lock() = choice;
+        let quality = choice.unwrap_or(VideoQuality::High);
         let _runtime = crate::rt::runtime().enter();
         for p in self.room.remote_participants().values() {
             for publication in p.track_publications().values() {
@@ -620,8 +622,20 @@ impl Call {
         }
     }
 
-    pub fn screen_quality(&self) -> VideoQuality {
+    pub fn screen_quality(&self) -> Option<VideoQuality> {
         *self.screen_quality.lock()
+    }
+
+    /// The copies `who`'s shared screen or film comes in, largest first,
+    /// as (quality, width, height, bits a second).
+    pub fn screen_layers(&self, who: &str) -> Vec<(VideoQuality, u32, u32, u32)> {
+        let Some(person) = self.room.remote_participants().values().find(|p| p.identity().as_str() == who).cloned()
+        else {
+            return Vec::new();
+        };
+        let publications = person.track_publications();
+        let screen = publications.values().find(|p| p.source() == TrackSource::Screenshare);
+        screen.map(|p| p.layers()).unwrap_or_default()
     }
 
     /// The volume of films, 0 to 1, apart from people's voices: everyone

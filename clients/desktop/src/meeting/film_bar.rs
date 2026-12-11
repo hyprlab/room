@@ -92,7 +92,35 @@ fn word_button(id: &'static str, words: String) -> Stateful<Div> {
         .child(words)
 }
 
+/// A picture's height as the web app names it (m-theater.js sizeName).
+pub fn size_name(height: u32) -> String {
+    match height {
+        0 => String::new(),
+        h if h >= 2000 => "4K".into(),
+        h => format!("{h}p"),
+    }
+}
+
 impl MeetingView {
+    /// The copies the screen or film on the stage comes in, largest first.
+    pub fn watched_layers(&self) -> Vec<(room_core::call::Quality, u32, u32, u32)> {
+        let shown = self.chosen_share.as_deref().and_then(|c| self.people.iter().find(|p| p.identity == c && !p.local));
+        let who = shown.or_else(|| self.people.iter().find(|p| p.screen.is_some() && !p.local));
+        match (who, &self.call) {
+            (Some(who), Some(call)) => call.screen_layers(&who.identity),
+            _ => Vec::new(),
+        }
+    }
+
+    /// The quality button's words: the copy chosen, or Auto.
+    fn quality_words(&self) -> String {
+        let chosen = self.call.as_ref().and_then(|c| c.screen_quality());
+        chosen
+            .and_then(|q| self.watched_layers().into_iter().find(|l| l.0 == q))
+            .map(|l| size_name(l.2))
+            .unwrap_or_else(|| "Auto".into())
+    }
+
     /// The film's controls as the web app's .th-bar: where it is over a
     /// row of buttons, on a shade that darkens toward the foot. In a window
     /// they lie over the film's foot while the pointer is on it; in full
@@ -186,11 +214,7 @@ impl MeetingView {
 
     fn watching(&self, p: &Palette, sharer: &Person, cx: &mut Context<Self>) -> (Option<Div>, Div) {
         let news = self.theater.news.get(&sharer.identity).filter(|_| sharer.film.is_some());
-        let quality = match self.call.as_ref().map(|c| c.screen_quality()) {
-            Some(room_core::call::Quality::Medium) => "720p",
-            Some(room_core::call::Quality::Low) => "360p",
-            _ => "Auto",
-        };
+        let quality = self.quality_words();
         let height = self.image(&format!("{}:screen", sharer.identity)).map(|i| i.size(0).height.0).unwrap_or(0);
         let stats = if height > 0 {
             format!("{height}p · {} fps", self.theater.fps)
@@ -207,7 +231,7 @@ impl MeetingView {
                 .children(said)
                 .child(div().flex_1())
                 .child(text(stats))
-                .child(word_button("film-quality", quality.into()).on_click(
+                .child(word_button("film-quality", quality).on_click(
                     cx.listener(|this, _, window, cx| this.open_pop(Pop::Quality, "film-quality", window, cx)),
                 ));
         let timeline = news.filter(|n| n.length > 0.).map(|n| self.timeline(p, n.now(), n.length, false, cx));

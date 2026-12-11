@@ -15,6 +15,7 @@ publish = false
 # local sound in WebRTC's own playout; tract's TensorFlow Lite reader with
 # the one MediaPipe op the selfie segmenter needs (vendor/README.md).
 [patch.crates-io]
+livekit = { path = "vendor/livekit" }
 webrtc-sys = { path = "vendor/webrtc-sys" }
 libwebrtc = { path = "vendor/libwebrtc" }
 tract-tflite = { path = "vendor/tract-tflite" }

@@ -9,6 +9,7 @@ use gpui_kit::{AnyElement, Context, Div, ElementId, SharedString, Stateful, Wind
 use serde_json::json;
 
 use super::cinema::Show;
+use super::film_bar::size_name;
 use super::{MeetingView, Pop, View};
 use crate::palette::Palette;
 use crate::popover::{LEAVE, Place, Popover, Side};
@@ -208,21 +209,26 @@ impl MeetingView {
             .child(set("share-many", "Several at once", several, json!({"multi_share": true})))
     }
 
-    /// The copy of someone's film or screen to receive, as the web app's.
+    /// The copy of someone's film or screen to receive, as the web app's
+    /// (m-watch.js): Auto, then each copy the sender sends, largest first.
     fn quality_menu(&self, p: &Palette, cx: &mut Context<Self>) -> Div {
-        use room_core::call::Quality;
-        let current = self.call.as_ref().map(|c| c.screen_quality());
-        let choices = [(Quality::High, "Auto"), (Quality::Medium, "720p"), (Quality::Low, "360p")];
+        let current = self.call.as_ref().and_then(|c| c.screen_quality());
+        let layers = self.watched_layers();
+        let mut choices = vec![(None, "Auto".to_owned())];
+        for (quality, _, height, bits) in layers {
+            let mbps = if bits > 0 { format!(" · {:.1} Mbps", bits as f64 / 1e6) } else { String::new() };
+            choices.push((Some(quality), format!("{}{mbps}", size_name(height))));
+        }
         let mut menu = menu_panel(p, Pop::Quality.width()).child(menu_heading(p, "Picture quality"));
         for (i, (quality, words)) in choices.into_iter().enumerate() {
-            menu = menu.child(menu_choice(p, key("quality", i), words, current == Some(quality)).on_click(
-                cx.listener(move |this, _, _, cx| {
+            menu = menu.child(menu_choice(p, key("quality", i), words, current == quality).on_click(cx.listener(
+                move |this, _, _, cx| {
                     if let Some(call) = &this.call {
                         call.set_screen_quality(quality);
                     }
                     this.close_pop(cx);
-                }),
-            ));
+                },
+            )));
         }
         menu
     }

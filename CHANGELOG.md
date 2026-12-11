@@ -17,6 +17,7 @@ All notable changes to Room are documented here. The format follows
 - Desktop app: the whiteboard and annotating someone's shared screen, with the browser's tools, colors, undo, view-only and Save as an image, and Alt+W; the pre-join screen, reconnecting, picture in picture, your own share and several shares at once, and the theater's controls over the film, all as the browser shows them
 - Desktop app: Record (Alt+R, or in More) records the meeting on this computer as the browser does, the stage's picture and everyone's sound as a WebM in Downloads, written as it goes; everyone sees that you record, and others' recordings are announced
 - Desktop app: Share screen with its sound, in the Share menu as in the browser: on Linux it sends what every other app plays, through PipeWire or PulseAudio, and never the meeting's own sound
+- Desktop app: Picture quality lists the copies the sender actually sends, with their size and Mbps, after Auto, as in the browser
 - Home on the web shows your personal room's ID with Start under the tiles, as the desktop app does
 
 ### Changed
