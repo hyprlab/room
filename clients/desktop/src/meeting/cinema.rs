@@ -7,7 +7,7 @@
 //! beside the film instead, always out on solid black, the film shrinking
 //! to make room. The film's controls float
 //! in a pill at the foot, out of the way until the pointer nears the
-//! bottom. Small handles show where to point, and fade while the pointer
+//! bottom, or pinned there. Small handles show where to point, and fade while the pointer
 //! rests. Escape, or the pill's last button, leaves full screen.
 
 use std::time::{Duration, Instant};
@@ -43,6 +43,8 @@ pub struct Cinema {
     pub pinned: bool,
     /// The chat sits beside the film rather than over it.
     beside: bool,
+    /// The controls stay up.
+    controls_pinned: bool,
     /// Where the pointer is in the window, and when it last moved.
     pointer: (f32, f32),
     moved: Instant,
@@ -60,6 +62,7 @@ impl Default for Cinema {
             on: false,
             pinned: true,
             beside: false,
+            controls_pinned: false,
             pointer: (0., 0.),
             moved: Instant::now(),
             size: (0., 0.),
@@ -82,7 +85,7 @@ impl Cinema {
     }
 
     fn controls_out(&self) -> bool {
-        self.pointer.1 > self.size.1 - FOOT
+        self.controls_pinned || self.pointer.1 > self.size.1 - FOOT
     }
 
     fn idle(&self) -> bool {
@@ -154,15 +157,24 @@ impl MeetingView {
         let pinned = self.cinema.pinned;
         let unread = self.unread_count();
         let chat = (!self.cinema.beside).then(|| {
-            let chat = button(p, "cinema-chat", "chat")
+            let glyph = if pinned { "sidebar-collapse" } else { "sidebar-expand" };
+            let chat = button(p, "cinema-chat", glyph)
                 .relative()
                 .children(
                     (!self.cinema.chat_out() && unread > 0)
                         .then(|| div().absolute().top(px(-4.)).right(px(-4.)).child(count(p, unread))),
                 )
                 .on_click(cx.listener(move |this, _, _, cx| this.pin_chat(!pinned, cx)));
-            tip(chat, if pinned { "Hide chat" } else { "Keep chat open" })
+            tip(chat, if pinned { "Collapse chat" } else { "Expand chat" })
         });
+        let held = self.cinema.controls_pinned;
+        let pin = button(p, "cinema-pin-bar", "pin").when(held, |d| d.bg(gpui_kit::white().opacity(0.18))).on_click(
+            cx.listener(move |_, _, _, cx| {
+                update(cx, |s| s.prefs.theater_controls_pinned = !held);
+                cx.notify();
+            }),
+        );
+        let pin = tip(pin, if held { "Hide the controls when not in use" } else { "Keep the controls on screen" });
         let exit = button(p, "cinema-exit", "fullscreen-exit").on_click(|_, window, _| window.toggle_fullscreen());
         div()
             .rounded_full()
@@ -171,7 +183,7 @@ impl MeetingView {
             .border_1()
             .border_color(gpui_kit::white().opacity(0.12))
             .shadow_lg()
-            .child(row.children(chat).child(tip(exit, "Exit full screen (Esc)")))
+            .child(row.children(chat).child(pin).child(tip(exit, "Exit full screen (Esc)")))
     }
 
     /// Under the chat: over the film, a shade that darkens toward the edge,
@@ -231,10 +243,10 @@ impl MeetingView {
             .on_click(cx.listener(|this, _, window, cx| this.open_pop(Pop::ChatLook, "cinema-chat-look", window, cx)));
         let hide = (!self.cinema.beside).then(|| {
             tip(
-                icon_button(p, "cinema-hide-chat", "close", 15.)
+                icon_button(p, "cinema-hide-chat", "sidebar-collapse", 17.)
                     .rounded_full()
                     .on_click(cx.listener(|this, _, _, cx| this.pin_chat(false, cx))),
-                "Hide chat",
+                "Collapse chat",
             )
         });
         let head = div()
@@ -286,7 +298,9 @@ impl MeetingView {
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
         self.cinema.size = (w, h);
-        self.cinema.beside = prefs(cx).theater_chat_beside;
+        let kept = prefs(cx);
+        self.cinema.beside = kept.theater_chat_beside;
+        self.cinema.controls_pinned = kept.theater_controls_pinned;
         // Beside the film, the chat takes its width from the film's.
         let film_w = if self.cinema.beside { w - PANEL_W } else { w };
         let screen = self
@@ -350,6 +364,13 @@ mod tests {
         c.point(900., 500.);
         assert!(!c.controls_out());
         assert!(c.point(900., 1060.));
+        assert!(c.controls_out());
+    }
+
+    #[test]
+    fn pinned_controls_stay_up() {
+        let mut c = Cinema { controls_pinned: true, ..cinema(true) };
+        c.point(900., 500.);
         assert!(c.controls_out());
     }
 

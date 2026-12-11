@@ -73,7 +73,8 @@ x86_64 and for ARM (aarch64), the ARM ones on GitHub's ARM runners
     gives the film the whole screen: the chat floats over it on the
     right, pinned or sliding away until the pointer reaches the edge (a
     private message brings it out for a moment), and the controls float
-    at the foot, up while the pointer is near the bottom; Escape leaves.
+    at the foot, up while the pointer is near the bottom or pinned up
+    by their pin button; Escape leaves.
     The chat's settings there set how solid its background is, and can
     put it beside the film instead, always out on solid black, the film
     shrinking;

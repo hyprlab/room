@@ -50,6 +50,9 @@ pub struct Prefs {
     pub theater_chat_beside: bool,
     /// How solid the chat's background is there, from 0.1 to 1.
     pub theater_chat_shade: f32,
+    /// The controls stay at the foot of a theater's full screen, rather
+    /// than coming up only when the pointer nears it.
+    pub theater_controls_pinned: bool,
 }
 
 impl Default for Prefs {
@@ -65,6 +68,7 @@ impl Default for Prefs {
             hide_no_video: false,
             theater_chat_beside: false,
             theater_chat_shade: 0.85,
+            theater_controls_pinned: false,
         }
     }
 }
