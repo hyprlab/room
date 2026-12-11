@@ -121,6 +121,7 @@ pub fn field(p: &Palette, name: impl Into<SharedString>, input: &Entity<InputSta
 
 /// The accent button, dimmed while it works.
 pub fn primary(p: &Palette, id: impl Into<ElementId>, text: impl Into<SharedString>, busy: bool) -> Stateful<Div> {
+    let text: SharedString = text.into();
     div()
         .id(id)
         .h(px(42.))
@@ -135,7 +136,9 @@ pub fn primary(p: &Palette, id: impl Into<ElementId>, text: impl Into<SharedStri
         .items_center()
         .justify_center()
         .gap(px(8.))
-        .child(text.into())
+        // Left out when empty, for a caller that adds an icon and its own
+        // label: an empty first child would push them over by the gap.
+        .when(!text.is_empty(), |d| d.child(text))
 }
 
 /// A small outlined button, as list rows have.
