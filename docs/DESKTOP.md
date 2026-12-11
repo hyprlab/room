@@ -77,12 +77,12 @@ x86_64 and for ARM (aarch64), the ARM ones on GitHub's ARM runners
     sideways, or everyone in Speaker or Gallery. The sidebar (Chat and
     Participants) floats over it on the right, pinned or sliding away
     until the pointer reaches the edge (a private message brings it out
-    for a moment). The meeting's top bar and toolbar, with the film's
-    controls over the toolbar, come in while the pointer is at the top or
-    the foot, or stay, the film fitting between them; Escape leaves. The
-    chat's settings there set how solid its background is, and can put
-    it beside the film instead, always out on solid black, the film
-    shrinking;
+    for a moment). The meeting's top bar and toolbar come in while the
+    pointer is at the top or the foot, or stay, the film fitting between
+    them; the toolbar's Film controls keeps the film's controls over its
+    foot; Escape leaves. The chat's settings there set how solid its
+    background is, and can put it beside the film instead, on solid
+    black, the film shrinking while it is out;
   - the toolbar: Mute and Video with their device menus (which also open
     Settings at Audio & video), Security (hosts),
     Share screen, Reactions (emoji, raise hand, feedback), More (copy the

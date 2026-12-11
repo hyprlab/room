@@ -53,6 +53,8 @@ pub struct Prefs {
     /// The controls stay at the foot of a theater's full screen, rather
     /// than coming up only when the pointer nears it.
     pub theater_controls_pinned: bool,
+    /// The film's controls stay on screen there, over the film's foot.
+    pub theater_film_controls: bool,
 }
 
 impl Default for Prefs {
@@ -69,6 +71,7 @@ impl Default for Prefs {
             theater_chat_beside: false,
             theater_chat_shade: 0.85,
             theater_controls_pinned: false,
+            theater_film_controls: false,
         }
     }
 }

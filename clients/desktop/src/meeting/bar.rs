@@ -12,6 +12,7 @@ use super::{MeetingView, Panel, Pop, View};
 use crate::chrome::WindowBar;
 use crate::palette::Palette;
 use crate::popover::anchor;
+use crate::store::{prefs, update};
 use crate::ui::{count, icon, tip, unbuilt};
 
 pub const TOP_H: f32 = 44.;
@@ -190,6 +191,22 @@ impl MeetingView {
             .child(full)
     }
 
+    /// In a theater's full screen with something playing: shows the film's
+    /// controls over its foot, to stay there, or puts them away.
+    fn film_controls_button(&self, p: &Palette, cx: &mut Context<Self>) -> Option<Stateful<Div>> {
+        if !self.cinema.on || self.sharer().is_none() {
+            return None;
+        }
+        let shown = prefs(cx).theater_film_controls;
+        let button = tbtn(p, "btn-film", "film", "Film controls", p.ink, None)
+            .when(shown, |d| d.text_color(p.accent))
+            .on_click(cx.listener(move |_, _, _, cx| {
+                update(cx, |s| s.prefs.theater_film_controls = !shown);
+                cx.notify();
+            }));
+        Some(button)
+    }
+
     /// The view button's icon and name: in a theater's full screen, what
     /// the screen shows.
     fn view_label(&self) -> (&'static str, &'static str) {
@@ -279,6 +296,7 @@ impl MeetingView {
                 tbtn(p, "btn-more", "more", "More", p.ink, None)
                     .on_click(cx.listener(|this, _, window, cx| this.open_pop(Pop::More, "btn-more", window, cx))),
             )
+            .children(self.film_controls_button(p, cx))
             .child(
                 tbtn(p, "btn-sidebar", "sidebar", "Sidebar", p.ink, (unseen > 0).then_some(unseen))
                     .when(if self.cinema.on { self.cinema.pinned } else { self.panel.is_some() }, |d| {
