@@ -53,9 +53,10 @@
 }
 .person .menubtn-mini:hover { background: var(--wash); color: var(--ink); }
 
-/* A floating menu for one person or one tile, placed by JS. */
+/* A floating menu for one person or one tile, or at a right-click, placed
+   by JS; as wide as its longest line, not to the window's right edge. */
 .ctx {
-  position: fixed; z-index: 60; min-width: 220px; max-width: calc(100vw - 16px); max-height: 70vh; overflow-y: auto;
+  position: fixed; top: 0; left: 0; right: auto; z-index: 60; min-width: 220px; max-width: calc(100vw - 16px); max-height: 70vh; overflow-y: auto;
 }
 
 /* ————— Polls and breakout rooms ————— */

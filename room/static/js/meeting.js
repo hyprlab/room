@@ -14,6 +14,7 @@ import "./m-watch.js";
 import "./m-player.js";
 import "./m-toolbar.js";
 import "./m-stage.js";
+import "./m-context.js";
 import "./m-people.js";
 import "./m-host.js";
 import "./m-chat.js";

@@ -3,7 +3,7 @@
 import { M, on, emit, el, isHost, state, act } from "./m-core.js";
 import { togglePop, item, head, sep } from "./m-ui.js";
 import { switchDevice, isOn } from "./m-media.js";
-import { local } from "./m-prefs.js";
+import { local, pref, togglePref } from "./m-prefs.js";
 import { toggleShare, allowed } from "./m-toolbar.js";
 import { pickFilm, canStream } from "./m-film.js";
 import { openDialog } from "./dialogs.js";
@@ -56,6 +56,7 @@ function micMenu(pop) {
 function camMenu(pop) {
   deviceList(pop, "videoinput", "Cameras").then(function (_) {
     pop.appendChild(sep());
+    pop.appendChild(item("Mirror my video", function () { togglePref("mirror"); }, { on: !!pref("mirror") }));
     pop.appendChild(item("Choose a background", settingsAt("background"), { icon: "background" }));
     pop.appendChild(item("Video settings", settingsAt("video"), { icon: "settings" }));
   });

@@ -4,7 +4,7 @@
 import { M, on, emit, act, el, icon, everyone, isHost, roleOf, displayName, initials } from "./m-core.js";
 import { isMuted, hasVideo } from "./m-tiles.js";
 import { personMenu } from "./m-person.js";
-import { openPanel, menuAt } from "./m-ui.js";
+import { openPanel, menuAt, pointAt, head, item } from "./m-ui.js";
 import { openDialog } from "./dialogs.js";
 import { hostMenu, muteAll } from "./m-host.js";
 import { toast, toastError } from "./toast.js";
@@ -59,6 +59,7 @@ function row(p) {
   more.appendChild(icon("more"));
   more.addEventListener("click", function (e) { e.stopPropagation(); personMenu(p.identity, more); });
   li.append(avatar(p, name), meta, icons, more);
+  li.addEventListener("contextmenu", function (e) { personMenu(p.identity, pointAt(e)); });
   return li;
 }
 
@@ -92,15 +93,24 @@ function waitingRoom() {
     var yes = el("button", "btn btn--primary btn--xs", "Admit");
     yes.addEventListener("click", function () { admit({ target: w.identity }); });
     var no = el("button", "btn btn--ghost btn--xs", "Remove");
-    no.addEventListener("click", function () { act("deny", { target: w.identity }).then(refreshWaiting, toastError); });
+    no.addEventListener("click", function () { deny(w.identity); });
     var actions = el("div", "person-actions");
     actions.append(yes, no);
     li.append(avatar(null, w.name), meta, actions);
+    li.addEventListener("contextmenu", function (e) { menuAt(pointAt(e), function (pop) { waitingMenu(pop, w); }); });
     scroll.appendChild(li);
   });
 }
 
 function admit(body) { act("admit", body).then(refreshWaiting, toastError); }
+function deny(identity) { act("deny", { target: identity }).then(refreshWaiting, toastError); }
+
+// Someone waiting, right-clicked: let them in or turn them away.
+function waitingMenu(pop, w) {
+  pop.appendChild(head(w.name));
+  pop.appendChild(item("Admit", function () { admit({ target: w.identity }); }));
+  pop.appendChild(item("Remove", function () { deny(w.identity); }, { danger: true }));
+}
 
 function footer() {
   foot.textContent = "";

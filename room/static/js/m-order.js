@@ -17,7 +17,7 @@ export function heard(speakers) {
 }
 
 function visible(p) {
-  if (p.identity === M.me) return !pref("hide_self");
+  if (p.identity === M.me) return !pref("hide_self") || everyone().length < 2;   // alone, I stay
   if (pref("hide_non_video") && !hasVideo(p)) return false;
   if (state("focus_mode") && !isHost() && !isHost(p.identity)) {
     return (state("spotlight") || []).indexOf(p.identity) !== -1;

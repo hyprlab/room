@@ -29,6 +29,9 @@ export function setPref(key, value) {
   emit("prefs", key);
 }
 
+// A yes-or-no preference turned over: a check item in a menu.
+export function togglePref(key) { setPref(key, !pref(key)); }
+
 // What this browser remembers whoever is signed in: the chosen devices and
 // the name a guest joins with.
 export function local(key, value) {

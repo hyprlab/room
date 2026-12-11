@@ -115,8 +115,28 @@ export function togglePop(id, anchor, build) {
   openAnchor = anchor;
 }
 
+// Where a right-click was, as a rectangle menuAt can open at; the
+// browser's own menu and the menus of what is underneath stay shut.
+export function pointAt(e) {
+  e.preventDefault();
+  e.stopPropagation();
+  return { left: e.clientX, top: e.clientY, right: e.clientX, bottom: e.clientY };
+}
+
+// Below the anchor and flush with its right edge (a "..."), or from a
+// point to the lower right (a right-click); above or left when no room.
+function placeAt(pop, a, point) {
+  var gap = point ? 0 : 6;
+  var top = a.bottom + gap;
+  if (top + pop.offsetHeight > window.innerHeight - 8) top = Math.max(8, a.top - pop.offsetHeight - gap);
+  var left = point ? a.left : a.right - pop.offsetWidth;
+  if (point && left + pop.offsetWidth > window.innerWidth - 8) left = a.left - pop.offsetWidth;
+  pop.style.top = top + "px";
+  pop.style.left = Math.max(8, Math.min(left, window.innerWidth - pop.offsetWidth - 8)) + "px";
+}
+
 // A floating menu beside an element (a tile's or a person's "..."), or at
-// a place on the screen ({left, top, right, bottom}, as a right-click's).
+// a place on the screen ({left, top, right, bottom}, as pointAt() makes).
 export function menuAt(anchor, build) {
   closePop();
   var pop = el("div", "menupop ctx");
@@ -125,25 +145,17 @@ export function menuAt(anchor, build) {
   if (!pop.children.length) return;
   document.getElementById("mtg").appendChild(pop);
   var element = anchor instanceof Element ? anchor : null;
-  var a = element ? element.getBoundingClientRect() : anchor;
-  var top = a.bottom + 6;
-  if (top + pop.offsetHeight > window.innerHeight - 8) top = Math.max(8, a.top - pop.offsetHeight - 6);
-  pop.style.top = top + "px";
-  pop.style.left = Math.max(8, Math.min(a.right - pop.offsetWidth, window.innerWidth - pop.offsetWidth - 8)) + "px";
+  placeAt(pop, element ? element.getBoundingClientRect() : anchor, !element);
   if (element) element.setAttribute("aria-expanded", "true");
   openPopEl = pop;
   openAnchor = element;
   return pop;
 }
 
-// A right-click's place, for menuAt: the menu opens beside the pointer.
-export function pointAt(e) {
-  return { left: e.clientX, right: e.clientX, top: e.clientY, bottom: e.clientY };
-}
-
 document.addEventListener("click", function (e) {
   if (openPopEl && !openPopEl.contains(e.target) && !(openAnchor && openAnchor.contains(e.target))) closePop();
 });
+document.addEventListener("contextmenu", function (e) { if (openPopEl && !openPopEl.contains(e.target)) closePop(); });
 document.addEventListener("keydown", function (e) { if (e.key === "Escape") closePop(); });
 on("gone", function () { closePop(); closePanel(); });
 

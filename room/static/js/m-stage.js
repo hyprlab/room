@@ -2,7 +2,7 @@
  * breakout room name, reconnecting), the view menu, full screen, picture in
  * picture, who is speaking, and tiles going when people leave. */
 import { M, on, emit, state, everyone } from "./m-core.js";
-import { pref, setPref } from "./m-prefs.js";
+import { pref, togglePref } from "./m-prefs.js";
 import { dropTile, speaking, refresh } from "./m-tiles.js";
 import { heard, featured } from "./m-order.js";
 import { schedule, setView } from "./m-layout.js";
@@ -96,12 +96,10 @@ export function closeViewMenu() {
 document.querySelectorAll(".menuopt[data-view]").forEach(function (b) {
   b.addEventListener("click", function () { setView(b.dataset.view); closeViewMenu(); });
 });
-$("opt-hide-self").addEventListener("click", function () { setPref("hide_self", !pref("hide_self")); syncViewMenu(); });
-$("opt-hide-novideo").addEventListener("click", function () {
-  setPref("hide_non_video", !pref("hide_non_video"));
-  syncViewMenu();
-});
+$("opt-hide-self").addEventListener("click", function () { togglePref("hide_self"); });
+$("opt-hide-novideo").addEventListener("click", function () { togglePref("hide_non_video"); });
 on("view", syncViewMenu);
+on("prefs", syncViewMenu);   // the person's and the stage's menus change them too
 
 // ———— full screen and picture in picture ————
 

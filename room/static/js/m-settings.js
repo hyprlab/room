@@ -126,11 +126,15 @@ function showCode() {
 onOpen("dlg-info", function () {
   showCode();
   $("info-link").textContent = inviteLink();
+  $("info-server").textContent = location.host;
   $("info-passcode").textContent = M.meta.passcode || (M.cfg.needsPasscode ? "Included in the link" : "Not needed");
   $("info-email").href = "mailto:?subject=" + encodeURIComponent("Invitation: " + (M.meta.topic || M.cfg.topic)) +
     "&body=" + encodeURIComponent(invitation());
 });
-$("info-copy-link").addEventListener("click", function () { copyText(inviteLink()).then(function () { toast("Invite link copied"); }); });
+// The invite link to the clipboard: from here, More and the stage's menu.
+export function copyInvite() { return copyText(inviteLink()).then(function () { toast("Invite link copied"); }); }
+
+$("info-copy-link").addEventListener("click", copyInvite);
 $("info-copy-text").addEventListener("click", function () { copyText(invitation()).then(function () { toast("Invitation copied"); }); });
 
 on("e2ee", function () { if ($("dlg-info").open) showCode(); });

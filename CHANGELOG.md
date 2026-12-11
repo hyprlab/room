@@ -10,9 +10,12 @@ All notable changes to Room are documented here. The format follows
 - Home lists the meetings in progress on the server, on the web and in the desktop app, beside the scheduled ones behind an In progress and Scheduled switch that opens on In progress, so you can sign in and join one at once; someone else's meeting still asks for its passcode
 - Browser chat as the desktop app has it: conversations in a row of circles with private chats and unread counts, messages as bubbles, a drawer of reactions on hover, a right-click menu, an emoji picker, and a message box that grows with a 4000-character count and an offer to split
 - Browser theater full screen as the desktop app has it: the sidebar over the film or beside it with its background, bars that come in from the edges or stay, Film controls, and View choices for the film, the film with a strip of people, Speaker and Gallery
+- In the browser, right-clicking someone's tile or row opens their menu, someone waiting offers Admit and Remove, and the stage offers the view, full screen, what shows and the invite link (in a theater, sharing or the picture's quality), as in the desktop app
+- In the browser, a meeting's menus match the desktop app: Copy invite link in More, Mirror my video under the camera, your own Mute and Stop video on your menu with the person's name over it, a Server line in Meeting information, and Back 10 seconds on your film in a theater
 
 ### Changed
 - In the browser, Chat and Participants share one Sidebar button and switch at the sidebar's head, as in the desktop app; Save chat moved to More
+- In the browser, the meeting's host sees End where others see Leave, Chat privately is called Message privately, and hiding your own view keeps you on screen while you are alone
 
 ## [1.0.0-beta.3] — 2026-12-11
 

@@ -5,6 +5,7 @@
 import { Track } from "livekit-client";
 import { M, el, icon, initials, displayName, roleOf, on, emit } from "./m-core.js";
 import { pref } from "./m-prefs.js";
+import { pointAt } from "./m-ui.js";
 
 export var tiles = new Map();   // identity -> tile element
 var FEEDBACK = { yes: "✅", no: "❌", slow: "⏪", fast: "⏩", away: "☕" };
@@ -36,6 +37,7 @@ function build(identity) {
   });
   tile.append(video, avatar, el("div", "tile-badges"), name, quality, menu);
   tile.addEventListener("dblclick", function () { emit("pin", identity); });
+  tile.addEventListener("contextmenu", function (e) { emit("person-menu", { identity: identity, anchor: pointAt(e) }); });
   return tile;
 }
 

@@ -29,7 +29,7 @@ var loud = slider("th-volume", "Film volume", 1, 0.05, function (v) { setVolume(
 var stats = el("span", "th-stats");
 var quality = el("button", "th-btn th-btn--text", "Auto");
 quality.type = "button";
-quality.addEventListener("click", function (e) { e.stopPropagation(); qualityMenu(); });
+quality.addEventListener("click", function (e) { e.stopPropagation(); qualityMenu(null); });
 var controls = el("div", "th-row");
 controls.append(volume, loud, said, el("span", "th-spacer"), stats, quality,
   ctl("smile", "React", function (b) { openReactions(b); }),
@@ -76,8 +76,9 @@ function applyQuality() {
   quality.textContent = layer ? sizeName(layer.height) : "Auto";
 }
 
-function qualityMenu() {
-  menuAt(quality, function (pop) {
+// Beside the quality button, or at a point (the stage's right-click menu).
+export function qualityMenu(at) {
+  menuAt(at || quality, function (pop) {
     pop.appendChild(head("Picture quality"));
     pop.appendChild(item("Auto", function () { pick("auto"); }, { on: choice() === "auto" }));
     layers().forEach(function (l) {
@@ -117,6 +118,9 @@ on("data:film", function (e) {
 });
 
 // ———— showing and hiding ————
+
+// True while someone else's film or screen is on a theater's stage.
+export function watching() { return !!active; }
 
 function stop() {
   bar.remove();
