@@ -325,7 +325,11 @@ pub fn segmented(p: &Palette, id: impl Into<ElementId>, chosen: usize, segments:
 pub fn segment(p: &Palette, id: impl Into<ElementId>, text: impl Into<SharedString>, chosen: bool) -> Stateful<Div> {
     div()
         .id(id)
+        // Equal shares, whatever the text, so the grey under the chosen one
+        // fits it; text too long for its share is cut short.
         .flex_1()
+        .min_w_0()
+        .overflow_hidden()
         .mx(px(SEG_GAP / 2.))
         .flex()
         .items_center()
@@ -338,7 +342,7 @@ pub fn segment(p: &Palette, id: impl Into<ElementId>, text: impl Into<SharedStri
         .font_weight(FontWeight::SEMIBOLD)
         .when(chosen, |d| d.text_color(p.ink))
         .when(!chosen, |d| d.text_color(p.muted).hover(|s| s.bg(p.hover)))
-        .child(text.into())
+        .child(div().min_w_0().truncate().child(text.into()))
 }
 
 /// A card as the web app's: surface, outline, round corners.

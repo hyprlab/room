@@ -16,7 +16,8 @@ pub const PANEL_W: f32 = 340.;
 
 impl MeetingView {
     /// The sidebar's head: Chat and Participants side by side, each with
-    /// what waits there unseen, `on` the one showing.
+    /// what waits there unseen, `on` the one showing. The caller pads its
+    /// sides.
     pub fn head(&self, p: &Palette, on: Option<Panel>, cx: &mut Context<Self>) -> Div {
         let waiting =
             (self.is_host() && on != Some(Panel::People) && !self.waiting.is_empty()).then_some(self.waiting.len());
@@ -25,7 +26,7 @@ impl MeetingView {
                 .children(badge.map(|n| count(p, n)))
                 .on_click(cx.listener(move |this, _, _, cx| this.show_panel(panel, cx)))
         };
-        div().flex_none().px(px(16.)).pt(px(14.)).pb(px(6.)).child(segmented(
+        div().flex_none().pt(px(14.)).pb(px(6.)).child(segmented(
             p,
             "sidebar-tabs",
             usize::from(on == Some(Panel::People)),
@@ -172,7 +173,8 @@ impl MeetingView {
             Panel::People => self.people_body(p, cx),
             Panel::Chat => self.chat_body(p, window, cx),
         };
-        let body = div().size_full().flex().flex_col().child(self.head(p, self.panel_shown(), cx)).child(body);
+        let head = self.head(p, self.panel_shown(), cx).px(px(16.));
+        let body = div().size_full().flex().flex_col().child(head).child(body);
         let share = self.panel_share();
         Some(
             div()

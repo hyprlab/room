@@ -307,9 +307,11 @@ impl MeetingView {
             .flex_none()
             .flex()
             .items_center()
-            .pr(px(10.))
+            .pl(px(12.))
+            .pr(px(6.))
+            .gap(px(6.))
             .child(div().flex_1().min_w_0().child(self.head(p, Some(self.side_tab), cx)))
-            .child(div().pt(px(8.)).flex().gap(px(2.)).child(tip(look, "Chat settings")).child(hide));
+            .child(div().pt(px(8.)).flex().child(tip(look, "Chat settings")).child(hide));
         let body = match self.side_tab {
             Panel::Chat => self.chat_body(p, window, cx),
             Panel::People => self.people_body(p, cx),
