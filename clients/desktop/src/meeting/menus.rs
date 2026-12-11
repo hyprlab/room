@@ -321,6 +321,7 @@ impl MeetingView {
             Pop::Rename(_) => (self.rename_menu(p, cx), Side::Auto),
             Pop::Emoji(_) => (self.picker(p, cx), Side::Auto),
             Pop::NewChat => (self.new_chat_menu(p, cx), Side::Below),
+            Pop::ChatLook => (self.chat_look_menu(p, cx), Side::Below),
             Pop::Share => (self.share_menu(p, cx), Side::Above),
             Pop::Quality => (self.quality_menu(p, cx), Side::Above),
         };
@@ -345,7 +346,7 @@ impl Pop {
             Pop::Info => 380.,
             Pop::More => 290.,
             Pop::Share => 280.,
-            Pop::Leave | Pop::Person(_) | Pop::Stage => 260.,
+            Pop::Leave | Pop::Person(_) | Pop::Stage | Pop::ChatLook => 260.,
             Pop::Message(_) => 250.,
             Pop::Waiting(_) | Pop::NewChat => 240.,
             Pop::Rename(_) => 300.,
@@ -373,6 +374,7 @@ impl Pop {
             Pop::Rename(id) => format!("rename-{id}"),
             Pop::Emoji(_) => "emoji".into(),
             Pop::NewChat => "new-chat".into(),
+            Pop::ChatLook => "chat-look".into(),
             Pop::Share => "share".into(),
             Pop::Quality => "quality".into(),
         }

@@ -45,6 +45,11 @@ pub struct Prefs {
     pub mirror: bool,
     pub hide_self: bool,
     pub hide_no_video: bool,
+    /// In a theater's full screen, the chat sits beside the film, which
+    /// shrinks to make room, rather than over it.
+    pub theater_chat_beside: bool,
+    /// How solid the chat's background is there, from 0.1 to 1.
+    pub theater_chat_shade: f32,
 }
 
 impl Default for Prefs {
@@ -58,6 +63,8 @@ impl Default for Prefs {
             mirror: true,
             hide_self: false,
             hide_no_video: false,
+            theater_chat_beside: false,
+            theater_chat_shade: 0.85,
         }
     }
 }

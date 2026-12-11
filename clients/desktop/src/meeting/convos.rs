@@ -92,6 +92,7 @@ impl MeetingView {
         }
         if self.talking_to != key {
             self.replying = None;
+            self.chat_scroll.scroll_to_bottom();
         }
         self.talking_to = key.to_owned();
         self.unread.remove(key);

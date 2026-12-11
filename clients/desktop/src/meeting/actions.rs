@@ -316,41 +316,12 @@ impl MeetingView {
             let _ = this.update(cx, |this, cx| {
                 if let Ok(list) = found {
                     this.chat = list.into_iter().map(|m| this.opened(m)).collect();
+                    this.chat_scroll.scroll_to_bottom();
                     cx.notify();
                 }
             });
         })
         .detach();
-    }
-
-    pub fn send_chat(&mut self, window: &mut gpui_kit::Window, cx: &mut Context<Self>) {
-        let Some(input) = self.chat_input.clone() else { return };
-        let text = input.read(cx).value().trim().to_owned();
-        if text.is_empty() {
-            return;
-        }
-        if text.chars().count() > 4000 {
-            return self.say("Messages are limited to 4000 characters.", cx);
-        }
-        let to = self.talking_to.clone();
-        // Sealed end to end before it leaves (e2ee.rs).
-        let Some(body) = self.call.as_ref().and_then(|c| c.keys.seal_message(&to, &json!({"t": text}))) else {
-            return self.say("The meeting's keys aren't ready yet. Try again in a moment.", cx);
-        };
-        let (server, code) = (self.target.server.clone(), self.target.code.clone());
-        let reply_to = self.replying.take();
-        cx.spawn(async move |this, cx| {
-            let sent = io(async move { server.send_chat(&code, &to, &body, reply_to).await }).await;
-            let _ = this.update(cx, |this, cx| match sent {
-                Ok(message) => {
-                    this.add_chat(message);
-                    cx.notify();
-                }
-                Err(err) => this.say(err.to_string(), cx),
-            });
-        })
-        .detach();
-        input.update(cx, |i, cx| i.set_value("", window, cx));
     }
 
     /// A message as it arrived, opened with the meeting's keys when they
@@ -375,7 +346,15 @@ impl MeetingView {
         let message = self.opened(message);
         match self.chat.iter_mut().find(|m| m.id == message.id) {
             Some(old) => *old = message,
-            None => self.chat.push(message),
+            None => {
+                // Down to it when it is mine, or when the newest were in
+                // sight; not while I read back.
+                let (at, end) = (self.chat_scroll.offset().y, self.chat_scroll.max_offset().y);
+                if message.from == self.me || -at >= end - gpui_kit::px(60.) {
+                    self.chat_scroll.scroll_to_bottom();
+                }
+                self.chat.push(message);
+            }
         }
     }
 

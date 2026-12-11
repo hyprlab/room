@@ -73,7 +73,9 @@ x86_64 and for ARM (aarch64), the ARM ones on GitHub's ARM runners
     gives the film the whole screen: the chat floats over it on the
     right, pinned or sliding away until the pointer reaches the edge (a
     private message brings it out for a moment), and the controls float
-    at the foot, up while the pointer is near the bottom; Escape leaves;
+    at the foot, up while the pointer is near the bottom; Escape leaves.
+    The chat's settings there set how solid its background is, and can
+    put it beside the film instead, always out, the film shrinking;
   - the toolbar: Mute and Video with their device menus (which also open
     Settings at Audio & video), Security (hosts),
     Share screen, Reactions (emoji, raise hand, feedback), More (copy the
@@ -94,7 +96,12 @@ x86_64 and for ARM (aarch64), the ARM ones on GitHub's ARM runners
     Messages are pills as iMessage has them (mine on the right): replies
     quote the message they answer, and a drawer on hover reacts with six quick
     emoji or any emoji from the picker (`meeting/picker.rs`, its list
-    made by `dev/emoji-list.py` from Unicode's emoji-test.txt);
+    made by `dev/emoji-list.py` from Unicode's emoji-test.txt). The
+    message box (`meeting/composer.rs`) grows with the text up to 300
+    pixels, then scrolls; Enter sends and Shift+Enter starts a line. A
+    message holds 2000 characters: the count shows from 1900, yellow, red
+    from 2000, and a longer one is offered as several messages, cut where
+    a paragraph, sentence or word ends;
   - right-click menus (`meeting/context.rs`), in meetings and theaters: on
     someone's tile or row (message privately; my own microphone, camera,
     hand and name; a host's moderation), on a chat message (reply, react,

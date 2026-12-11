@@ -1,18 +1,21 @@
 //! A theater's full screen, as Viibestream's viewer has it: the window
 //! fills the screen and the film fills the window, with nothing else drawn
 //! around it. The chat floats over the film on the right, on a shade that
-//! darkens toward the edge. Pinned, it stays; unpinned, it slides away and
-//! comes back while the pointer is at the right edge or on it, or for a
-//! few seconds when a private message arrives. The film's controls float
+//! darkens toward the edge, as solid as chosen. Pinned, it stays; unpinned,
+//! it slides away and comes back while the pointer is at the right edge or
+//! on it, or for a few seconds when a private message arrives. It can sit
+//! beside the film instead, always out, the film shrinking to make room. The film's controls float
 //! in a pill at the foot, out of the way until the pointer nears the
 //! bottom. Small handles show where to point, and fade while the pointer
 //! rests. Escape, or the pill's last button, leaves full screen.
 
 use std::time::{Duration, Instant};
 
+use gpui_kit::component::slider::{Slider, SliderEvent, SliderState};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    Context, Div, FontWeight, MouseMoveEvent, Stateful, Window, div, linear_color_stop, linear_gradient, px,
+    Background, Context, Div, Entity, FontWeight, MouseMoveEvent, Stateful, Subscription, Window, div,
+    linear_color_stop, linear_gradient, px,
 };
 
 use super::film_bar::{BAR_H, button};
@@ -20,7 +23,9 @@ use super::panels::PANEL_W;
 use super::{MeetingView, Pop};
 use crate::motion::spring_to;
 use crate::palette::Palette;
-use crate::ui::{count, icon_button, tip};
+use crate::popover::anchor;
+use crate::store::{prefs, update};
+use crate::ui::{count, icon_button, menu_choice, menu_heading, menu_panel, menu_separator, tip};
 
 /// The strip at the right edge that brings an unpinned chat out.
 const EDGE: f32 = 24.;
@@ -35,6 +40,8 @@ pub struct Cinema {
     pub on: bool,
     /// The chat stays out; unpinned, it comes when pointed at.
     pub pinned: bool,
+    /// The chat sits beside the film rather than over it.
+    beside: bool,
     /// Where the pointer is in the window, and when it last moved.
     pointer: (f32, f32),
     moved: Instant,
@@ -51,6 +58,7 @@ impl Default for Cinema {
         Cinema {
             on: false,
             pinned: true,
+            beside: false,
             pointer: (0., 0.),
             moved: Instant::now(),
             size: (0., 0.),
@@ -62,12 +70,12 @@ impl Default for Cinema {
 
 impl Cinema {
     pub fn chat_out(&self) -> bool {
-        self.pinned || self.pointed || self.peeked.is_some_and(|at| at.elapsed() < PEEK)
+        self.beside || self.pinned || self.pointed || self.peeked.is_some_and(|at| at.elapsed() < PEEK)
     }
 
     /// A private message came: an unpinned chat comes out for a moment.
     pub fn peek(&mut self) {
-        if self.on && !self.pinned {
+        if self.on && !self.pinned && !self.beside {
             self.peeked = Some(Instant::now());
         }
     }
@@ -86,9 +94,23 @@ impl Cinema {
         self.pointer = (x, y);
         self.moved = Instant::now();
         let reach = if self.pointed || self.chat_out() { PANEL_W } else { EDGE };
-        self.pointed = !self.pinned && x > self.size.0 - reach;
+        self.pointed = !self.pinned && !self.beside && x > self.size.0 - reach;
         before != (self.controls_out(), self.pointed, self.idle())
     }
+}
+
+/// The slider for how solid the chat's background is, from what this
+/// computer keeps, and what keeps its every change.
+pub fn shade_slider(cx: &mut Context<MeetingView>) -> (Entity<SliderState>, Subscription) {
+    let kept = prefs(cx).theater_chat_shade.clamp(0.1, 1.);
+    let slider = cx.new(|_| SliderState::new().min(0.1).max(1.).step(0.05).default_value(kept));
+    let sub = cx.subscribe(&slider, |_: &mut MeetingView, _, event: &SliderEvent, cx| {
+        let SliderEvent::Change(value) = event else { return };
+        let shade = value.start();
+        update(cx, |s| s.prefs.theater_chat_shade = shade);
+        cx.notify();
+    });
+    (slider, sub)
 }
 
 impl MeetingView {
@@ -130,13 +152,16 @@ impl MeetingView {
         };
         let pinned = self.cinema.pinned;
         let unread = self.unread_count();
-        let chat = button(p, "cinema-chat", "chat")
-            .relative()
-            .children(
-                (!self.cinema.chat_out() && unread > 0)
-                    .then(|| div().absolute().top(px(-4.)).right(px(-4.)).child(count(p, unread))),
-            )
-            .on_click(cx.listener(move |this, _, _, cx| this.pin_chat(!pinned, cx)));
+        let chat = (!self.cinema.beside).then(|| {
+            let chat = button(p, "cinema-chat", "chat")
+                .relative()
+                .children(
+                    (!self.cinema.chat_out() && unread > 0)
+                        .then(|| div().absolute().top(px(-4.)).right(px(-4.)).child(count(p, unread))),
+                )
+                .on_click(cx.listener(move |this, _, _, cx| this.pin_chat(!pinned, cx)));
+            tip(chat, if pinned { "Hide chat" } else { "Keep chat open" })
+        });
         let exit = button(p, "cinema-exit", "fullscreen-exit").on_click(|_, window, _| window.toggle_fullscreen());
         div()
             .rounded_full()
@@ -145,20 +170,71 @@ impl MeetingView {
             .border_1()
             .border_color(gpui_kit::white().opacity(0.12))
             .shadow_lg()
+            .child(row.children(chat).child(tip(exit, "Exit full screen (Esc)")))
+    }
+
+    /// Under the chat, as solid as chosen: over the film, a shade that
+    /// darkens toward the edge; beside it, the sidebar's grey.
+    fn chat_backing(&self, p: &Palette, cx: &mut Context<Self>) -> Background {
+        let shade = self.chat_shade.read(cx).value().start();
+        if self.cinema.beside {
+            return p.panel.opacity(shade).into();
+        }
+        linear_gradient(
+            90.,
+            linear_color_stop(gpui_kit::black().opacity(shade * 0.7), 0.),
+            linear_color_stop(gpui_kit::black().opacity(shade), 1.),
+        )
+    }
+
+    /// Where the chat sits in full screen, and how solid its background is.
+    pub fn chat_look_menu(&self, p: &Palette, cx: &mut Context<Self>) -> Div {
+        let beside = self.cinema.beside;
+        let place = |id: &'static str, text: &'static str, on: bool| {
+            menu_choice(p, id, text, on == beside).on_click(cx.listener(move |this, _, _, cx| {
+                update(cx, |s| s.prefs.theater_chat_beside = on);
+                this.cinema.pinned = true;
+                this.close_pop(cx);
+            }))
+        };
+        menu_panel(p, Pop::ChatLook.width())
+            .child(menu_heading(p, "Chat in full screen"))
+            .child(place("look-over", "Over the film", false))
+            .child(place("look-beside", "Beside the film", true))
+            .child(menu_separator(p))
+            .child(menu_heading(p, "Background"))
             .child(
-                row.child(tip(chat, if pinned { "Hide chat" } else { "Keep chat open" }))
-                    .child(tip(exit, "Exit full screen (Esc)")),
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(10.))
+                    .px(px(10.))
+                    .pb(px(8.))
+                    .text_size(px(12.5))
+                    .text_color(p.muted)
+                    .child("Clear")
+                    .child(div().flex_1().child(Slider::new(&self.chat_shade)))
+                    .child("Solid"),
             )
     }
 
-    /// The chat over the film: its head, with the button that slides it
-    /// away, then the conversations, the messages and the message box.
+    /// The chat over the film or beside it: its head, with its settings and
+    /// the button that slides it away, then the conversations, the messages
+    /// and the message box.
     fn cinema_chat(&mut self, p: &Palette, window: &mut Window, cx: &mut Context<Self>) -> Div {
-        let shade = linear_gradient(
-            90.,
-            linear_color_stop(gpui_kit::black().opacity(0.6), 0.),
-            linear_color_stop(gpui_kit::black().opacity(0.88), 1.),
-        );
+        let look = icon_button(p, "cinema-chat-look", "settings", 15.)
+            .rounded_full()
+            .relative()
+            .child(anchor("cinema-chat-look"))
+            .on_click(cx.listener(|this, _, window, cx| this.open_pop(Pop::ChatLook, "cinema-chat-look", window, cx)));
+        let hide = (!self.cinema.beside).then(|| {
+            tip(
+                icon_button(p, "cinema-hide-chat", "close", 15.)
+                    .rounded_full()
+                    .on_click(cx.listener(|this, _, _, cx| this.pin_chat(false, cx))),
+                "Hide chat",
+            )
+        });
         let head = div()
             .flex_none()
             .flex()
@@ -166,19 +242,16 @@ impl MeetingView {
             .px(px(16.))
             .pt(px(14.))
             .pb(px(4.))
+            .gap(px(2.))
             .child(div().flex_1().text_size(px(15.)).font_weight(FontWeight::BOLD).child("Chat"))
-            .child(tip(
-                icon_button(p, "cinema-hide-chat", "close", 15.)
-                    .rounded_full()
-                    .on_click(cx.listener(|this, _, _, cx| this.pin_chat(false, cx))),
-                "Hide chat",
-            ));
+            .child(tip(look, "Chat settings"))
+            .children(hide);
         div()
             .w(px(PANEL_W))
             .h_full()
             .flex()
             .flex_col()
-            .bg(shade)
+            .bg(self.chat_backing(p, cx))
             .text_color(p.ink)
             .child(head)
             .child(self.chat_body(p, window, cx))
@@ -211,7 +284,17 @@ impl MeetingView {
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
         self.cinema.size = (w, h);
-        let screen = self.with_menu(div(), Pop::Stage, cx).absolute().inset_0().child(self.screen(p, w, h, cx));
+        self.cinema.beside = prefs(cx).theater_chat_beside;
+        // Beside the film, the chat takes its width from the film's.
+        let film_w = if self.cinema.beside { w - PANEL_W } else { w };
+        let screen = self
+            .with_menu(div(), Pop::Stage, cx)
+            .absolute()
+            .top_0()
+            .left_0()
+            .w(px(film_w))
+            .h(px(h))
+            .child(self.screen(p, film_w, h, cx));
         let chat_out = self.cinema.chat_out();
         let chat = spring_to(
             div().absolute().top_0().bottom_0().child(self.cinema_chat(p, window, cx)),
@@ -221,7 +304,7 @@ impl MeetingView {
         );
         // A menu open from the pill keeps it up.
         let bar_out = self.cinema.controls_out() || self.pop.is_some();
-        let right = INSET + if self.cinema.pinned { PANEL_W } else { 0. };
+        let right = INSET + if self.cinema.pinned || self.cinema.beside { PANEL_W } else { 0. };
         let bar = spring_to(
             div().absolute().left(px(INSET)).right(px(right)).child(self.cinema_bar(p, cx)),
             "cinema-bar",
@@ -242,9 +325,9 @@ impl MeetingView {
                 }
             }))
             .child(screen)
-            .children(self.theater.falling(w, h))
+            .children(self.theater.falling(film_w, h))
             .children(self.theater.pill_view())
-            .children(self.handles(w, h))
+            .children(self.handles(film_w, h))
             .child(bar)
             .child(chat)
             .children(self.toasts(p))

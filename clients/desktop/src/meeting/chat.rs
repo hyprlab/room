@@ -4,9 +4,8 @@
 //! reactions beneath it and the message it answers above, and on hover a
 //! drawer at its corner with quick reactions, any emoji (picker.rs) and
 //! Reply. A right-click (context.rs) replies, reacts, copies, messages the
-//! sender privately or deletes.
+//! sender privately or deletes. The message box is composer.rs.
 
-use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::prelude::*;
 use gpui_kit::{Context, Div, ElementId, FontWeight, SharedString, Stateful, Window, div, px};
 use room_core::models::{ChatMessage, local};
@@ -19,7 +18,7 @@ use super::{EmojiFor, MeetingView, Panel, Pop};
 use crate::motion::{QUICK, SMOOTH, arrive};
 use crate::palette::Palette;
 use crate::popover::anchor;
-use crate::ui::{icon, icon_button, text_box, tip};
+use crate::ui::{icon, icon_button, tip};
 
 /// The widest a message's pill grows before its text wraps.
 const BUBBLE_W: f32 = 250.;
@@ -278,7 +277,7 @@ impl MeetingView {
 
     /// A note over the message box saying what it answers, with a button
     /// that drops it.
-    fn note(&self, p: &Palette, text: String, cx: &mut Context<Self>) -> Div {
+    pub fn note(&self, p: &Palette, text: String, cx: &mut Context<Self>) -> Div {
         div()
             .flex()
             .items_center()
@@ -291,24 +290,6 @@ impl MeetingView {
                 this.replying = None;
                 cx.notify();
             })))
-    }
-
-    /// The message box, with the message it answers, and a button for any
-    /// emoji.
-    fn composer(&self, p: &Palette, input: &gpui_kit::Entity<InputState>, cx: &mut Context<Self>) -> Div {
-        let answering = self.replying.and_then(|id| self.chat.iter().find(|m| m.id == id));
-        let reply = answering.map(|m| self.note(p, format!("Replying to {}", m.from_name), cx));
-        let emoji =
-            tip(icon_button(p, "chat-emoji", "smile", 18.), "Emoji").relative().child(anchor("chat-emoji")).on_click(
-                cx.listener(|this, _, window, cx| this.open_picker(EmojiFor::Composer, Some("chat-emoji"), window, cx)),
-            );
-        div()
-            .p(px(12.))
-            .flex()
-            .flex_col()
-            .gap(px(6.))
-            .children(reply)
-            .child(div().flex().items_center().gap(px(6.)).child(div().flex_1().child(text_box(p, input))).child(emoji))
     }
 
     /// Shows Chat with the message box ready to type in: in full screen,
@@ -339,39 +320,6 @@ impl MeetingView {
     pub fn start_private(&mut self, identity: &str, name: &str, window: &mut Window, cx: &mut Context<Self>) {
         self.open_convo(identity, name, cx);
         self.focus_composer(window, cx);
-    }
-
-    /// Adds `emoji` to the end of the message being written.
-    pub fn type_emoji(&mut self, emoji: &str, window: &mut Window, cx: &mut Context<Self>) {
-        let input = self.chat_input(window, cx);
-        let text = format!("{}{emoji}", input.read(cx).value());
-        input.update(cx, |i, cx| {
-            i.set_value(text, window, cx);
-            i.focus(window, cx);
-        });
-    }
-
-    fn chat_input(&mut self, window: &mut Window, cx: &mut Context<Self>) -> gpui_kit::Entity<InputState> {
-        if let Some(input) = &self.chat_input {
-            return input.clone();
-        }
-        let input = cx.new(|cx| InputState::new(window, cx).placeholder("Write a message"));
-        self._subs.push(cx.subscribe_in(&input, window, |this, _, ev: &InputEvent, window, cx| {
-            if let InputEvent::PressEnter { .. } = ev {
-                this.send_chat(window, cx);
-            }
-        }));
-        self.chat_input = Some(input.clone());
-        input
-    }
-
-    /// The message box says whom it writes to, before anything is typed.
-    fn address(&mut self, input: &gpui_kit::Entity<InputState>, window: &mut Window, cx: &mut Context<Self>) {
-        let want = Self::placeholder(&self.convo());
-        if self.placeholder_for != want {
-            input.update(cx, |i, cx| i.set_placeholder(want.clone(), window, cx));
-            self.placeholder_for = want;
-        }
     }
 
     /// The sidebar's Chat: its head, then the chat.
@@ -406,6 +354,7 @@ impl MeetingView {
             .child(
                 div()
                     .id("chat-list")
+                    .track_scroll(&self.chat_scroll)
                     .flex_1()
                     .min_h_0()
                     .overflow_y_scroll()
