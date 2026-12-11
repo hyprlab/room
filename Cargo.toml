@@ -12,10 +12,12 @@ license = "AGPL-3.0-or-later"
 publish = false
 
 # LiveKit's WebRTC crates with Room's changes: a remote track's volume, and
-# local sound in WebRTC's own playout (vendor/README.md).
+# local sound in WebRTC's own playout; tract's TensorFlow Lite reader with
+# the one MediaPipe op the selfie segmenter needs (vendor/README.md).
 [patch.crates-io]
 webrtc-sys = { path = "vendor/webrtc-sys" }
 libwebrtc = { path = "vendor/libwebrtc" }
+tract-tflite = { path = "vendor/tract-tflite" }
 
 [profile.release]
 lto = "thin"

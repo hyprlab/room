@@ -14,7 +14,6 @@ use serde_json::{Value, json};
 use super::asks::Confirm;
 use super::{EmojiFor, MeetingView, Pop, View};
 use crate::palette::Palette;
-use crate::store::update;
 use crate::ui::{menu_choice, menu_heading, menu_item, menu_panel, menu_separator};
 
 impl MeetingView {
@@ -311,9 +310,7 @@ impl MeetingView {
     fn hide_self_choice(&self, p: &Palette, cx: &Context<Self>) -> Stateful<Div> {
         let hide = self.hide_self;
         menu_choice(p, "hide-self", "Hide self view", hide).on_click(cx.listener(move |this, _, _, cx| {
-            this.hide_self = !hide;
-            update(cx, |s| s.prefs.hide_self = !hide);
-            this.want_cameras();
+            this.set_pref("hide_self", json!(!hide), cx);
             this.close_pop(cx);
         }))
     }
@@ -324,9 +321,7 @@ impl MeetingView {
         div().child(self.hide_self_choice(p, cx)).child(
             menu_choice(p, "hide-novideo", "Hide non-video participants", hide_no_video).on_click(cx.listener(
                 move |this, _, _, cx| {
-                    this.hide_no_video = !hide_no_video;
-                    update(cx, |s| s.prefs.hide_no_video = !hide_no_video);
-                    this.want_cameras();
+                    this.set_pref("hide_non_video", json!(!hide_no_video), cx);
                     this.close_pop(cx);
                 },
             )),

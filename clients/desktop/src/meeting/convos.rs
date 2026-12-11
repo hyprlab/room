@@ -113,6 +113,9 @@ impl MeetingView {
     /// A message arrived: unread unless its conversation is in sight.
     pub fn count_unread(&mut self, m: &ChatMessage) {
         let key = convo_of(m, &self.me);
+        if m.from != self.me && self.choices.chat_sound {
+            room_core::sound::play(room_core::sound::Sound::Chime);
+        }
         if m.from == self.me || (self.chat_in_sight() && key == self.talking_to) {
             return;
         }

@@ -14,7 +14,11 @@ chrono = { version = "0.4", default-features = false, features = ["std", "clock"
 directories = "6"
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 log = { version = "0.4", features = ["std"] }
-image = { version = "0.25", default-features = false, features = ["jpeg"] }
+cpal = "0.18"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
+resvg = "0.45"
+tract-core = "0.23"
+tract-tflite = "0.23"
 livekit = { version = "0.12", features = ["rustls-tls-native-roots", "glib-main-loop"] }
 parking_lot = "0.12"
 rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs"] }

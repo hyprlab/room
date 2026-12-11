@@ -145,6 +145,27 @@ impl Call {
     }
 }
 
+impl Call {
+    /// How loud my microphone is now, 0 to 1, as WebRTC hears it; 0 while
+    /// it is off.
+    pub async fn mic_level(&self) -> f64 {
+        let local = self.room.local_participant();
+        for publication in local.track_publications().values() {
+            if publication.source() != TrackSource::Microphone || publication.is_muted() {
+                continue;
+            }
+            let Some(track) = publication.track() else { continue };
+            let Ok(stats) = track.get_stats().await else { continue };
+            for s in stats {
+                if let RtcStats::MediaSource(m) = s {
+                    return m.audio.audio_level;
+                }
+            }
+        }
+        0.
+    }
+}
+
 /// Bits a second between two counts `seconds` apart, as "N kbps".
 pub fn kbps(before: u64, now: u64, seconds: f64) -> String {
     if seconds <= 0. {

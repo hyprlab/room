@@ -23,7 +23,10 @@ No outside contributions yet.
 - [MediaPipe Tasks Vision](https://github.com/google-ai-edge/mediapipe) 1.2.0 and
   its selfie segmenter model by Google, under the Apache License 2.0, in
   `static/vendor/mediapipe/`: they find the person in the camera picture for
-  background blur and replacement.
+  background blur and replacement. The desktop app runs the same model with
+  [tract](https://github.com/sonos/tract) by Sonos (MIT or Apache License
+  2.0), whose `tract-tflite` is in `vendor/` with one MediaPipe operation
+  added (`vendor/README.md`).
 - LiveKit's Rust SDK and its WebRTC crates by LiveKit, Inc., under the
   Apache License 2.0, in the desktop app; `webrtc-sys` and `libwebrtc` are in
   `vendor/` with Room's small changes, marked in their source

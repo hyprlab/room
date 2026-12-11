@@ -19,6 +19,7 @@ Markdown that git ignores or excludes (CLAUDE.md is local only) is skipped.
 import re
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -66,8 +67,24 @@ def markdown_files() -> list[Path]:
     return sorted(
         p
         for p in files
-        if p.exists() and p.name != "CLAUDE.md" and not SKIP_DIRS & set(p.relative_to(ROOT).parts)
+        if p.exists()
+        and p.name != "CLAUDE.md"
+        and not SKIP_DIRS & set(p.relative_to(ROOT).parts)
+        and not inside_vendored(p.relative_to(ROOT).as_posix())
     )
+
+
+def inside_vendored(rel: str) -> bool:
+    """Whether a file is in a vendored package, beside which our own notes
+    (vendor/README.md) still count."""
+    return any(rel.startswith(v) and "/" in rel[len(v) :] for v in vendored())
+
+
+def vendored() -> tuple[str, ...]:
+    """Third-party code shipped as released ([tool.room.checks] vendored): its
+    own documents are not ours to reshape."""
+    with open(ROOT / "pyproject.toml", "rb") as f:
+        return tuple(tomllib.load(f)["tool"]["room"]["checks"].get("vendored", []))
 
 
 def slugify(heading: str) -> str:

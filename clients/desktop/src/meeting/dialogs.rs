@@ -41,6 +41,8 @@ pub enum Dialog {
     Poll,
     /// Connection statistics (stats.rs).
     Stats,
+    /// The meeting's own Settings (msettings.rs).
+    Settings,
 }
 
 impl MeetingView {
@@ -314,6 +316,7 @@ impl MeetingView {
                     Dialog::Rooms => ("Create breakout rooms".into(), 560., self.rooms_dialog(p, cx)),
                     Dialog::Poll => (self.poll_title(), 560., self.poll_dialog(p, cx)),
                     Dialog::Stats => ("Connection statistics".into(), 560., self.stats_dialog(p)),
+                    Dialog::Settings => ("Settings".into(), 600., self.settings_dialog(p, cx)),
                     _ => ("Claim host".into(), 420., self.claim_dialog(p, cx)),
                 };
                 crate::modal::dialog(p, title, width, close.clone(), body)

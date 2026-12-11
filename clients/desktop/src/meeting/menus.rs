@@ -26,6 +26,7 @@ impl MeetingView {
                 p,
                 "mic-settings",
                 "Audio settings",
+                "audio",
                 cx,
             ));
         };
@@ -52,7 +53,7 @@ impl MeetingView {
                 this.close_pop(cx);
             })));
         }
-        menu.child(menu_separator(p)).child(self.settings_item(p, "mic-settings", "Audio settings", cx))
+        menu.child(menu_separator(p)).child(self.settings_item(p, "mic-settings", "Audio settings", "audio", cx))
     }
 
     fn camera_menu(&self, p: &Palette, cx: &mut Context<Self>) -> Div {
@@ -78,31 +79,18 @@ impl MeetingView {
             )));
         }
         menu.child(menu_separator(p))
-            .child(menu_choice(p, "mirror", "Mirror my video", chosen.mirror).on_click(cx.listener(
+            .child(menu_choice(p, "mirror", "Mirror my video", self.choices.mirror).on_click(cx.listener(
                 |this, _, _, cx| {
-                    let mirror = !prefs(cx).mirror;
-                    update(cx, |s| s.prefs.mirror = mirror);
-                    if let Some(call) = &this.call {
-                        call.set_mirror(mirror);
-                    }
+                    let mirror = !this.choices.mirror;
+                    this.set_pref("mirror", json!(mirror), cx);
                     this.close_pop(cx);
                 },
             )))
-            .child(self.settings_item(p, "cam-settings", "Video settings", cx))
-    }
-
-    /// Opens Settings at Audio & video, in the main window.
-    fn settings_item(
-        &self,
-        p: &Palette,
-        id: &'static str,
-        text: &'static str,
-        cx: &mut Context<Self>,
-    ) -> Stateful<Div> {
-        menu_item(p, id, Some("settings"), text, false).on_click(cx.listener(|this, _, _, cx| {
-            this.close_pop(cx);
-            crate::app::show_settings(crate::settings::Section::Media, cx);
-        }))
+            .child(
+                menu_item(p, "cam-background", Some("background"), "Choose a background", false)
+                    .on_click(cx.listener(|this, _, _, cx| this.open_settings("background", cx))),
+            )
+            .child(self.settings_item(p, "cam-settings", "Video settings", "video", cx))
     }
 
     /// Reactions as the web app's popover: a row of emoji (with my skin
@@ -421,6 +409,7 @@ impl MeetingView {
             Pop::PeopleMore => (self.people_more_menu(p, cx), Side::Above),
             Pop::Assign(id) => (self.assign_menu(p, id, cx), Side::Auto),
             Pop::PollKind(qi) => (self.poll_kind_menu(p, *qi, cx), Side::Auto),
+            Pop::Choose(what) => (self.choose_menu(p, what, cx), Side::Below),
             Pop::Security => (self.security_menu(p, cx), Side::Above),
             Pop::View => (self.view_menu(p, cx), Side::Below),
             Pop::Person(id) => (self.person_menu(p, id, cx), Side::Auto),
@@ -454,6 +443,7 @@ impl Pop {
             Pop::More => 290.,
             Pop::PeopleMore => 370.,
             Pop::Assign(_) | Pop::PollKind(_) => 220.,
+            Pop::Choose(_) => 300.,
             Pop::Share => 280.,
             Pop::Person(_) | Pop::Stage | Pop::ChatLook => 260.,
             Pop::Message(_) => 250.,
@@ -474,6 +464,7 @@ impl Pop {
             Pop::PeopleMore => "people-more".into(),
             Pop::Assign(id) => format!("assign-{id}"),
             Pop::PollKind(qi) => format!("poll-kind-{qi}"),
+            Pop::Choose(what) => format!("set-{what}"),
             Pop::Security => "security".into(),
             Pop::View => "view".into(),
             Pop::Person(id) => format!("person-{id}"),

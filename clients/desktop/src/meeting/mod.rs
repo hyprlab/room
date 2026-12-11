@@ -9,6 +9,7 @@
 
 mod actions;
 mod asks;
+mod backgrounds;
 mod bar;
 mod captions;
 mod chat;
@@ -23,6 +24,7 @@ mod files;
 mod film_bar;
 mod menus;
 mod motion;
+mod msettings;
 mod panels;
 mod picker;
 mod polls;
@@ -129,6 +131,9 @@ pub enum Pop {
     Assign(String),
     /// One answer or several, for a question being written.
     PollKind(usize),
+    /// A drop-down's list in Settings: "mic", "speaker", "camera",
+    /// "gallery" or "tone".
+    Choose(&'static str),
     /// What can be done to someone, from Participants or their tile.
     Person(String),
     /// A chat message's right-click menu.
@@ -257,6 +262,8 @@ pub struct MeetingView {
     pub captions: captions::CaptionsUi,
     /// Connection statistics, while their dialog is open (stats.rs).
     pub stats: stats::StatsUi,
+    /// The meeting's own Settings dialog (msettings.rs).
+    pub settings: msettings::SettingsUi,
     pub room_name: String,
     pub last_speaker: Option<String>,
     /// Who spoke lately, most recent first (not me).
@@ -400,6 +407,7 @@ impl MeetingView {
             polls: polls::PollsUi::default(),
             captions: captions::CaptionsUi::default(),
             stats: stats::StatsUi::default(),
+            settings: msettings::SettingsUi::default(),
             room_name: String::new(),
             last_speaker: None,
             recent: Vec::new(),
@@ -439,7 +447,13 @@ impl MeetingView {
 
     /// The meeting known: how to join it, by the preferences it brings, and
     /// straight in when the preview is turned off and nothing is missing.
-    fn loaded(&mut self, config: room_core::models::MeetingConfig, cx: &mut Context<Self>) {
+    fn loaded(&mut self, mut config: room_core::models::MeetingConfig, cx: &mut Context<Self>) {
+        // A guest's own preferences, kept on this computer, over the server's.
+        if !config.signed_in
+            && let Some(map) = config.prefs.as_object_mut()
+        {
+            map.extend(prefs(cx).meeting);
+        }
         let c = Choices::new(&config, &prefs(cx));
         let video_allowed = if config.owner { config.host_video } else { config.participant_video };
         self.want_cam = !c.video_off_on_join && video_allowed;
@@ -450,6 +464,7 @@ impl MeetingView {
             && (!config.needs_passcode || !self.target.passcode.is_empty());
         self.choices = c;
         self.config = Some(config);
+        self.apply_background();
         self.phase = Phase::Prejoin;
         if self.want_cam {
             self.start_preview(cx);
@@ -512,6 +527,7 @@ impl MeetingView {
                 let Ok(()) = this.update(cx, |this, cx| {
                     fast = this.is_theater();
                     let fresh = this.refresh_images(cx);
+                    this.settings_tick(cx);
                     let moving = (fast && this.theater.step()) | this.in_motion();
                     if second {
                         this.expire();

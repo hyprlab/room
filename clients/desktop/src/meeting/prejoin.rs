@@ -168,7 +168,7 @@ impl MeetingView {
         let topic = self.config.as_ref().map(|c| c.topic.clone()).unwrap_or_default();
         let actions = match &self.phase {
             Phase::Loading => div(),
-            Phase::Waiting(_) | Phase::WaitHost => div().flex().gap(px(10.)).child(
+            Phase::Waiting(_) | Phase::WaitHost => div().flex().gap(px(10.)).child(self.test_av_button(p, cx)).child(
                 danger(p, "lobby-leave", "Leave")
                     .on_click(cx.listener(|this, _, window, cx| this.leave(false, window, cx))),
             ),

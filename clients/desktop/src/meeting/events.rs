@@ -79,7 +79,18 @@ impl MeetingView {
         let Some(call) = &self.call else { return };
         let hands: Vec<String> =
             self.people.iter().filter(|p| !p.attrs.hand.is_empty()).map(|p| p.identity.clone()).collect();
+        let before: Vec<String> = self.people.iter().map(|p| p.identity.clone()).collect();
         self.people = call.people();
+        // The host's choice: a chime as people come and go.
+        if self.meta.on("sound_on_join") && !before.is_empty() {
+            let came = self.people.iter().any(|p| !before.contains(&p.identity));
+            let went = before.iter().any(|id| !self.people.iter().any(|p| &p.identity == id));
+            if came {
+                room_core::sound::play(room_core::sound::Sound::Join);
+            } else if went {
+                room_core::sound::play(room_core::sound::Sound::Leave);
+            }
+        }
         // Hosts hear about a hand going up, as on the web.
         if self.is_host() {
             let raised: Vec<String> = self

@@ -7,6 +7,7 @@
 
 pub mod accounts;
 pub mod api;
+pub mod background;
 pub mod call;
 pub mod camera;
 #[cfg(windows)]
@@ -21,5 +22,6 @@ mod monitor;
 pub mod protocol;
 pub mod rt;
 pub mod screen;
+pub mod sound;
 pub mod stats;
 pub mod update;
