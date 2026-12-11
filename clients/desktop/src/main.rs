@@ -26,6 +26,8 @@ mod settings;
 mod sign_in;
 mod store;
 mod ui;
+mod update_ui;
+mod updates;
 mod warp;
 
 use gpui_kit::component::TitleBar;
@@ -44,6 +46,8 @@ fn main() {
         assets::load_fonts(cx);
         let saved = Saved::load();
         cx.set_global(store::Store(saved));
+        // Updates, as Sparkle does them (updates.rs).
+        updates::start(cx);
         // The app draws its own title bar and window controls (chrome.rs).
         let options = WindowOptions {
             titlebar: Some(TitlebarOptions { title: Some("Room".into()), ..TitleBar::title_bar_options() }),

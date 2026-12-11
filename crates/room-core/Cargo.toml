@@ -18,6 +18,7 @@ image = { version = "0.25", default-features = false, features = ["jpeg"] }
 livekit = { version = "0.12", features = ["rustls-tls-native-roots", "glib-main-loop"] }
 parking_lot = "0.12"
 rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs"] }
+semver = "1"
 reqwest = { version = "0.13", features = ["json", "multipart"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -26,6 +27,8 @@ tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync"
 url = "2"
 
 [target.'cfg(target_os = "linux")'.dependencies]
+# The Flatpak portal, to update a Flatpak in place (update/flatpak.rs).
+ashpd = { version = "0.13", default-features = false, features = ["flatpak", "async-io"] }
 v4l = "0.14"
 
 [target.'cfg(windows)'.dependencies]

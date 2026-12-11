@@ -8,9 +8,9 @@
 # The Conventional Commit types decide it: a "!" or a BREAKING CHANGE footer is
 # MAJOR, a feat is MINOR, anything else (fix, perf, ...) is PATCH. Before the
 # first stable there is nothing to measure from: every release leads to 1.0.0,
-# so betas are 1.0.0-beta.N (main's version is 0.0.0 until then). Commits that
-# change nothing a user sees (docs, test, ci, style, chore, build, refactor)
-# do not force a release at all. docs/RELEASING.md has the judgment calls this
+# so betas are 1.0.0-beta.N, each released on main itself
+# (tools/prepare-release.sh). Commits that change nothing a user sees (docs,
+# test, ci, style, chore, build, refactor) do not force a release at all. docs/RELEASING.md has the judgment calls this
 # cannot make: a schema change an older version can't read is MAJOR however
 # the commit was typed.
 set -euo pipefail

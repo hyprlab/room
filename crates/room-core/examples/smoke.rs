@@ -6,6 +6,8 @@
 //!   ROOM_FAKE_CAMERA=1 cargo run --example smoke -- URL guest CODE PASSCODE [SECONDS]
 //!
 //! With ROOM_FILM=FILE the host opens a theater and plays that file in it.
+//! With ROOM_CHAT=TEXT, once someone else is there, it says TEXT to
+//! everyone, then privately to each other person.
 
 use std::time::Duration;
 
@@ -57,6 +59,9 @@ async fn run(url: String, mode: String, a: String, b: String, seconds: u64) {
         println!("film: {:?} sent at {:?}", film.info, film.size);
         println!("playing: {:?}", call.play_film(film).await);
     }
+    if let Ok(text) = std::env::var("ROOM_CHAT") {
+        tokio::spawn(chat(call.clone(), server.clone(), code.clone(), text));
+    }
     let end = tokio::time::Instant::now() + Duration::from_secs(seconds);
     loop {
         tokio::select! {
@@ -84,4 +89,24 @@ async fn run(url: String, mode: String, a: String, b: String, seconds: u64) {
     }
     let _ = server.act(&code, "leave", json!({})).await;
     call.leave().await;
+}
+
+/// Says `text` to everyone, then privately to each other person, once
+/// someone else has come and their keys with them.
+async fn chat(call: std::sync::Arc<call::Call>, server: std::sync::Arc<Server>, code: String, text: String) {
+    while call.people().iter().all(|p| p.local) {
+        tokio::time::sleep(Duration::from_secs(1)).await;
+    }
+    tokio::time::sleep(Duration::from_secs(10)).await;
+    let mut to = vec![("everyone".to_owned(), text.clone())];
+    for p in call.people().into_iter().filter(|p| !p.local) {
+        to.push((p.identity, format!("{text}, just between us")));
+    }
+    for (who, said) in to {
+        let Some(body) = call.keys.seal_message(&who, &json!({"t": said})) else {
+            println!("chat: no key for {who} yet");
+            continue;
+        };
+        println!("chat to {who}: {:?}", server.send_chat(&code, &who, &body, None).await.map(|m| m.id));
+    }
 }

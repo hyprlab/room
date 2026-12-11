@@ -70,6 +70,7 @@ impl SettingsPage {
             .child(hint(p, format!("Version {version}")))
             .child(hint(p, "Free software under the GNU AGPL-3.0. Built by Hyprlab."))
             .children(server.map(|s| div().mt(px(8.)).text_size(px(14.)).child(s)))
+            .child(crate::update_ui::about(p, cx))
             .child(
                 div().mt(px(14.)).flex().gap(px(8.)).child(
                     ghost(p, "about-notes", format!("What's new in {version}"))

@@ -5,11 +5,11 @@ native window, drawn with [GPUI](https://gpui.rs) (Zed's GPU-accelerated
 interface framework) rather than a browser. It speaks to the server through
 the same calls as the web app ([API.md](API.md)) and to LiveKit through
 LiveKit's own Rust SDK, so a meeting can hold web and desktop people at once.
-Linux comes first, as an AppImage and, on x86_64, as a Flatpak from the
-downloads site's repository, which keeps it up to date; Windows follows, as
-an installer (MSI), and macOS will from the same code. The AppImage and the
-installer are built for x86_64 and for ARM (aarch64), the ARM ones on
-GitHub's ARM runners ([RELEASING.md](RELEASING.md#desktop-app)).
+Linux comes first, as an AppImage and as a Flatpak from the downloads
+site's repository, which keeps it up to date; Windows follows, as an
+installer (MSI), and macOS will from the same code. Each is built for
+x86_64 and for ARM (aarch64), the ARM ones on GitHub's ARM runners
+([RELEASING.md](RELEASING.md#desktop-app)).
 
 ## What it does
 
@@ -62,14 +62,27 @@ GitHub's ARM runners ([RELEASING.md](RELEASING.md#desktop-app)).
     media and data sealed with LiveKit's per-participant keys, chat sealed
     before it is sent;
   - the stage: Gallery (25 a page, tiles as large as fit), Speaker (whoever
-    speaks or is spotlighted, the rest above), and a shared screen large
-    with the cameras beside it. Tiles show the name, a muted microphone, a
-    raised hand, feedback and reactions, and outline whoever is speaking;
+    is spotlighted, else pinned, else speaks, the rest above), and a shared
+    screen large with the cameras beside it. Tiles show the name, a pin, a
+    muted microphone, a raised hand, feedback and reactions, and outline
+    whoever is speaking. Pin, on anyone's right-click menu, puts them first
+    on this screen only, up to nine, as the web app does;
   - a theater (`meeting/theater.rs`, `film_bar.rs`): the screen always,
     a marquee before the show, the film with where it is, its quality
     (Auto, 720p, 360p) and reactions raining down; the host plays a file
     (room-core's `film.rs`) with play, pause, a jump back, their own
-    volume, another file and stop;
+    volume, another file and stop. Full screen (`meeting/cinema.rs`)
+    gives the film the whole screen, and its View menu shows the film
+    alone, the film with everyone in a strip under it that scrolls
+    sideways, or everyone in Speaker or Gallery. The sidebar (Chat and
+    Participants) floats over it on the right, pinned or sliding away
+    until the pointer reaches the edge (a private message brings it out
+    for a moment). The meeting's top bar and toolbar come in while the
+    pointer is at the top or the foot, or stay, the film fitting between
+    them; the toolbar's Film controls keeps the film's controls over its
+    foot; Escape leaves. The chat's settings there set how solid its
+    background is, and can put it beside the film instead, on solid
+    black, the film shrinking while it is pinned out;
   - the toolbar: Mute and Video with their device menus (which also open
     Settings at Audio & video), Security (hosts),
     Share screen, Reactions (emoji, raise hand, feedback), More (copy the
@@ -81,11 +94,21 @@ GitHub's ARM runners ([RELEASING.md](RELEASING.md#desktop-app)).
     all, Remove), and a host's menu per person (mute, ask to unmute or
     start video, rename, spotlight, make host or co-host, lower hand, put
     in the waiting room, remove), Mute all, Lower hands, Invite;
-  - Chat with everyone, or privately with one person, in pills as
-    iMessage has them (mine on the right): replies quote the
-    message they answer, and a drawer on hover reacts with six quick
+  - Chat in conversations, as Zoom has them (`meeting/convos.rs`): a row
+    of circles over it, Everyone first, then the hosts and each person
+    there's a private chat with, each with its unread count, and a plus
+    to start one; a private chat someone starts appears there. The
+    chosen one decides what shows, whom the message box writes to (its
+    placeholder says), and the line under the row says who reads it.
+    Messages are pills as iMessage has them (mine on the right): replies
+    quote the message they answer, and a drawer on hover reacts with six quick
     emoji or any emoji from the picker (`meeting/picker.rs`, its list
-    made by `dev/emoji-list.py` from Unicode's emoji-test.txt);
+    made by `dev/emoji-list.py` from Unicode's emoji-test.txt). The
+    message box (`meeting/composer.rs`) grows with the text up to 300
+    pixels, then scrolls; Enter sends and Shift+Enter starts a line. A
+    message holds 4000 characters: the count shows from 3900, yellow, red
+    from 4000, and a longer one is offered as several messages, cut where
+    a paragraph, sentence or word ends;
   - right-click menus (`meeting/context.rs`), in meetings and theaters: on
     someone's tile or row (message privately; my own microphone, camera,
     hand and name; a host's moderation), on a chat message (reply, react,
@@ -98,6 +121,36 @@ GitHub's ARM runners ([RELEASING.md](RELEASING.md#desktop-app)).
 Not yet in the app, and marked so where the web app has them: recording,
 polls, breakout rooms run by a host, the whiteboard and annotation,
 captions, virtual backgrounds, files in chat, and a meeting's report.
+
+## Updates
+
+The app updates itself as Sparkle-style apps do (`updates.rs`, with
+room-core's `update/` doing the finding and fetching). Ten seconds after it
+starts, and every six hours, it asks room.hyprlab.co for the newest Room on
+its channel: a beta follows the betas and the stable releases, a stable
+release only the stable ones.
+
+- An AppImage reads the site's zsync file for its channel and processor,
+  downloads the new AppImage beside itself in the background, and keeps it
+  only if its size and SHA-1 match. A round button then appears at the
+  sidebar's foot beside Settings (and on the first screen); a click puts
+  the new AppImage in place and restarts into it. Not clicked, it takes
+  the old one's place as the app quits.
+- The installed Windows app reads the site's WinSparkle feed, downloads the
+  installer for its processor, and keeps it only if the site's Ed25519
+  signature over it checks out (the key is in `update/get.rs`). The button
+  runs it with a progress bar, and the installer opens Room again; at quit
+  it runs silently.
+- A Flatpak finds the version the same way, but nothing downloads until the
+  button is clicked: it asks the desktop's Flatpak portal to install the
+  update from the site's repository (which may ask for a password), then
+  starts the new version.
+- Any other copy (one run from cargo, say) shows the button too, and it
+  opens room.hyprlab.co.
+
+Settings > About says where updates stand, with a button to look now.
+`cargo run -p room-core --example update-check -- 1.0.0-beta.0` does what
+the updater does against the live site, without installing anything.
 
 ## How it is built
 

@@ -2,9 +2,10 @@ name: ARM builds
 
 # The desktop app for ARM computers, Linux and Windows, built from a release
 # tag on GitHub's ARM runners, since none of the machines that build the
-# x86_64 files is ARM (tools/build-desktop.sh, build-windows.sh). Each is
-# then installed and started on the runner, the one test it gets on ARM.
-# tools/fetch-arm.sh waits for this run and takes its two files for the
+# x86_64 files is ARM (tools/build-desktop.sh, build-windows.sh): the
+# AppImage, the Flatpak made from it, and the Windows installer. Each is then
+# installed and started on the runner, the one test it gets on ARM.
+# tools/fetch-arm.sh waits for this run and takes its three files for the
 # release (docs/RELEASING.md).
 on:
   push:
@@ -20,7 +21,7 @@ permissions:
 
 jobs:
   linux:
-    name: Linux AppImage (aarch64)
+    name: Linux AppImage and Flatpak (aarch64)
     runs-on: ubuntu-22.04-arm
     timeout-minutes: 180
     steps:
@@ -34,11 +35,32 @@ jobs:
           app="$(ls clients/desktop/dist/Room-*-aarch64.AppImage)"
           file "$app"
           clients/desktop/packaging/linux/try-appimage.sh "$app" linux-aarch64
+      # The Flatpak wraps the AppImage's build on the Freedesktop runtime
+      # (build-flatpak.sh), as tools/build-desktop.sh does for x86_64. Ubuntu
+      # 22.04's own flatpak is too old for the 25.08 runtime.
+      - name: Flatpak tools and the Freedesktop SDK
+        run: |
+          sudo add-apt-repository -y ppa:flatpak/stable >/dev/null
+          sudo apt-get update -q >/dev/null
+          sudo apt-get install -yq flatpak flatpak-builder >/dev/null
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          flatpak install --user -y --noninteractive flathub org.freedesktop.Platform//25.08 org.freedesktop.Sdk//25.08
+      - name: Build the Flatpak
+        run: clients/desktop/packaging/linux/build-flatpak.sh
+      - name: Install it and run what it carries
+        run: |
+          pak="$(ls clients/desktop/dist/Room-*-aarch64.flatpak)"
+          flatpak install --user -y --noninteractive --bundle "$pak"
+          flatpak info --user org.hyprlab.Room
+          flatpak run --user --command=ffmpeg org.hyprlab.Room -hide_banner -version | head -1
+          flatpak run --user --command=sh org.hyprlab.Room -c 'ldd /app/bin/room | grep "not found" && exit 1 || echo "room links"'
 
       - uses: actions/upload-artifact@v4
         with:
           name: linux-aarch64
-          path: clients/desktop/dist/Room-*-aarch64.AppImage
+          path: |
+            clients/desktop/dist/Room-*-aarch64.AppImage
+            clients/desktop/dist/Room-*-aarch64.flatpak
           if-no-files-found: error
           retention-days: 14
       - uses: actions/upload-artifact@v4

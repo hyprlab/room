@@ -1,8 +1,9 @@
 //! A meeting, in a window of its own as Zoom has it: the preview before
 //! joining (prejoin.rs), the waiting room, then the meeting (the stage,
 //! stage.rs; the bars, bar.rs; menus, menus.rs, and right-click menus,
-//! context.rs; Participants and Chat, panels.rs and chat.rs; the emoji
-//! picker, picker.rs). It joins as the web app's meeting page does (join.py and
+//! context.rs; Participants and Chat, panels.rs, chat.rs and its
+//! conversations, convos.rs; the emoji picker, picker.rs; a theater's full
+//! screen, cinema.rs). It joins as the web app's meeting page does (join.py and
 //! m-room.js): the server lets the person in and signs a LiveKit token,
 //! and room-core's call carries the media.
 
@@ -10,7 +11,10 @@ mod actions;
 mod bar;
 mod chat;
 mod choices;
+mod cinema;
+mod composer;
 mod context;
+mod convos;
 mod events;
 mod film_bar;
 mod menus;
@@ -26,11 +30,12 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Instant;
 
-use gpui_kit::component::input::InputState;
+use gpui_kit::component::input::{InputState, TextareaState};
 use gpui_kit::component::slider::{SliderEvent, SliderState};
 use gpui_kit::{
-    AnyWindowHandle, App, AppContext, Bounds, Context, Entity, FocusHandle, Global, Pixels, RenderImage, Subscription,
-    TitlebarOptions, UniformListScrollHandle, Window, WindowBounds, WindowDecorations, WindowOptions, px, size,
+    AnyWindowHandle, App, AppContext, Bounds, Context, Entity, FocusHandle, Global, Pixels, RenderImage, ScrollHandle,
+    Subscription, TitlebarOptions, UniformListScrollHandle, Window, WindowBounds, WindowDecorations, WindowOptions, px,
+    size,
 };
 use room_core::api::Server;
 use room_core::call::{Call, Person};
@@ -103,6 +108,10 @@ pub enum Pop {
     Rename(String),
     /// Every emoji, for a reaction or the message being written.
     Emoji(EmojiFor),
+    /// Whom a new private chat can be with.
+    NewChat,
+    /// In a theater's full screen: where the chat sits, and its background.
+    ChatLook,
     /// In a theater: a video file or a screen.
     Share,
     /// The quality of someone else's film or screen.
@@ -131,12 +140,18 @@ pub struct MeetingView {
     pub error: Option<String>,
     name_input: Option<Entity<InputState>>,
     pass_input: Option<Entity<InputState>>,
-    chat_input: Option<Entity<InputState>>,
+    chat_input: Option<Entity<TextareaState>>,
+    /// How long the message being written is, in characters.
+    typed: usize,
+    /// Enter was pressed on a message too long for one: offer to split it.
+    split_offer: bool,
     /// The emoji picker's search, and the rename box, while open.
     emoji_search: Option<Entity<InputState>>,
     rename_input: Option<Entity<InputState>>,
     /// Where the emoji picker is scrolled to.
     emoji_scroll: UniformListScrollHandle,
+    /// The open conversation's messages, kept at the newest.
+    chat_scroll: ScrollHandle,
     /// What the open picker or rename box listens to.
     pop_sub: Option<Subscription>,
     /// The preferences it runs with (choices.rs).
@@ -167,24 +182,35 @@ pub struct MeetingView {
     pub drawer_hovered: Option<i64>,
     /// The message the next one answers.
     pub replying: Option<i64>,
-    /// Whom the next message goes to privately (identity, name); else
-    /// everyone.
-    pub chat_to: Option<(String, String)>,
+    /// The conversation chosen (convos.rs): "everyone", "hosts", or the
+    /// identity of whom it is private with. The next message goes there.
+    pub talking_to: String,
+    /// Private chats opened with nothing said in them yet.
+    pub started: Vec<convos::Convo>,
+    /// What the message box says before anything is typed, as set.
+    placeholder_for: String,
     pub chat: Vec<ChatMessage>,
-    pub unread: usize,
+    /// Messages unread, by conversation.
+    pub unread: HashMap<String, usize>,
     pub waiting: Vec<Waiting>,
     /// Emoji shown on someone's tile, and since when.
     pub reactions: HashMap<String, (String, Instant)>,
     /// A theater's rain of reactions and its films' news (theater.rs).
     pub theater: theater::Theater,
+    /// A theater in full screen (cinema.rs).
+    pub cinema: cinema::Cinema,
     /// The films' volume, apart from voices: others' and my own.
     pub film_volume: Entity<SliderState>,
+    /// How solid the chat's background is in a theater's full screen.
+    pub chat_shade: Entity<SliderState>,
     pub notices: Vec<(String, Instant)>,
     /// The host asked me to unmute ("unmute") or start my video ("video").
     pub asked: Option<String>,
     pub last_speaker: Option<String>,
     pub hide_self: bool,
     pub hide_no_video: bool,
+    /// Who I pinned, on this screen only, first first.
+    pub pins: Vec<String>,
     images: HashMap<String, Shown>,
     focus: FocusHandle,
     _subs: Vec<Subscription>,
@@ -260,6 +286,7 @@ impl MeetingView {
             }
             cx.notify();
         });
+        let (chat_shade, shade_sub) = cinema::shade_slider(cx);
         let mut view = Self {
             target,
             config: None,
@@ -268,9 +295,12 @@ impl MeetingView {
             name_input: None,
             pass_input: None,
             chat_input: None,
+            typed: 0,
+            split_offer: false,
             emoji_search: None,
             rename_input: None,
             emoji_scroll: UniformListScrollHandle::default(),
+            chat_scroll: ScrollHandle::new(),
             pop_sub: None,
             want_mic: !choices.mute_on_join,
             want_cam: !choices.video_off_on_join,
@@ -291,22 +321,27 @@ impl MeetingView {
             hovered_message: None,
             drawer_hovered: None,
             replying: None,
-            chat_to: None,
+            talking_to: convos::EVERYONE.to_owned(),
+            started: Vec::new(),
+            placeholder_for: String::new(),
             chat: Vec::new(),
-            unread: 0,
+            unread: HashMap::new(),
             waiting: Vec::new(),
             reactions: HashMap::new(),
             theater: theater::Theater::default(),
+            cinema: cinema::Cinema::default(),
             film_volume,
+            chat_shade,
             notices: Vec::new(),
             asked: None,
             last_speaker: None,
             hide_self: choices.hide_self,
             hide_no_video: choices.hide_non_video,
+            pins: Vec::new(),
             choices,
             images: HashMap::new(),
             focus: cx.focus_handle(),
-            _subs: vec![volume_sub],
+            _subs: vec![volume_sub, shade_sub],
         };
         view.load(cx);
         view.tick(cx);

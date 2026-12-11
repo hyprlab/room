@@ -8,6 +8,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, Context, Div, ElementId, SharedString, Stateful, Window, div, px};
 use serde_json::json;
 
+use super::cinema::Show;
 use super::{MeetingView, Pop, View};
 use crate::palette::Palette;
 use crate::popover::{LEAVE, Place, Popover, Side};
@@ -247,7 +248,27 @@ impl MeetingView {
                 this.close_pop(cx);
             }))
         };
-        menu_panel(p, Pop::View.width()).child(choice(View::Speaker, "Speaker")).child(choice(View::Gallery, "Gallery"))
+        let menu = menu_panel(p, Pop::View.width());
+        let Some(shows) = self.cinema_shows() else {
+            return menu.child(choice(View::Speaker, "Speaker")).child(choice(View::Gallery, "Gallery"));
+        };
+        // A theater's full screen: the film alone or with everyone under
+        // it, or everyone in place of it.
+        let show = |id: &'static str, text: &'static str, to: Show, view: Option<View>| {
+            let on = shows == to && view.is_none_or(|v| v == self.view);
+            menu_choice(p, id, text, on).on_click(cx.listener(move |this, _, _, cx| {
+                this.cinema.show = to;
+                if let Some(view) = view {
+                    this.view = view;
+                }
+                this.want_cameras();
+                this.close_pop(cx);
+            }))
+        };
+        menu.child(show("show-film", "Film", Show::Film, None))
+            .child(show("show-strip", "Film and people", Show::FilmPeople, None))
+            .child(show("show-speaker", "Speaker", Show::People, Some(View::Speaker)))
+            .child(show("show-gallery", "Gallery", Show::People, Some(View::Gallery)))
     }
 
     /// The code everyone compares (e2ee.rs), or why there is none yet.
@@ -320,6 +341,8 @@ impl MeetingView {
             Pop::Stage => (self.stage_menu(p, window, cx), Side::Auto),
             Pop::Rename(_) => (self.rename_menu(p, cx), Side::Auto),
             Pop::Emoji(_) => (self.picker(p, cx), Side::Auto),
+            Pop::NewChat => (self.new_chat_menu(p, cx), Side::Below),
+            Pop::ChatLook => (self.chat_look_menu(p, cx), Side::Below),
             Pop::Share => (self.share_menu(p, cx), Side::Above),
             Pop::Quality => (self.quality_menu(p, cx), Side::Above),
         };
@@ -344,9 +367,9 @@ impl Pop {
             Pop::Info => 380.,
             Pop::More => 290.,
             Pop::Share => 280.,
-            Pop::Leave | Pop::Person(_) | Pop::Stage => 260.,
+            Pop::Leave | Pop::Person(_) | Pop::Stage | Pop::ChatLook => 260.,
             Pop::Message(_) => 250.,
-            Pop::Waiting(_) => 240.,
+            Pop::Waiting(_) | Pop::NewChat => 240.,
             Pop::Rename(_) => 300.,
             Pop::Emoji(_) => super::picker::PICKER_W,
             Pop::View | Pop::Quality => 220.,
@@ -371,6 +394,8 @@ impl Pop {
             Pop::Stage => "stage".into(),
             Pop::Rename(id) => format!("rename-{id}"),
             Pop::Emoji(_) => "emoji".into(),
+            Pop::NewChat => "new-chat".into(),
+            Pop::ChatLook => "chat-look".into(),
             Pop::Share => "share".into(),
             Pop::Quality => "quality".into(),
         }

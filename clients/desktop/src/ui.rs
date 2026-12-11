@@ -100,8 +100,9 @@ pub fn clickable(el: Stateful<Div>, hover: Hsla) -> Stateful<Div> {
 }
 
 /// Says what a control does, under the pointer.
-pub fn tip(el: Stateful<Div>, text: &'static str) -> Stateful<Div> {
-    el.tooltip(move |window, cx| Tooltip::new(text).build(window, cx))
+pub fn tip(el: Stateful<Div>, text: impl Into<SharedString>) -> Stateful<Div> {
+    let text = text.into();
+    el.tooltip(move |window, cx| Tooltip::new(text.clone()).build(window, cx))
 }
 
 /// A control the desktop app doesn't have yet, with a tooltip saying so.
@@ -120,6 +121,7 @@ pub fn field(p: &Palette, name: impl Into<SharedString>, input: &Entity<InputSta
 
 /// The accent button, dimmed while it works.
 pub fn primary(p: &Palette, id: impl Into<ElementId>, text: impl Into<SharedString>, busy: bool) -> Stateful<Div> {
+    let text: SharedString = text.into();
     div()
         .id(id)
         .h(px(42.))
@@ -134,7 +136,9 @@ pub fn primary(p: &Palette, id: impl Into<ElementId>, text: impl Into<SharedStri
         .items_center()
         .justify_center()
         .gap(px(8.))
-        .child(text.into())
+        // Left out when empty, for a caller that adds an icon and its own
+        // label: an empty first child would push them over by the gap.
+        .when(!text.is_empty(), |d| d.child(text))
 }
 
 /// A small outlined button, as list rows have.
@@ -321,7 +325,11 @@ pub fn segmented(p: &Palette, id: impl Into<ElementId>, chosen: usize, segments:
 pub fn segment(p: &Palette, id: impl Into<ElementId>, text: impl Into<SharedString>, chosen: bool) -> Stateful<Div> {
     div()
         .id(id)
+        // Equal shares, whatever the text, so the grey under the chosen one
+        // fits it; text too long for its share is cut short.
         .flex_1()
+        .min_w_0()
+        .overflow_hidden()
         .mx(px(SEG_GAP / 2.))
         .flex()
         .items_center()
@@ -334,7 +342,7 @@ pub fn segment(p: &Palette, id: impl Into<ElementId>, text: impl Into<SharedStri
         .font_weight(FontWeight::SEMIBOLD)
         .when(chosen, |d| d.text_color(p.ink))
         .when(!chosen, |d| d.text_color(p.muted).hover(|s| s.bg(p.hover)))
-        .child(text.into())
+        .child(div().min_w_0().truncate().child(text.into()))
 }
 
 /// A card as the web app's: surface, outline, round corners.

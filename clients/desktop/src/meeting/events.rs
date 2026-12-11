@@ -10,7 +10,8 @@ use room_core::rt::io;
 use serde_json::Value;
 use tokio::sync::mpsc::UnboundedReceiver;
 
-use super::{MeetingView, Panel, Phase, View};
+use super::cinema::Show;
+use super::{MeetingView, Phase, View};
 
 impl MeetingView {
     pub fn listen(&mut self, mut events: UnboundedReceiver<CallEvent>, cx: &mut Context<Self>) {
@@ -82,9 +83,8 @@ impl MeetingView {
     fn on_server(&mut self, msg: ServerMsg, cx: &mut Context<Self>) {
         match msg {
             ServerMsg::Chat { message } | ServerMsg::ChatUpdate { message } => {
-                let new = !self.chat.iter().any(|m| m.id == message.id);
-                if new && self.panel != Some(Panel::Chat) && message.from != self.me {
-                    self.unread += 1;
+                if !self.chat.iter().any(|m| m.id == message.id) {
+                    self.count_unread(&message);
                 }
                 self.add_chat(message);
             }
@@ -182,10 +182,14 @@ impl MeetingView {
     /// Who is drawn now, and who of them large.
     pub fn on_stage(&self) -> (Vec<String>, Vec<String>) {
         let tiles = self.tiles();
-        if self.is_theater() {
-            return (self.theater_strip(), Vec::new());
+        match self.cinema_shows() {
+            Some(Show::Film) => return (Vec::new(), Vec::new()),
+            Some(Show::FilmPeople) => return (tiles.iter().map(|p| p.identity.clone()).collect(), Vec::new()),
+            Some(Show::People) => {}
+            None if self.is_theater() => return (self.theater_strip(), Vec::new()),
+            None => {}
         }
-        if self.sharer().is_some() {
+        if self.sharer().is_some() && !self.is_theater() {
             return (tiles.iter().take(6).map(|p| p.identity.clone()).collect(), Vec::new());
         }
         match self.view {

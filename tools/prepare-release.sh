@@ -2,6 +2,12 @@
 # Prepare a release commit and tag, locally. Pushes nothing.
 #
 #   tools/prepare-release.sh beta [VERSION]     # on main: merges main into beta
+#
+# Before the first stable (no stable tag yet) a beta's release commit and tag
+# land on main itself, which so carries the latest beta's version and
+# changelog section, and beta follows main; builds from main then say which
+# beta they come after, not 0.0.0. From the first stable on, main keeps the
+# last stable's version and only beta gets the release commit.
 #   tools/prepare-release.sh stable [VERSION]   # on main, or on stable-X.Y for a patch
 #
 # VERSION defaults to what tools/next-version.sh says SemVer calls for. If one
@@ -44,6 +50,10 @@ fi
 echo "==> docs"
 python3 tools/check-docs.py
 
+# Before the first stable, betas are released on main (see the top).
+PRESTABLE=0
+git describe --tags --abbrev=0 --match 'v[0-9]*' --exclude 'v*-*' HEAD >/dev/null 2>&1 || PRESTABLE=1
+
 if [ "$CHANNEL" = beta ]; then
     # main stays on "## Unreleased" and the last stable version; the beta
     # branch is main plus one release commit. The version line and the
@@ -51,7 +61,9 @@ if [ "$CHANNEL" = beta ]; then
     # changelog is rebuilt from main's copy, with main's Unreleased entries
     # moved under the beta's heading. Earlier beta sections disappear,
     # superseded by this one, which carries everything the coming stable will.
-    if git rev-parse -q --verify refs/heads/beta >/dev/null; then
+    if [ "$PRESTABLE" = 1 ]; then
+        :
+    elif git rev-parse -q --verify refs/heads/beta >/dev/null; then
         git checkout -q beta
         git merge -q --no-edit -X theirs main
     else
@@ -90,7 +102,22 @@ fi
 git add CHANGELOG.md "$INIT" Cargo.toml Cargo.lock
 git commit -q -m "chore(release): $VERSION"
 git tag -a "v$VERSION" -m "$VERSION"
+where=$(git symbolic-ref --short HEAD)
+if [ "$CHANNEL" = beta ] && [ "$PRESTABLE" = 1 ]; then
+    # beta follows main: the release as tagged, merged so beta's own history
+    # stays as it was published, its files exactly main's.
+    if git rev-parse -q --verify refs/heads/beta >/dev/null; then
+        git checkout -q beta
+        git merge -q --no-ff --no-commit -X theirs main >/dev/null || true
+        git read-tree -u --reset main
+        git commit -q --no-edit
+    else
+        git checkout -q -b beta
+    fi
+    git checkout -q main
+    where="main (beta follows it)"
+fi
 echo
-echo "==> v$VERSION committed and tagged on $(git symbolic-ref --short HEAD). Nothing is pushed."
+echo "==> v$VERSION committed and tagged on $where. Nothing is pushed."
 echo "    Review: git show --stat HEAD && tools/release-notes.sh $VERSION"
 echo "    Then follow docs/RELEASING.md from \"Ship it to beta\" or \"Ship it to stable\"."

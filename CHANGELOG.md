@@ -6,6 +6,25 @@ All notable changes to Room are documented here. The format follows
 
 ## Unreleased
 
+## [1.0.0-beta.2] — 2026-12-11
+
+### Added
+- Desktop app: it updates itself: it looks for a newer Room every few hours and downloads it in the background, and a round button beside Settings restarts into it; a Flatpak updates through the desktop's Flatpak portal
+- Desktop app: chat is split into conversations, as in Zoom: a row of circles over it holds Everyone and each private chat, with what's unread in each, and a private chat someone starts with you appears there
+- Desktop app: a theater's full screen gives the film the whole screen, with the chat floating over it on the right (pinned, or sliding in when you point at the edge) and the controls appearing when you point at the bottom, or pinned on screen
+- Desktop app: the chat's message box grows with what you write, up to 300 pixels, and Shift+Enter starts a new line; near the 4000-character limit of a message it counts, and a longer message can be sent as several
+- Desktop app: in a theater's full screen, the chat's settings set how see-through its background is, and can dock it beside the film instead of over it, on solid black
+- Desktop app: a theater's full screen has the whole meeting: the top bar and the toolbar come in from the edges, the toolbar's Film controls keeps the film's controls on screen, the sidebar has Participants as well as Chat, and the View menu shows the film alone, the film with everyone in a strip under it, or everyone in Speaker or Gallery
+- Desktop app: Pin, on anyone's menu, keeps them first and large on your screen only, as in the browser
+
+### Changed
+- Desktop app: the Flatpak is offered for ARM computers too
+- A new install follows the beta image by default, since there is no stable release yet
+
+### Fixed
+- Desktop app: the New meeting button's icon sits evenly inside it
+- Chat in the browser counts an emoji as one character toward a message's 4000, as the desktop app does
+
 ## [1.0.0-beta.1] — 2026-12-08
 
 ### Added
@@ -22,4 +41,3 @@ All notable changes to Room are documented here. The format follows
 - For hosts: instant and scheduled meetings (repeating, calendar files, invitations), meetings with no set time, a personal room with a permanent ID, and attendance reports with polls
 - For admins: a setup wizard, users, a dashboard of live meetings, sign-up and email settings, and Cloudflare Turnstile
 - The desktop app, laid out like Zoom's: it signs in to any Room server or joins a meeting by its link, with a sidebar for chat and participants, right-click menus, any emoji, and every server setting for admins; as an AppImage, a Flatpak or a Windows installer
-

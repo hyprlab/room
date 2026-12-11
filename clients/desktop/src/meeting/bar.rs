@@ -7,11 +7,13 @@
 use gpui_kit::prelude::*;
 use gpui_kit::{Context, Div, FontWeight, Hsla, Pixels, Stateful, div, px};
 
+use super::cinema::Show;
 use super::{MeetingView, Panel, Pop, View};
 use crate::chrome::WindowBar;
 use crate::palette::Palette;
 use crate::popover::anchor;
-use crate::ui::{count, icon, unbuilt};
+use crate::store::{prefs, update};
+use crate::ui::{count, icon, tip, unbuilt};
 
 pub const TOP_H: f32 = 44.;
 pub const BAR_H: f32 = 72.;
@@ -58,18 +60,32 @@ impl MeetingView {
     /// Opens the sidebar on `panel`, or closes it when that is showing
     /// (Alt+H and Alt+U).
     pub fn toggle_panel(&mut self, panel: Panel, cx: &mut Context<Self>) {
-        if self.panel == Some(panel) { self.set_panel(None, cx) } else { self.show_panel(panel, cx) }
+        let showing =
+            if self.cinema.on { self.cinema.pinned && self.side_tab == panel } else { self.panel == Some(panel) };
+        if showing { self.hide_sidebar(cx) } else { self.show_panel(panel, cx) }
     }
 
-    /// The toolbar's Sidebar: opens it where it was last, or closes it.
+    /// The toolbar's Sidebar: opens it where it was last, or closes it; in
+    /// a theater's full screen, the chat column.
     pub fn toggle_sidebar(&mut self, cx: &mut Context<Self>) {
-        if self.panel.is_some() { self.set_panel(None, cx) } else { self.show_panel(self.side_tab, cx) }
+        let open = if self.cinema.on { self.cinema.pinned } else { self.panel.is_some() };
+        if open { self.hide_sidebar(cx) } else { self.show_panel(self.side_tab, cx) }
+    }
+
+    fn hide_sidebar(&mut self, cx: &mut Context<Self>) {
+        if self.cinema.on { self.pin_chat(false, cx) } else { self.set_panel(None, cx) }
     }
 
     /// Shows `panel` in the sidebar; a host's Participants asks for the
     /// waiting room afresh.
     pub fn show_panel(&mut self, panel: Panel, cx: &mut Context<Self>) {
-        self.set_panel(Some(panel), cx);
+        if self.cinema.on {
+            // In a theater's full screen the chat column shows it, out.
+            self.side_tab = panel;
+            self.pin_chat(true, cx);
+        } else {
+            self.set_panel(Some(panel), cx);
+        }
         if panel == Panel::People && self.is_host() {
             self.load_waiting(cx);
         }
@@ -78,8 +94,13 @@ impl MeetingView {
     /// What the sidebar has that isn't showing: messages unread, and for a
     /// host the people waiting while Participants is not in view.
     pub fn unseen(&self) -> usize {
-        let waiting = if self.is_host() && self.panel != Some(Panel::People) { self.waiting.len() } else { 0 };
-        self.unread + waiting
+        let people_shown = if self.cinema.on {
+            self.cinema.chat_out() && self.side_tab == Panel::People
+        } else {
+            self.panel == Some(Panel::People)
+        };
+        let waiting = if self.is_host() && !people_shown { self.waiting.len() } else { 0 };
+        self.unread_count() + waiting
     }
 
     pub fn timer(&self) -> String {
@@ -123,7 +144,7 @@ impl MeetingView {
             .on_click(cx.listener(|this, _, window, cx| this.open_pop(Pop::Info, "info", window, cx)))
             .child(icon("shield", 16., p.muted))
             .child(div().max_w(px(380.)).truncate().text_size(px(13.5)).font_weight(FontWeight::SEMIBOLD).child(topic));
-        let view_name = if self.view == View::Gallery { "Gallery" } else { "Speaker" };
+        let (view_glyph, view_name) = self.view_label();
         let view = div()
             .id("view")
             .flex()
@@ -137,7 +158,7 @@ impl MeetingView {
             .relative()
             .child(anchor("view"))
             .on_click(cx.listener(|this, _, window, cx| this.open_pop(Pop::View, "view", window, cx)))
-            .child(icon(if self.view == View::Gallery { "gallery" } else { "speaker" }, 17., p.ink))
+            .child(icon(view_glyph, 17., p.ink))
             .child(view_name);
         let full = div()
             .id("fullscreen")
@@ -148,7 +169,8 @@ impl MeetingView {
             .justify_center()
             .hover(|s| s.bg(gpui_kit::white().opacity(0.07)))
             .on_click(|_, window, _| window.toggle_fullscreen())
-            .child(icon("fullscreen", 17., p.ink));
+            .child(icon(if self.cinema.on { "fullscreen-exit" } else { "fullscreen" }, 17., p.ink));
+        let full = tip(full, if self.cinema.on { "Exit full screen (Esc)" } else { "Full screen (Alt+F)" });
         WindowBar::new()
             .h(px(TOP_H))
             .px(px(8.))
@@ -165,7 +187,35 @@ impl MeetingView {
             .child(div().text_size(px(13.)).text_color(p.faint).child(self.timer()))
             .child(div().flex_1())
             .child(view)
+            .children(self.cinema.on.then(|| self.controls_toggle(p, cx)))
             .child(full)
+    }
+
+    /// In a theater's full screen with something playing: shows the film's
+    /// controls over its foot, to stay there, or puts them away.
+    fn film_controls_button(&self, p: &Palette, cx: &mut Context<Self>) -> Option<Stateful<Div>> {
+        if !self.cinema.on || self.sharer().is_none() {
+            return None;
+        }
+        let shown = prefs(cx).theater_film_controls;
+        let button = tbtn(p, "btn-film", "film", "Film controls", p.ink, None)
+            .when(shown, |d| d.text_color(p.accent))
+            .on_click(cx.listener(move |_, _, _, cx| {
+                update(cx, |s| s.prefs.theater_film_controls = !shown);
+                cx.notify();
+            }));
+        Some(button)
+    }
+
+    /// The view button's icon and name: in a theater's full screen, what
+    /// the screen shows.
+    fn view_label(&self) -> (&'static str, &'static str) {
+        match (self.cinema_shows(), self.view) {
+            (Some(Show::Film), _) => ("film", "Film"),
+            (Some(Show::FilmPeople), _) => ("film", "Film and people"),
+            (_, View::Gallery) => ("gallery", "Gallery"),
+            (_, View::Speaker) => ("speaker", "Speaker"),
+        }
     }
 
     fn av_buttons(&self, p: &Palette, cx: &mut Context<Self>) -> Div {
@@ -246,9 +296,12 @@ impl MeetingView {
                 tbtn(p, "btn-more", "more", "More", p.ink, None)
                     .on_click(cx.listener(|this, _, window, cx| this.open_pop(Pop::More, "btn-more", window, cx))),
             )
+            .children(self.film_controls_button(p, cx))
             .child(
                 tbtn(p, "btn-sidebar", "sidebar", "Sidebar", p.ink, (unseen > 0).then_some(unseen))
-                    .when(self.panel.is_some(), |d| d.text_color(p.accent))
+                    .when(if self.cinema.on { self.cinema.pinned } else { self.panel.is_some() }, |d| {
+                        d.text_color(p.accent)
+                    })
                     .on_click(cx.listener(|this, _, _, cx| this.toggle_sidebar(cx))),
             );
         let leave = div()

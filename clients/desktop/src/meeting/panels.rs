@@ -16,9 +16,9 @@ pub const PANEL_W: f32 = 340.;
 
 impl MeetingView {
     /// The sidebar's head: Chat and Participants side by side, each with
-    /// what waits there unseen.
-    pub fn head(&self, p: &Palette, cx: &mut Context<Self>) -> Div {
-        let on = self.panel_shown();
+    /// what waits there unseen, `on` the one showing. The caller pads its
+    /// sides.
+    pub fn head(&self, p: &Palette, on: Option<Panel>, cx: &mut Context<Self>) -> Div {
         let waiting =
             (self.is_host() && on != Some(Panel::People) && !self.waiting.is_empty()).then_some(self.waiting.len());
         let tab = |id: &'static str, panel: Panel, text: String, badge: Option<usize>| {
@@ -26,12 +26,12 @@ impl MeetingView {
                 .children(badge.map(|n| count(p, n)))
                 .on_click(cx.listener(move |this, _, _, cx| this.show_panel(panel, cx)))
         };
-        div().flex_none().px(px(16.)).pt(px(14.)).pb(px(6.)).child(segmented(
+        div().flex_none().pt(px(14.)).pb(px(6.)).child(segmented(
             p,
             "sidebar-tabs",
             usize::from(on == Some(Panel::People)),
             vec![
-                tab("tab-chat", Panel::Chat, "Chat".into(), (self.unread > 0).then_some(self.unread)),
+                tab("tab-chat", Panel::Chat, "Chat".into(), (self.unread_count() > 0).then_some(self.unread_count())),
                 tab("tab-people", Panel::People, format!("Participants ({})", self.people.len()), waiting),
             ],
         ))
@@ -135,7 +135,9 @@ impl MeetingView {
         )
     }
 
-    fn people_panel(&self, p: &Palette, cx: &mut Context<Self>) -> Div {
+    /// Everyone, with the waiting room for hosts, and under them Invite and
+    /// a host's Mute all and Lower hands.
+    pub fn people_body(&self, p: &Palette, cx: &mut Context<Self>) -> Div {
         let mut foot = div()
             .flex()
             .flex_wrap()
@@ -161,16 +163,18 @@ impl MeetingView {
             .p(px(8.))
             .children(self.waiting_room(p, cx))
             .children(self.people.iter().map(|person| self.person_row(p, person, cx)));
-        div().size_full().flex().flex_col().child(self.head(p, cx)).child(list).child(foot)
+        div().flex_1().min_h_0().flex().flex_col().child(list).child(foot)
     }
 
     /// The panel, sliding in or out: its full width drawn, as much of it
     /// showing as the slide has reached.
     pub fn panel_view(&mut self, p: &Palette, window: &mut Window, cx: &mut Context<Self>) -> Option<Div> {
         let body = match self.panel_shown()? {
-            Panel::People => self.people_panel(p, cx),
-            Panel::Chat => self.chat_panel(p, window, cx),
+            Panel::People => self.people_body(p, cx),
+            Panel::Chat => self.chat_body(p, window, cx),
         };
+        let head = self.head(p, self.panel_shown(), cx).px(px(16.));
+        let body = div().size_full().flex().flex_col().child(head).child(body);
         let share = self.panel_share();
         Some(
             div()

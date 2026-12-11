@@ -63,6 +63,8 @@ pub struct AccountBox {
     pub settings_open: bool,
     pub on_settings: OnClick,
     pub on_sign_out: OnClick,
+    /// The update button, while a newer Room is found (update_ui.rs).
+    pub update: Option<gpui_kit::Stateful<Div>>,
 }
 
 impl AccountBox {
@@ -106,6 +108,7 @@ impl AccountBox {
             .bg(p.bg)
             .child(face(&self.me.name, self.picture, 36.).relative().child(dot))
             .child(meta.ml(px(7.)))
+            .children(self.update)
             .child(tip(button(p, "account-settings", "settings", gear), "Settings").on_click(on_settings))
             .child(tip(button(p, "account-sign-out", "sign-out", p.muted), "Sign out").on_click(on_sign_out))
     }

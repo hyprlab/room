@@ -6603,9 +6603,10 @@ dependencies = [
 
 [[package]]
 name = "room-core"
-version = "1.0.0-beta.1"
+version = "1.0.0-beta.2"
 dependencies = [
  "anyhow",
+ "ashpd",
  "aws-lc-rs",
  "base64 0.22.1",
  "chrono",
@@ -6617,6 +6618,7 @@ dependencies = [
  "parking_lot",
  "reqwest 0.13.5",
  "rustls",
+ "semver",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
@@ -6628,7 +6630,7 @@ dependencies = [
 
 [[package]]
 name = "room-desktop"
-version = "1.0.0-beta.1"
+version = "1.0.0-beta.2"
 dependencies = [
  "anyhow",
  "chrono",

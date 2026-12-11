@@ -20,6 +20,10 @@ impl MeetingView {
             self.close_pop(cx);
             return cx.stop_propagation();
         }
+        if keys.key == "escape" && self.cinema.on {
+            window.toggle_fullscreen();
+            return cx.stop_propagation();
+        }
         if self.phase != Phase::In || !keys.modifiers.alt || keys.modifiers.control || keys.modifiers.platform {
             return;
         }
@@ -52,7 +56,9 @@ impl Render for MeetingView {
         let size = crate::chrome::content_bounds(window).size;
         let (w, h) = (f32::from(size.width), f32::from(size.height));
         let framed_bar = || WindowBar::new().h(px(TOP_H)).px(px(8.)).text_color(p.ink);
+        self.sync_cinema(window);
         let body: AnyElement = match self.phase.clone() {
+            Phase::In if self.cinema.on => self.cinema_view(&p, w, h, window, cx).into_any_element(),
             Phase::In => {
                 let panel = self.panel_view(&p, window, cx);
                 let stage_w = w - PANEL_W * self.panel_share();

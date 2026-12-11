@@ -36,10 +36,15 @@ the newest `CHANGELOG.md` section must match it (`tools/check-docs.py`).
 ## Channels and cadence
 
 **Until the first stable, there are betas only.** The numbering started over
-on 2026-12-08: every earlier release, tag and Docker tag was removed, `main`
-carries `0.0.0`, and each "ship it to beta" publishes `1.0.0-beta.K`
-(`tools/next-version.sh` knows). The first stable is `1.0.0`, when the
-maintainer is satisfied; from then on the table below applies.
+on 2026-12-08: every earlier release, tag and Docker tag was removed, and
+each "ship it to beta" publishes `1.0.0-beta.K` (`tools/next-version.sh`
+knows). Until then a beta's release commit and tag land on `main` itself
+(`tools/prepare-release.sh`), so `main` carries the latest beta's version and
+changelog section and every build from it, the apps included, says which beta
+it follows; `beta` follows `main`. The first stable is `1.0.0`, when the
+maintainer is satisfied; from then on the table below applies, and the
+default `IMAGE_TAG` in `docker-compose.yml` and `.env.example` goes back to
+`latest` with that release.
 
 | | Branch | Version | Docker tags | GitHub release |
 | --- | --- | --- | --- | --- |
@@ -98,7 +103,7 @@ git push origin main beta vX.Y.0-beta.K
 tools/fetch-arm.sh X.Y.0-beta.K           # the ARM builds, which the tag's push started
 tools/release-notes.sh X.Y.0-beta.K > /tmp/notes.md
 gh release create vX.Y.0-beta.K --prerelease --title "vX.Y.0-beta.K" --notes-file /tmp/notes.md \
-    clients/desktop/dist/Room-X.Y.0-beta.K-{x86_64,aarch64}.{AppImage,msi} clients/desktop/dist/Room-X.Y.0-beta.K-x86_64.flatpak
+    clients/desktop/dist/Room-X.Y.0-beta.K-{x86_64,aarch64}.{AppImage,msi,flatpak}
 tools/publish-image.sh X.Y.0-beta.K
 tools/upload-downloads.sh X.Y.0-beta.K beta
 git checkout main
@@ -128,7 +133,7 @@ git push origin main vX.Y.Z
 tools/fetch-arm.sh X.Y.Z           # the ARM builds, which the tag's push started
 tools/release-notes.sh X.Y.Z > /tmp/notes.md
 gh release create vX.Y.Z --title "vX.Y.Z" --notes-file /tmp/notes.md \
-    clients/desktop/dist/Room-X.Y.Z-{x86_64,aarch64}.{AppImage,msi} clients/desktop/dist/Room-X.Y.Z-x86_64.flatpak
+    clients/desktop/dist/Room-X.Y.Z-{x86_64,aarch64}.{AppImage,msi,flatpak}
 tools/publish-image.sh X.Y.Z
 tools/upload-downloads.sh X.Y.Z stable
 docker compose pull && docker compose up -d     # the maintainer's own instance
@@ -156,23 +161,23 @@ installer from the tag on the Windows machine (`WIN_HOST`, the ThinkPad at
 Linux machine (`BUILD_HOST`, saginaw by default); it too publishes nothing.
 Those are the x86_64 builds. The ARM builds (aarch64) come from GitHub's ARM
 runners, since none of these machines is ARM: pushing the tag starts
-`.github/workflows/arm.yml`, which builds the AppImage and the MSI from it
-with the same scripts, then installs and starts each on the runner, the one
-test either gets on ARM. `tools/fetch-arm.sh` waits for that run (the better
-part of an hour) and takes both files into `clients/desktop/dist`; a failed
+`.github/workflows/arm.yml`, which builds the AppImage, the Flatpak and the
+MSI from it with the same scripts, then installs and starts each on the
+runner, the one test they get on ARM. `tools/fetch-arm.sh` waits for that
+run (the better part of an hour) and takes the three files into
+`clients/desktop/dist`; a failed
 run is read with `gh run view <id> --log-failed`, and the workflow can be
 run again by hand on a tag (`gh workflow run arm.yml -f ref=vX.Y.Z`). Each
-release's five files, an AppImage and an MSI for each processor and the
-x86_64 Flatpak, are attached to the GitHub release, and
-`tools/upload-downloads.sh` uploads all five to the app's downloads site, the Flatout in
+release's six files, an AppImage, a Flatpak and an MSI for each processor,
+are attached to the GitHub release, and `tools/upload-downloads.sh` uploads
+all six to the app's downloads site, the Flatout in
 `jason@10.7.1.4:~/flatout-room` (its API token is `.token` there), on the
 release's channel, the MSI with the release's version given, since Windows
 Installer keeps only its numbers. Flatout names them `Room-x86_64.AppImage`,
 `Room-aarch64.AppImage` and so on, and its install dialog offers each
-processor's. The Flatpak goes into the site's own Flatpak repository, which
+processor's. Each Flatpak goes into the site's own Flatpak repository, which
 Flatout signs with its key (keep a backup of it, from Signing and addresses)
-and which updates installed copies; the script waits until it is live. There
-is no ARM Flatpak yet.
+and which updates installed copies; the script waits until each is live.
 Changelog lines for the app start "Desktop app:". See
 [DESKTOP.md](DESKTOP.md).
 

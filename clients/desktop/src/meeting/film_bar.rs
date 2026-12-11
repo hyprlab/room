@@ -27,7 +27,7 @@ pub fn clock(seconds: f64) -> String {
     if h > 0 { format!("{h}:{m:02}:{:02}", s % 60) } else { format!("{m}:{:02}", s % 60) }
 }
 
-fn button(p: &Palette, id: impl Into<ElementId>, glyph: &str) -> Stateful<Div> {
+pub fn button(p: &Palette, id: impl Into<ElementId>, glyph: &str) -> Stateful<Div> {
     div()
         .id(id)
         .size(px(34.))
