@@ -243,16 +243,18 @@ impl MeetingView {
             .flex()
             .items_center()
             .gap(px(2.))
-            .child(mic_btn)
-            .child(
+            .child(tip(mic_btn, "Mute (Alt+A)"))
+            .child(tip(
                 caret(p, "caret-mic")
                     .on_click(cx.listener(|this, _, window, cx| this.open_pop(Pop::Mic, "caret-mic", window, cx))),
-            )
-            .child(cam_btn)
-            .child(
+                "Audio options",
+            ))
+            .child(tip(cam_btn, "Video (Alt+V)"))
+            .child(tip(
                 caret(p, "caret-cam")
                     .on_click(cx.listener(|this, _, window, cx| this.open_pop(Pop::Camera, "caret-cam", window, cx))),
-            )
+                "Video options",
+            ))
     }
 
     pub fn toolbar(&self, p: &Palette, corner: Pixels, cx: &mut Context<Self>) -> Div {
@@ -271,19 +273,27 @@ impl MeetingView {
                 ))
             })
             .child(
-                tbtn(
-                    p,
-                    "btn-share",
-                    if sharing { "share-stop" } else { "share" },
-                    match (sharing, self.is_theater()) {
-                        (true, _) => "Stop share",
-                        (false, true) => "Share",
-                        (false, false) => "Share screen",
-                    },
-                    share_ink,
-                    None,
-                )
-                .on_click(cx.listener(|this, _, window, cx| this.share_clicked(window, cx))),
+                div()
+                    .flex()
+                    .items_center()
+                    .child(tip(
+                        tbtn(
+                            p,
+                            "btn-share",
+                            if sharing { "share-stop" } else { "share" },
+                            if sharing { "Stop share" } else { "Share" },
+                            share_ink,
+                            None,
+                        )
+                        .on_click(cx.listener(|this, _, window, cx| this.share_clicked(window, cx))),
+                        "Share screen (Alt+S)",
+                    ))
+                    .child(tip(
+                        caret(p, "caret-share").on_click(
+                            cx.listener(|this, _, window, cx| this.open_pop(Pop::Share, "caret-share", window, cx)),
+                        ),
+                        "Sharing options",
+                    )),
             )
             .child(unbuilt(tbtn(p, "btn-record", "record", "Record", p.ink, None)))
             .child(
@@ -295,13 +305,14 @@ impl MeetingView {
                     .on_click(cx.listener(|this, _, window, cx| this.open_pop(Pop::More, "btn-more", window, cx))),
             )
             .children(self.film_controls_button(p, cx))
-            .child(
+            .child(tip(
                 tbtn(p, "btn-sidebar", "sidebar", "Sidebar", p.ink, (unseen > 0).then_some(unseen))
                     .when(if self.cinema.on { self.cinema.pinned } else { self.panel.is_some() }, |d| {
                         d.text_color(p.accent)
                     })
                     .on_click(cx.listener(|this, _, _, cx| this.toggle_sidebar(cx))),
-            );
+                "Sidebar: Chat (Alt+H) and Participants (Alt+U)",
+            ));
         let leave = div()
             .id("btn-leave")
             .px(px(18.))

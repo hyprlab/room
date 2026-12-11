@@ -13,7 +13,7 @@ use super::{MeetingView, Pop, View};
 use crate::palette::Palette;
 use crate::popover::{LEAVE, Place, Popover, Side};
 use crate::store::{prefs, update};
-use crate::ui::{menu_choice, menu_heading, menu_item, menu_panel, menu_separator};
+use crate::ui::{ghost, menu_choice, menu_heading, menu_item, menu_panel, menu_separator, tip};
 
 fn key(prefix: &str, n: impl std::fmt::Display) -> ElementId {
     ElementId::Name(SharedString::from(format!("{prefix}-{n}")))
@@ -22,12 +22,15 @@ fn key(prefix: &str, n: impl std::fmt::Display) -> ElementId {
 impl MeetingView {
     fn mic_menu(&self, p: &Palette, cx: &mut Context<Self>) -> Div {
         let Some(call) = &self.call else {
-            return menu_panel(p, Pop::Mic.width())
-                .child(menu_heading(p, "Join to choose a microphone"))
-                .child(self.settings_item(p, "mic-settings", "Audio settings", cx));
+            return menu_panel(p, Pop::Mic.width()).child(menu_heading(p, "Microphones")).child(self.settings_item(
+                p,
+                "mic-settings",
+                "Audio settings",
+                cx,
+            ));
         };
         let chosen = prefs(cx);
-        let mut menu = menu_panel(p, Pop::Mic.width()).child(menu_heading(p, "Microphone"));
+        let mut menu = menu_panel(p, Pop::Mic.width()).child(menu_heading(p, "Microphones"));
         for (i, (id, name)) in call.microphones().into_iter().enumerate() {
             let on = chosen.microphone.as_deref().map_or(i == 0, |c| c == id);
             let c = call.clone();
@@ -38,7 +41,7 @@ impl MeetingView {
                 this.close_pop(cx);
             })));
         }
-        menu = menu.child(menu_separator(p)).child(menu_heading(p, "Speaker"));
+        menu = menu.child(menu_heading(p, "Speakers"));
         for (i, (id, name)) in call.speakers().into_iter().enumerate() {
             let on = chosen.speaker.as_deref().map_or(i == 0, |c| c == id);
             let c = call.clone();
@@ -55,11 +58,10 @@ impl MeetingView {
     fn camera_menu(&self, p: &Palette, cx: &mut Context<Self>) -> Div {
         let chosen = prefs(cx);
         let current = self.call.as_ref().and_then(|c| c.camera_id()).or(chosen.camera.clone());
-        let mut menu = menu_panel(p, Pop::Camera.width()).child(menu_heading(p, "Camera"));
+        let mut menu = menu_panel(p, Pop::Camera.width()).child(menu_heading(p, "Cameras"));
         let cameras = room_core::camera::list();
         if cameras.is_empty() {
-            menu = menu
-                .child(div().px(px(10.)).py(px(6.)).text_size(px(13.5)).text_color(p.faint).child("No camera found"));
+            menu = menu.child(div().px(px(10.)).py(px(6.)).text_size(px(13.5)).text_color(p.faint).child("None found"));
         }
         for (i, camera) in cameras.into_iter().enumerate() {
             let on = current.as_deref().map_or(i == 0, |c| c == camera.id);
@@ -86,7 +88,6 @@ impl MeetingView {
                     this.close_pop(cx);
                 },
             )))
-            .child(menu_separator(p))
             .child(self.settings_item(p, "cam-settings", "Video settings", cx))
     }
 
@@ -104,64 +105,104 @@ impl MeetingView {
         }))
     }
 
+    /// Reactions as the web app's popover: a row of emoji (with my skin
+    /// tone on the two that take one), the feedback as a row of its own,
+    /// and Raise hand across the foot.
     fn react_menu(&self, p: &Palette, cx: &mut Context<Self>) -> Div {
         let extra: &[&'static str] = if self.is_theater() { &room_core::protocol::THEATER_REACTIONS } else { &[] };
-        let emoji = crate::assets::emoji_fallback(div()).flex().flex_wrap().gap(px(4.)).children(
-            room_core::protocol::REACTIONS.iter().chain(extra).enumerate().map(|(i, e)| {
-                div()
-                    .id(key("react", i))
-                    .size(px(42.))
-                    .rounded(px(10.))
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .text_size(px(24.))
-                    .hover(|s| s.bg(p.hover))
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.react(e, cx);
-                        this.close_pop(cx);
-                    }))
-                    .child(*e)
-            }),
-        );
+        let tone = self.config.as_ref().and_then(|c| c.prefs.get("reaction_tone")).and_then(|v| v.as_str());
+        let tone = tone.and_then(|t| u32::from_str_radix(t, 16).ok()).and_then(char::from_u32);
+        let button = |id: ElementId, face: String, on: bool| {
+            div()
+                .id(id)
+                .size(px(42.))
+                .rounded(px(10.))
+                .flex()
+                .items_center()
+                .justify_center()
+                .text_size(px(24.))
+                .when(on, |d| d.bg(p.wash).border_1().border_color(p.accent))
+                .hover(|s| s.bg(p.wash))
+                .child(face)
+        };
+        let row = || crate::assets::emoji_fallback(div()).flex().flex_wrap().justify_center().gap(px(4.));
+        let emoji = row().children(room_core::protocol::REACTIONS.iter().chain(extra).enumerate().map(|(i, e)| {
+            let face = match tone.filter(|_| i < 2) {
+                Some(t) => format!("{e}{t}"),
+                None => (*e).to_owned(),
+            };
+            let sent = face.clone();
+            tip(button(key("react", i), face.clone(), false), format!("React {face}")).on_click(cx.listener(
+                move |this, _, _, cx| {
+                    this.react(&sent, cx);
+                    this.close_pop(cx);
+                },
+            ))
+        }));
         let mine = self.myself().map(|m| m.attrs.feedback.clone()).unwrap_or_default();
-        let feedback = room_core::protocol::FEEDBACK.iter().map(|(value, emoji, words)| {
+        let feedback = row().children(room_core::protocol::FEEDBACK.iter().map(|(value, emoji, words)| {
             let on = mine == *value;
             let value = *value;
-            menu_choice(p, key("fb", value), format!("{emoji}  {words}"), on).on_click(cx.listener(
+            tip(button(key("fb", value), (*emoji).to_owned(), on), *words).on_click(cx.listener(
                 move |this, _, _, cx| {
                     this.act("feedback", json!({"value": if on { "" } else { value }}), cx);
                     this.close_pop(cx);
                 },
             ))
-        });
+        }));
         let hand = self.my_hand();
-        menu_panel(p, Pop::React.width())
-            .child(emoji)
-            .child(menu_separator(p))
-            .child(menu_item(p, "hand", Some("hand"), if hand { "Lower hand" } else { "Raise hand" }, false).on_click(
-                cx.listener(move |this, _, _, cx| {
+        menu_panel(p, Pop::React.width()).p(px(10.)).child(emoji).child(menu_separator(p)).child(feedback).child(
+            ghost(p, "hand", if hand { "Lower hand" } else { "Raise hand" })
+                .mt(px(8.))
+                .w_full()
+                .h(px(40.))
+                .justify_center()
+                .on_click(cx.listener(move |this, _, _, cx| {
                     this.act("hand", json!({"value": !hand}), cx);
                     this.close_pop(cx);
-                }),
-            ))
-            .child(crate::assets::emoji_fallback(div()).children(feedback))
+                })),
+        )
     }
 
+    /// Sharing, as the web app's share menu: a video file in a theater,
+    /// the screen, and for a host who may share and how many at once.
     fn share_menu(&self, p: &Palette, cx: &mut Context<Self>) -> Div {
-        menu_panel(p, Pop::Share.width())
-            .child(menu_item(p, "share-film", Some("film"), "Play a video file", false).on_click(cx.listener(
-                |this, _, _, cx| {
+        let sharing = self.call.as_ref().is_some_and(|c| c.sharing());
+        let may = self.is_host() || self.meta.state.get("share").and_then(|v| v.as_str()) != Some("host");
+        let mut menu = menu_panel(p, Pop::Share.width());
+        if self.is_theater() && !sharing && room_core::film::available() && may {
+            menu = menu.child(menu_item(p, "share-film", Some("film"), "Play a video file", false).on_click(
+                cx.listener(|this, _, _, cx| {
                     this.close_pop(cx);
                     this.pick_film(cx);
-                },
-            )))
-            .child(menu_item(p, "share-screen", Some("share"), "Share screen", false).on_click(cx.listener(
-                |this, _, _, cx| {
+                }),
+            ));
+        }
+        menu = menu.child(
+            menu_item(p, "share-screen", Some("share"), if sharing { "Stop sharing" } else { "Share screen" }, false)
+                .on_click(cx.listener(|this, _, _, cx| {
                     this.close_pop(cx);
                     this.toggle_share(cx);
-                },
-            )))
+                })),
+        );
+        if !self.is_host() {
+            return menu;
+        }
+        let set = |id: &'static str, text: &'static str, on: bool, values: serde_json::Value| {
+            menu_choice(p, id, text, on).on_click(cx.listener(move |this, _, _, cx| {
+                this.close_pop(cx);
+                this.act("setting", json!({"values": values.clone()}), cx);
+            }))
+        };
+        let host_only = self.meta.state.get("share").and_then(|v| v.as_str()) == Some("host");
+        let several = self.meta.on("multi_share");
+        menu.child(menu_separator(p))
+            .child(menu_heading(p, "Who can share"))
+            .child(set("share-host", "Only the host", host_only, json!({"share": "host"})))
+            .child(set("share-all", "All participants", !host_only, json!({"share": "all"})))
+            .child(menu_heading(p, "How many can share at once"))
+            .child(set("share-one", "One at a time", !several, json!({"multi_share": false})))
+            .child(set("share-many", "Several at once", several, json!({"multi_share": true})))
     }
 
     /// The copy of someone's film or screen to receive, as the web app's.
@@ -249,9 +290,11 @@ impl MeetingView {
         };
         let all_share = self.meta.state.get("share").and_then(|v| v.as_str()) != Some("host");
         let chat_on = self.meta.state.get("chat").and_then(|v| v.as_str()) != Some("none");
+        let all_record = self.meta.state.get("record").and_then(|v| v.as_str()) == Some("all");
         menu_panel(p, Pop::Security.width())
             .child(flag("locked", "Lock meeting", self.meta.on("locked")))
             .child(flag("waiting_room", "Enable waiting room", self.meta.on("waiting_room")))
+            .child(flag("focus_mode", "Focus mode", self.meta.on("focus_mode")))
             .child(menu_separator(p))
             .child(menu_heading(p, "Allow participants to"))
             .child(menu_choice(p, "share", "Share screen", all_share).on_click(cx.listener(move |this, _, _, cx| {
@@ -265,7 +308,32 @@ impl MeetingView {
             .child(flag("allow_rename", "Rename themselves", self.meta.allowed("allow_rename")))
             .child(flag("allow_unmute", "Unmute themselves", self.meta.allowed("allow_unmute")))
             .child(flag("allow_video", "Start video", self.meta.allowed("allow_video")))
-            .child(flag("reactions", "React", self.meta.allowed("reactions")))
+            .child(flag("reactions", "Send reactions", self.meta.allowed("reactions")))
+            .child(menu_choice(p, "record", "Record", all_record).on_click(cx.listener(move |this, _, _, cx| {
+                setting(this, "record", json!(if all_record { "host" } else { "all" }), cx);
+                this.close_pop(cx);
+            })))
+            .child(menu_separator(p))
+            .child(self.suspend_item(p, cx))
+    }
+
+    /// Suspend everyone's activities (after asking), or let them resume.
+    fn suspend_item(&self, p: &Palette, cx: &mut Context<Self>) -> Stateful<Div> {
+        if self.meta.on("suspended") {
+            return menu_item(p, "resume", None, "Resume participant activities", false).on_click(cx.listener(
+                |this, _, _, cx| {
+                    this.close_pop(cx);
+                    this.act("setting", json!({"values": {"suspended": false}}), cx);
+                    this.say("Participants can talk, show video and share again", cx);
+                },
+            ));
+        }
+        menu_item(p, "suspend", None, "Suspend participant activities", true).on_click(cx.listener(|this, _, _, cx| {
+            this.close_pop(cx);
+            let then = super::asks::Confirm::Act("setting", json!({"values": {"suspended": true, "locked": true}}));
+            let text = "Everyone's video, audio and screen sharing stop, and the meeting is locked.".to_owned();
+            this.confirm("Suspend participant activities?".into(), text, "Suspend", then, cx);
+        }))
     }
 
     fn view_menu(&self, p: &Palette, cx: &mut Context<Self>) -> Div {
