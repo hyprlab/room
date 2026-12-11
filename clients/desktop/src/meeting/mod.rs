@@ -152,6 +152,8 @@ pub enum Pop {
     Share,
     /// The quality of someone else's film or screen.
     Quality,
+    /// How much my own film streams at.
+    FilmQuality,
 }
 
 /// Where a picked emoji goes.

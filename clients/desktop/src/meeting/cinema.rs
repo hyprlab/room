@@ -49,7 +49,7 @@ const HEAD: f32 = 48.;
 const GAP: f32 = 8.;
 pub const INSET: f32 = 16.;
 /// The film's controls in their pill, with its border.
-const FILM_H: f32 = super::film_bar::BAR_H + 2.;
+const FILM_H: f32 = super::film_bar::BAR_H + 14.;
 /// Under the message box in full screen, so a one-line box sits level with
 /// the toolbar beside it: half of what the toolbar is taller by.
 pub const COMPOSER_PB: f32 = (TOOL_H - 46.) / 2.;
@@ -218,8 +218,9 @@ impl MeetingView {
     fn film_pill(&self, p: &Palette, sharer: &Person, cx: &mut Context<Self>) -> Div {
         div()
             .w_full()
-            .rounded_full()
-            .px(px(8.))
+            .rounded(px(22.))
+            .px(px(14.))
+            .py(px(6.))
             .bg(gpui_kit::black().opacity(0.72))
             .border_1()
             .border_color(gpui_kit::white().opacity(0.12))

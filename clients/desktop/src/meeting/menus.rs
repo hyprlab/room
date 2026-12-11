@@ -421,6 +421,7 @@ impl MeetingView {
             Pop::ChatLook => (self.chat_look_menu(p, cx), Side::Below),
             Pop::Share => (self.share_menu(p, cx), Side::Above),
             Pop::Quality => (self.quality_menu(p, cx), Side::Above),
+            Pop::FilmQuality => (self.film_quality_menu(p, cx), Side::Above),
         };
         let place = Place::menu(target, side, pop.width());
         let weak = cx.entity().downgrade();
@@ -450,6 +451,7 @@ impl Pop {
             Pop::Waiting(_) | Pop::NewChat => 240.,
             Pop::Emoji(_) => super::picker::PICKER_W,
             Pop::View | Pop::Quality => 220.,
+            Pop::FilmQuality => 300.,
             Pop::Camera | Pop::React | Pop::Security => 300.,
         }
     }
@@ -476,6 +478,7 @@ impl Pop {
             Pop::ChatLook => "chat-look".into(),
             Pop::Share => "share".into(),
             Pop::Quality => "quality".into(),
+            Pop::FilmQuality => "film-stream".into(),
         }
     }
 }
