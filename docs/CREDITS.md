@@ -37,6 +37,7 @@ No outside contributions yet.
   their release tarballs (`clients/desktop/packaging/ffmpeg/build.sh`) and
   shipped beside the desktop app, with their licenses, to play a theater's
   films.
+- The technology logos in About (`room/static/img/tech/` and the desktop app's `assets/icons/tech-*.svg`) are from [Simple Icons](https://simpleicons.org), under CC0 1.0.
 - The emoji picker's list in the desktop app (`clients/desktop/assets/emoji.txt`)
   is made from Unicode's emoji-test.txt, Unicode Data Files under the
   [Unicode License v3](https://www.unicode.org/license.txt).
