@@ -99,6 +99,16 @@ impl MeetingView {
     }
 
     /// Someone sharing their screen, spotlighted first.
+    /// Someone's face: their profile picture when they have one, else
+    /// their initials, `size` across.
+    pub fn face(&self, person: &Person, size: f32) -> gpui_kit::AnyElement {
+        if person.attrs.avatar.is_empty() {
+            return avatar(&person.name, size).into_any_element();
+        }
+        let url = self.target.server.absolute(&person.attrs.avatar);
+        img(url).size(px(size)).flex_none().rounded_full().object_fit(ObjectFit::Cover).into_any_element()
+    }
+
     pub fn sharer(&self) -> Option<&Person> {
         self.people.iter().find(|p| p.screen.is_some())
     }

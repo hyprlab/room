@@ -183,6 +183,39 @@ impl MeetingView {
         menu
     }
 
+    /// A host's More under Participants, as the web app's m-host.js
+    /// hostMenu: for everyone at once, then the meeting's own switches.
+    fn people_more_menu(&self, p: &Palette, cx: &mut Context<Self>) -> Div {
+        let once = |id: &'static str, text: &'static str, action: &'static str, data: serde_json::Value| {
+            menu_item(p, id, None, text, false).on_click(cx.listener(move |this, _, _, cx| {
+                this.close_pop(cx);
+                this.act(action, data.clone(), cx);
+            }))
+        };
+        let toggle = |name: &'static str, text: &'static str| {
+            let on = self.meta.on(name);
+            menu_choice(p, name, text, on).on_click(cx.listener(move |this, _, _, cx| {
+                this.close_pop(cx);
+                this.act("setting", json!({"values": {name: !on}}), cx);
+            }))
+        };
+        let lit = !self.meta.spotlight().is_empty();
+        menu_panel(p, Pop::PeopleMore.width())
+            .child(once("pm-ask-all", "Ask all to unmute", "ask", json!({"what": "unmute"})))
+            .child(once("pm-lower-all", "Lower all hands", "lower_hands", json!({})))
+            .child(
+                once("pm-clear-spot", "Clear spotlight", "spotlight", json!({"mode": "clear"}))
+                    .when(!lit, |d| d.opacity(0.45)),
+            )
+            .child(menu_separator(p))
+            .child(toggle("mute_on_entry", "Mute participants on entry"))
+            .child(toggle("allow_unmute", "Allow participants to unmute themselves"))
+            .child(toggle("allow_rename", "Allow participants to rename themselves"))
+            .child(toggle("sound_on_join", "Play a sound when someone joins or leaves"))
+            .child(toggle("show_count", "Show the number of participants"))
+            .child(toggle("locked", "Lock meeting"))
+    }
+
     /// The tools without a toolbar button of their own, as the web app's
     /// More (m-more.js), in its order.
     fn more_menu(&self, p: &Palette, cx: &mut Context<Self>) -> Div {
@@ -287,6 +320,7 @@ impl MeetingView {
             Pop::Camera => (self.camera_menu(p, cx), Side::Above),
             Pop::React => (self.react_menu(p, cx), Side::Above),
             Pop::More => (self.more_menu(p, cx), Side::Above),
+            Pop::PeopleMore => (self.people_more_menu(p, cx), Side::Above),
             Pop::Security => (self.security_menu(p, cx), Side::Above),
             Pop::View => (self.view_menu(p, cx), Side::Below),
             Pop::Person(id) => (self.person_menu(p, id, cx), Side::Auto),
@@ -318,6 +352,7 @@ impl Pop {
         match self {
             Pop::Mic => 320.,
             Pop::More => 290.,
+            Pop::PeopleMore => 370.,
             Pop::Share => 280.,
             Pop::Person(_) | Pop::Stage | Pop::ChatLook => 260.,
             Pop::Message(_) => 250.,
@@ -335,6 +370,7 @@ impl Pop {
             Pop::Camera => "camera".into(),
             Pop::React => "react".into(),
             Pop::More => "more".into(),
+            Pop::PeopleMore => "people-more".into(),
             Pop::Security => "security".into(),
             Pop::View => "view".into(),
             Pop::Person(id) => format!("person-{id}"),

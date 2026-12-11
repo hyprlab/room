@@ -166,7 +166,7 @@ impl MeetingView {
         }
     }
 
-    fn face(p: &Palette, c: &Convo) -> Div {
+    fn convo_face(p: &Palette, c: &Convo) -> Div {
         let glyph = match c.key.as_str() {
             EVERYONE => "people",
             HOSTS => "crown",
@@ -205,7 +205,7 @@ impl MeetingView {
             .rounded_full()
             .border_2()
             .border_color(if chosen { p.ink } else { gpui_kit::transparent_black() })
-            .child(Self::face(p, c))
+            .child(Self::convo_face(p, c))
             .when(c.private(), |d| d.child(lock))
             .children(unread.map(|n| div().absolute().top(px(-4.)).right(px(-6.)).child(count(p, n))));
         let said = match c.key.as_str() {
@@ -304,7 +304,7 @@ impl MeetingView {
                     this.close_pop(cx);
                     this.start_private(&key, &name, window, cx);
                 }))
-                .child(Self::face(p, &c).size(px(26.)))
+                .child(Self::convo_face(p, &c).size(px(26.)))
                 .child(div().flex_1().min_w_0().truncate().child(c.name))
         }))
     }

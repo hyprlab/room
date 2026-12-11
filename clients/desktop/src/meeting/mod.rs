@@ -98,6 +98,8 @@ pub enum Pop {
     More,
     Security,
     View,
+    /// A host's More under Participants.
+    PeopleMore,
     /// What can be done to someone, from Participants or their tile.
     Person(String),
     /// A chat message's right-click menu.
@@ -175,6 +177,8 @@ pub struct MeetingView {
     /// The open dialog's text box, and what the server said was wrong.
     pub dialog_input: Option<Entity<InputState>>,
     pub dialog_error: Option<String>,
+    /// The search over Participants.
+    pub people_search: Option<Entity<InputState>>,
     /// The sidebar's last choice, where it opens again.
     pub side_tab: Panel,
     /// The open menu, and where its control is.
@@ -323,6 +327,7 @@ impl MeetingView {
             dialog_list: false,
             dialog_input: None,
             dialog_error: None,
+            people_search: None,
             side_tab: Panel::Chat,
             pop: None,
             pop_leaving: None,

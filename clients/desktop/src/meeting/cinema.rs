@@ -315,7 +315,7 @@ impl MeetingView {
             .child(div().pt(px(8.)).flex().child(tip(look, "Chat settings")).child(hide));
         let body = match self.side_tab {
             Panel::Chat => self.chat_body(p, window, cx),
-            Panel::People => self.people_body(p, cx),
+            Panel::People => self.people_body(p, window, cx),
         };
         div()
             .w(px(PANEL_W))
