@@ -6,7 +6,10 @@
 use gpui_kit::prelude::*;
 use std::sync::Arc;
 
-use gpui_kit::{AnyElement, Context, Div, ImageSource, ObjectFit, RenderImage, SharedString, div, img, px};
+use gpui_kit::{
+    AnyElement, ClickEvent, Context, Div, ElementId, FontWeight, ImageSource, ObjectFit, RenderImage, SharedString,
+    Stateful, div, img, px,
+};
 use room_core::call::Person;
 
 use super::{MeetingView, Pop, View};
@@ -49,21 +52,52 @@ pub fn fit(n: usize, w: f32, h: f32) -> (usize, f32, f32) {
 }
 
 impl MeetingView {
-    /// Who gets a tile, after Hide self view and Hide non-video participants:
-    /// the spotlight first, then whoever I pinned, then the rest as they came.
+    /// Whether `person` may be seen: Hide self view (unless I'm alone),
+    /// Hide non-video participants, and focus mode, where only the hosts
+    /// and the spotlight show to anyone but a host (the web's m-order.js).
+    fn visible(&self, person: &Person) -> bool {
+        if person.local {
+            return !(self.hide_self && self.people.len() > 1);
+        }
+        if self.hide_no_video && person.camera.is_none() {
+            return false;
+        }
+        if self.meta.on("focus_mode")
+            && !self.is_host()
+            && !matches!(self.meta.role(&person.identity), "host" | "cohost")
+        {
+            return self.meta.spotlight().contains(&person.identity);
+        }
+        true
+    }
+
+    /// Who gets a tile, in the web app's gallery order: the spotlight,
+    /// my pins, me, cameras on, cameras off, each as they came; and the
+    /// people who spoke lately kept on the first page.
     pub fn tiles(&self) -> Vec<&Person> {
         let spotlight = self.meta.spotlight();
         let rank = |p: &&Person| {
             let spot = spotlight.iter().position(|s| *s == p.identity);
-            spot.or_else(|| self.pins.iter().position(|s| *s == p.identity).map(|i| 100 + i)).unwrap_or(1000)
+            let pin = self.pins.iter().position(|s| *s == p.identity).map(|i| 100 + i);
+            let rest = if p.local {
+                200
+            } else if p.camera.is_some() {
+                300
+            } else {
+                400
+            };
+            (spot.or(pin).unwrap_or(rest), p.joined_at)
         };
-        let mut tiles: Vec<&Person> = self
-            .people
-            .iter()
-            .filter(|p| !(p.local && self.hide_self && self.people.len() > 1))
-            .filter(|p| !self.hide_no_video || p.camera.is_some() || p.local)
-            .collect();
+        let mut tiles: Vec<&Person> = self.people.iter().filter(|p| self.visible(p)).collect();
         tiles.sort_by_key(rank);
+        let per = self.choices.per_page.max(2);
+        for (k, id) in self.recent.iter().take(per - 1).enumerate() {
+            let slot = per - 1 - k;
+            if let Some(at) = tiles.iter().position(|t| t.identity == *id).filter(|at| *at >= per && slot > 0) {
+                let moved = tiles.remove(at);
+                tiles.insert(slot.min(tiles.len()), moved);
+            }
+        }
         tiles
     }
 
@@ -127,7 +161,69 @@ impl MeetingView {
             .or_else(|| self.people.first())
     }
 
-    pub fn tile(&self, p: &Palette, person: &Person, w: f32, h: f32, cx: &Context<Self>) -> Div {
+    /// The badges at a tile's top left, as the web app's: a raised hand,
+    /// feedback, and the spotlight or my pin.
+    fn badges(&self, p: &Palette, person: &Person) -> Div {
+        let chip = || {
+            div()
+                .min_w(px(28.))
+                .h(px(28.))
+                .px(px(6.))
+                .rounded(px(8.))
+                .flex()
+                .items_center()
+                .justify_center()
+                .bg(gpui_kit::black().opacity(0.62))
+        };
+        let feedback = room_core::protocol::FEEDBACK.iter().find(|(v, ..)| *v == person.attrs.feedback);
+        let lit = self.meta.spotlight().contains(&person.identity);
+        let mark = if lit {
+            Some("spotlight")
+        } else if self.pins.contains(&person.identity) {
+            Some("pin")
+        } else {
+            None
+        };
+        crate::assets::emoji_fallback(div())
+            .absolute()
+            .top(px(6.))
+            .left(px(6.))
+            .flex()
+            .gap(px(4.))
+            .when(!person.attrs.hand.is_empty(), |d| {
+                d.child(chip().bg(p.accent).child(icon("hand", 16., p.accent_ink)))
+            })
+            .children(feedback.map(|(_, e, _)| chip().text_size(px(16.)).child(*e)))
+            .children(mark.map(|m| chip().child(icon(m, 16., gpui_kit::white()))))
+    }
+
+    /// The name at a tile's foot: a muted microphone, a crown for a host,
+    /// and the name ("(you)" for me) unless names are hidden.
+    fn name_plate(&self, p: &Palette, person: &Person, w: f32, small: bool) -> Div {
+        let host = matches!(self.meta.role(&person.identity), "host" | "cohost");
+        let me = if person.local { " (you)" } else { "" };
+        div()
+            .absolute()
+            .left(px(6.))
+            .bottom(px(6.))
+            .max_w(px(w - 12.))
+            .flex()
+            .items_center()
+            .gap(px(5.))
+            .pl(px(6.))
+            .pr(px(8.))
+            .py(px(3.))
+            .rounded(px(6.))
+            .bg(gpui_kit::black().opacity(0.62))
+            .text_color(gpui_kit::white())
+            .text_size(px(if small { 11. } else { 12.5 }))
+            .font_weight(FontWeight::SEMIBOLD)
+            .when(!person.mic_on, |d| d.child(icon("mic-off", 14., p.live)))
+            .when(host, |d| d.child(icon("crown", 14., p.accent)))
+            .when(self.choices.show_names, |d| d.child(div().truncate().child(format!("{}{me}", person.name))))
+    }
+
+    pub fn tile(&self, p: &Palette, person: &Person, w: f32, h: f32, cx: &Context<Self>) -> Stateful<Div> {
         let small = h < 140.;
         let picture = person.camera.as_ref().and_then(|_| self.image(&format!("{}:cam", person.identity)));
         let face: AnyElement = match picture {
@@ -142,52 +238,46 @@ impl MeetingView {
                 .flex()
                 .items_center()
                 .justify_center()
-                .child(avatar(&person.name, (h * 0.36).clamp(28., 110.)))
+                .child(self.face(person, (h * 0.6).min(96.)))
                 .into_any_element(),
         };
-        let host = match self.meta.role(&person.identity) {
-            "host" => " (Host)",
-            "cohost" => " (Co-host)",
-            _ => "",
-        };
-        let me = if person.local { " (me)" } else { "" };
-        let plate = div()
-            .absolute()
-            .left(px(6.))
-            .bottom(px(6.))
-            .max_w(px(w - 12.))
-            .flex()
-            .items_center()
-            .gap(px(5.))
-            .px(px(7.))
-            .py(px(3.))
-            .rounded(px(6.))
-            .bg(gpui_kit::black().opacity(0.6))
-            .text_color(gpui_kit::white())
-            .text_size(px(if small { 11. } else { 12.5 }))
-            .when(self.pins.contains(&person.identity), |d| d.child(icon("pin", 12., gpui_kit::white())))
-            .when(!person.mic_on, |d| d.child(icon("mic-off", 13., p.live)))
-            .child(div().truncate().child(format!("{}{host}{me}", person.name)));
-        let hand = (!person.attrs.hand.is_empty()).then(|| {
-            div().absolute().top(px(6.)).left(px(6.)).px(px(6.)).py(px(4.)).rounded(px(6.)).bg(p.accent).child(icon(
-                "hand",
-                16.,
-                p.accent_ink,
-            ))
-        });
         let reaction = self.reactions.get(&person.identity).map(|(emoji, _)| {
             crate::assets::emoji_fallback(div())
                 .absolute()
-                .top(px(6.))
-                .right(px(8.))
-                .text_size(px(if small { 22. } else { 34. }))
+                .top(px(8.))
+                .right(px(44.))
+                .text_size(px(30.))
                 .child(SharedString::from(emoji.clone()))
         });
-        let feedback =
-            room_core::protocol::FEEDBACK.iter().find(|(v, ..)| *v == person.attrs.feedback).map(|(_, e, _)| {
-                crate::assets::emoji_fallback(div()).absolute().top(px(6.)).right(px(8.)).text_size(px(20.)).child(*e)
-            });
-        self.with_menu(div(), Pop::Person(person.identity.clone()), cx)
+        // How the connection is: shown when it isn't excellent.
+        let quality = match person.quality {
+            2 => Some(p.accent),
+            1 => Some(p.live),
+            _ => None,
+        };
+        let group = SharedString::from(format!("tile-{}", person.identity));
+        let key = format!("tm-{}", person.identity);
+        let who = person.identity.clone();
+        let menu = div()
+            .id(ElementId::Name(SharedString::from(key.clone())))
+            .absolute()
+            .top(px(6.))
+            .right(px(6.))
+            .size(px(30.))
+            .rounded(px(8.))
+            .flex()
+            .items_center()
+            .justify_center()
+            .bg(gpui_kit::black().opacity(0.62))
+            .opacity(0.)
+            .group_hover(group.clone(), |s| s.opacity(1.))
+            .child(crate::popover::anchor(key.clone()))
+            .on_click(cx.listener(move |this, _, window, cx| this.open_pop(Pop::Person(who.clone()), &key, window, cx)))
+            .child(icon("more", 16., gpui_kit::white()));
+        let pin = person.identity.clone();
+        let id = ElementId::Name(SharedString::from(format!("tile-{}", person.identity)));
+        self.with_menu(div().id(id), Pop::Person(person.identity.clone()), cx)
+            .group(group)
             .w(px(w))
             .h(px(h))
             .flex_none()
@@ -197,10 +287,17 @@ impl MeetingView {
             .bg(p.tile)
             .border_2()
             .border_color(if person.speaking { p.accent } else { p.tile_line })
+            .on_click(cx.listener(move |this, ev: &ClickEvent, _, cx| {
+                if ev.click_count() == 2 {
+                    this.toggle_pin(&pin, cx);
+                }
+            }))
             .child(face)
-            .when(self.choices.show_names || !person.mic_on, |d| d.child(plate))
-            .children(hand)
-            .children(reaction.or(feedback))
+            .child(self.badges(p, person))
+            .child(self.name_plate(p, person, w, small))
+            .children(quality.map(|c| div().absolute().right(px(8.)).bottom(px(8.)).child(icon("signal", 15., c))))
+            .child(menu)
+            .children(reaction)
     }
 
     fn gallery(&self, p: &Palette, w: f32, h: f32, cx: &Context<Self>) -> Div {
@@ -295,7 +392,10 @@ impl MeetingView {
                             .bg(gpui_kit::black().opacity(0.6))
                             .text_color(gpui_kit::white())
                             .text_size(px(12.5))
-                            .child(format!("{} is sharing", sharer.name)),
+                            .child(match &sharer.film {
+                                Some(title) => format!("Now showing: {title}"),
+                                None => format!("{}'s screen", sharer.name),
+                            }),
                     ),
             )
             .when(side_w > 0., |d| d.child(side))
@@ -319,12 +419,13 @@ impl MeetingView {
             div()
                 .id(id)
                 .absolute()
-                .top(px(h / 2. - 22.))
-                .when(left, |d| d.left(px(6.)))
-                .when(!left, |d| d.right(px(6.)))
-                .size(px(44.))
-                .rounded_full()
-                .bg(gpui_kit::black().opacity(0.55))
+                .top(px(h / 2. - 32.))
+                .when(left, |d| d.left(px(8.)))
+                .when(!left, |d| d.right(px(8.)))
+                .w(px(40.))
+                .h(px(64.))
+                .rounded(px(10.))
+                .bg(gpui_kit::rgba(0x1E1E1ED9))
                 .flex()
                 .items_center()
                 .justify_center()
@@ -351,6 +452,21 @@ impl MeetingView {
                     cx.notify();
                 })))
             })
+            .when(gallery_pages, |d| {
+                d.child(
+                    div().absolute().bottom(px(8.)).left_0().right_0().flex().justify_center().child(
+                        div()
+                            .px(px(10.))
+                            .py(px(2.))
+                            .rounded_full()
+                            .bg(gpui_kit::black().opacity(0.6))
+                            .text_size(px(12.))
+                            .text_color(p.muted)
+                            .child(format!("{} / {pages}", self.page.min(pages - 1) + 1)),
+                    ),
+                )
+            })
+            .children(self.banner_view(p, cx))
             .children(self.toasts(p, cx))
     }
 }

@@ -51,6 +51,9 @@ impl MeetingView {
         self.panel = panel;
         if let Some(tab) = panel {
             self.side_tab = tab;
+            if tab.tabbed() {
+                self.last_tab = tab;
+            }
         }
         if panel == Some(Panel::Chat) {
             self.unread.remove(&self.talking_to.clone());
@@ -154,4 +157,75 @@ pub enum Then {
     People,
     /// Show the chat, in this conversation.
     Chat(String),
+}
+
+/// A banner across the top of the stage, as the web app's (m-ui.js
+/// banner): a line of text and its buttons, for a while or until answered.
+#[derive(Clone)]
+pub struct Banner {
+    pub text: String,
+    pub actions: Vec<(&'static str, bool, BannerDo)>,
+    pub since: Instant,
+    /// How long it stays; None until a button is pressed.
+    pub lasts: Option<Duration>,
+}
+
+/// What a banner's button does.
+#[derive(Clone, PartialEq)]
+pub enum BannerDo {
+    /// Only put the banner away.
+    Close,
+    /// Go to a breakout room, or back to the main one.
+    Room(Option<i64>),
+    /// Show a panel.
+    Panel(super::Panel),
+    /// Leave the closing breakout room at once.
+    ReturnNow,
+}
+
+impl MeetingView {
+    pub fn banner(&mut self, text: String, actions: Vec<(&'static str, bool, BannerDo)>, lasts: Option<Duration>) {
+        self.banner = Some(Banner { text, actions, since: Instant::now(), lasts });
+    }
+
+    /// The banner, while it lasts.
+    pub fn banner_view(&self, p: &Palette, cx: &mut Context<Self>) -> Option<Div> {
+        let b = self.banner.as_ref().filter(|b| b.lasts.is_none_or(|l| b.since.elapsed() < l))?;
+        let buttons = b.actions.iter().enumerate().map(|(i, (label, primary, then))| {
+            let then = then.clone();
+            let el = if *primary {
+                crate::ui::primary(p, ("banner-do", i), *label, false).h(px(28.)).px(px(10.)).text_size(px(12.5))
+            } else {
+                crate::ui::ghost(p, ("banner-do", i), *label)
+            };
+            el.on_click(cx.listener(move |this, _, window, cx| {
+                this.banner = None;
+                this.banner_then(then.clone(), window, cx);
+                cx.notify();
+            }))
+        });
+        Some(
+            div().absolute().top(px(10.)).left_0().right_0().flex().justify_center().child(
+                div()
+                    .max_w(px(720.))
+                    .flex()
+                    .items_center()
+                    .gap(px(10.))
+                    .px(px(14.))
+                    .py(px(10.))
+                    .rounded(px(12.))
+                    .bg(p.surface)
+                    .border_1()
+                    .border_color(p.line)
+                    .shadow_lg()
+                    .text_size(px(14.))
+                    .child(div().min_w_0().child(b.text.clone()))
+                    .children(buttons),
+            ),
+        )
+    }
+
+    fn banner_then(&mut self, then: BannerDo, _window: &mut gpui_kit::Window, cx: &mut Context<Self>) {
+        self.room_banner_then(&then, cx);
+    }
 }

@@ -262,7 +262,14 @@ impl MeetingView {
     fn more_menu(&self, p: &Palette, cx: &mut Context<Self>) -> Div {
         let entry =
             |id: &'static str, glyph: &'static str, text: &'static str| menu_item(p, id, Some(glyph), text, false);
+        let rooms = (self.is_host() && self.meta.allowed("breakout_rooms")) || self.plan().is_some();
         menu_panel(p, Pop::More.width())
+            .when(rooms, |d| {
+                d.child(entry("more-rooms", "rooms", "Breakout rooms").on_click(cx.listener(|this, _, _, cx| {
+                    this.close_pop(cx);
+                    this.toggle_panel(super::Panel::Rooms, cx);
+                })))
+            })
             .child(entry("more-save-chat", "download", "Save chat").on_click(cx.listener(|this, _, _, cx| {
                 this.close_pop(cx);
                 this.save_chat(cx);
@@ -389,6 +396,7 @@ impl MeetingView {
             Pop::React => (self.react_menu(p, cx), Side::Above),
             Pop::More => (self.more_menu(p, cx), Side::Above),
             Pop::PeopleMore => (self.people_more_menu(p, cx), Side::Above),
+            Pop::Assign(id) => (self.assign_menu(p, id, cx), Side::Auto),
             Pop::Security => (self.security_menu(p, cx), Side::Above),
             Pop::View => (self.view_menu(p, cx), Side::Below),
             Pop::Person(id) => (self.person_menu(p, id, cx), Side::Auto),
@@ -421,6 +429,7 @@ impl Pop {
             Pop::Mic => 320.,
             Pop::More => 290.,
             Pop::PeopleMore => 370.,
+            Pop::Assign(_) => 220.,
             Pop::Share => 280.,
             Pop::Person(_) | Pop::Stage | Pop::ChatLook => 260.,
             Pop::Message(_) => 250.,
@@ -439,6 +448,7 @@ impl Pop {
             Pop::React => "react".into(),
             Pop::More => "more".into(),
             Pop::PeopleMore => "people-more".into(),
+            Pop::Assign(id) => format!("assign-{id}"),
             Pop::Security => "security".into(),
             Pop::View => "view".into(),
             Pop::Person(id) => format!("person-{id}"),

@@ -32,6 +32,13 @@ impl MeetingView {
                 if let Some(first) = ids.iter().find(|id| **id != self.me) {
                     self.last_speaker = Some(first.clone());
                 }
+                // The people who spoke lately, most recent first, kept on
+                // the gallery's first page.
+                for id in ids.iter().filter(|id| **id != self.me) {
+                    self.recent.retain(|r| r != id);
+                    self.recent.insert(0, id.clone());
+                }
+                self.recent.truncate(8);
                 for p in &mut self.people {
                     p.speaking = ids.contains(&p.identity);
                 }
@@ -43,6 +50,7 @@ impl MeetingView {
                 if self.is_host() && !was_host {
                     self.load_waiting(cx);
                 }
+                self.rooms_changed();
             }
             CallEvent::Server(msg) => self.on_server(msg, cx),
             CallEvent::Peer { topic, from, data } if topic == "reaction" => {
@@ -125,15 +133,13 @@ impl MeetingView {
             ServerMsg::MutedAll { from } => self.say(format!("{} muted everyone.", or_host(&from)), cx),
             ServerMsg::Ask { what, from } => self.open_dialog(super::dialogs::Dialog::Ask(what, from), cx),
             ServerMsg::Suspended => self.say("The host has paused everyone's video, audio and sharing.", cx),
-            ServerMsg::Broadcast { from, text } => self.say(format!("{}: {text}", or_host(&from)), cx),
+            ServerMsg::Broadcast { from, text } => {
+                self.banner(format!("{}: {text}", or_host(&from)), Vec::new(), Some(std::time::Duration::from_secs(15)))
+            }
             ServerMsg::Poll { .. } => self.say("The host started a poll. Polls are in the web app for now.", cx),
             ServerMsg::BreakoutMove { .. } => self.move_rooms(cx),
-            ServerMsg::BreakoutClosing { seconds } => {
-                self.say(format!("Breakout rooms close in {seconds} seconds."), cx)
-            }
-            ServerMsg::Help { from } => {
-                self.say(format!("{} asks for help in their breakout room.", or_host(&from)), cx)
-            }
+            ServerMsg::BreakoutClosing { seconds } => self.rooms_closing(seconds, cx),
+            ServerMsg::Help { from, room } => self.help_asked(&from, room),
             ServerMsg::Rights | ServerMsg::PollResults { .. } | ServerMsg::Other => {}
         }
     }
@@ -148,7 +154,7 @@ impl MeetingView {
     }
 
     /// Into or out of a breakout room: a new token, a new room.
-    fn move_rooms(&mut self, cx: &mut Context<Self>) {
+    pub fn move_rooms(&mut self, cx: &mut Context<Self>) {
         let (server, code) = (self.target.server.clone(), self.target.code.clone());
         if let Some(call) = self.call.take() {
             room_core::rt::spawn(async move { call.leave().await });

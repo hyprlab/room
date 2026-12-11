@@ -69,10 +69,10 @@ impl MeetingView {
     /// a theater's full screen, the chat column.
     pub fn toggle_sidebar(&mut self, cx: &mut Context<Self>) {
         let open = if self.cinema.on { self.cinema.pinned } else { self.panel.is_some() };
-        if open { self.hide_sidebar(cx) } else { self.show_panel(self.side_tab, cx) }
+        if open { self.hide_sidebar(cx) } else { self.show_panel(self.last_tab, cx) }
     }
 
-    fn hide_sidebar(&mut self, cx: &mut Context<Self>) {
+    pub fn hide_sidebar(&mut self, cx: &mut Context<Self>) {
         if self.cinema.on { self.pin_chat(false, cx) } else { self.set_panel(None, cx) }
     }
 
@@ -82,6 +82,9 @@ impl MeetingView {
         if self.cinema.on {
             // In a theater's full screen the chat column shows it, out.
             self.side_tab = panel;
+            if panel.tabbed() {
+                self.last_tab = panel;
+            }
             self.pin_chat(true, cx);
         } else {
             self.set_panel(Some(panel), cx);
@@ -182,6 +185,16 @@ impl MeetingView {
             .when(self.is_theater(), |d| d.child(chip("film", "Theater", p.accent)))
             .when(self.meta.recording(), |d| d.child(chip("record", "Recording", p.live)))
             .when(self.meta.on("locked"), |d| d.child(chip("lock", "Locked", p.ink)))
+            .children(self.my_room().map(|room| {
+                div()
+                    .px(px(9.))
+                    .py(px(3.))
+                    .rounded_full()
+                    .bg(gpui_kit::white().opacity(0.07))
+                    .text_size(px(12.))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(room.name)
+            }))
             .child(div().text_size(px(13.)).text_color(p.faint).child(self.timer()))
             .child(div().flex_1())
             .child(view)

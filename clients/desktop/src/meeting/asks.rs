@@ -19,6 +19,8 @@ pub enum Confirm {
     Act(&'static str, Value),
     /// Share my screen while someone else shares theirs.
     Share,
+    /// A host's step on the breakout rooms (rooms.rs).
+    RoomOp(Value),
 }
 
 /// What the confirm asks: its title, its text, the yes button's words.
@@ -174,6 +176,7 @@ impl MeetingView {
                             match then.clone() {
                                 Confirm::Act(action, data) => this.act(action, data, cx),
                                 Confirm::Share => this.start_share(cx),
+                                Confirm::RoomOp(data) => this.room_op(data, cx),
                             }
                         },
                     )))

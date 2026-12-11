@@ -35,17 +35,8 @@ pub enum Dialog {
     /// and who asks.
     Ask(String, String),
     Confirm(super::asks::Question),
-}
-
-#[cfg(test)]
-mod tests {
-    use super::encoded;
-
-    #[test]
-    fn a_link_carries_any_text() {
-        assert_eq!(encoded("Topic: a/b c\n"), "Topic%3A%20a%2Fb%20c%0A");
-        assert_eq!(encoded("é"), "%C3%A9");
-    }
+    /// Create breakout rooms (rooms.rs).
+    Rooms,
 }
 
 impl MeetingView {
@@ -316,11 +307,23 @@ impl MeetingView {
                     Dialog::Info => (self.topic(), 520., self.info_dialog(p, cx)),
                     Dialog::Leave => ("Leave the meeting?".into(), 420., self.leave_dialog(p, cx)),
                     Dialog::Rename(_) => ("Rename".into(), 420., self.rename_dialog(p, cx)),
+                    Dialog::Rooms => ("Create breakout rooms".into(), 560., self.rooms_dialog(p, cx)),
                     _ => ("Claim host".into(), 420., self.claim_dialog(p, cx)),
                 };
                 crate::modal::dialog(p, title, width, close.clone(), body)
             }
         };
         Some(crate::modal::layer(p, crate::chrome::inner_radius(window), &self.focus, close, card))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::encoded;
+
+    #[test]
+    fn a_link_carries_any_text() {
+        assert_eq!(encoded("Topic: a/b c\n"), "Topic%3A%20a%2Fb%20c%0A");
+        assert_eq!(encoded("é"), "%C3%A9");
     }
 }

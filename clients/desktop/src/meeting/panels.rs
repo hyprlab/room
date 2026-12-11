@@ -22,6 +22,22 @@ impl MeetingView {
     /// what waits there unseen, `on` the one showing. The caller pads its
     /// sides.
     pub fn head(&self, p: &Palette, on: Option<Panel>, cx: &mut Context<Self>) -> Div {
+        if let Some(panel) = on.filter(|o| !o.tabbed()) {
+            // Outside full screen it closes; in it, the sidebar's own
+            // buttons beside it do.
+            let close = (!self.cinema.on).then(|| {
+                icon_button(p, "panel-close", "close", 18.)
+                    .on_click(cx.listener(|this, _, _, cx| this.hide_sidebar(cx)))
+            });
+            return div()
+                .flex_none()
+                .h(px(54.))
+                .flex()
+                .items_center()
+                .justify_between()
+                .child(div().text_size(px(15.)).font_weight(FontWeight::EXTRA_BOLD).child(panel.title()))
+                .children(close);
+        }
         let waiting =
             (self.is_host() && on != Some(Panel::People) && !self.waiting.is_empty()).then_some(self.waiting.len());
         let tab = |id: &'static str, panel: Panel, text: String, badge: Option<usize>| {
@@ -245,13 +261,20 @@ impl MeetingView {
             .child(self.people_foot(p, cx))
     }
 
+    /// What a panel holds, under its head.
+    pub fn panel_body(&mut self, panel: Panel, p: &Palette, window: &mut Window, cx: &mut Context<Self>) -> Div {
+        match panel {
+            Panel::People => self.people_body(p, window, cx),
+            Panel::Chat => self.chat_body(p, window, cx),
+            Panel::Rooms => self.rooms_body(p, window, cx),
+        }
+    }
+
     /// The panel, sliding in or out: its full width drawn, as much of it
     /// showing as the slide has reached.
     pub fn panel_view(&mut self, p: &Palette, window: &mut Window, cx: &mut Context<Self>) -> Option<Div> {
-        let body = match self.panel_shown()? {
-            Panel::People => self.people_body(p, window, cx),
-            Panel::Chat => self.chat_body(p, window, cx),
-        };
+        let shown = self.panel_shown()?;
+        let body = self.panel_body(shown, p, window, cx);
         let head = self.head(p, self.panel_shown(), cx).px(px(16.));
         let body = div().size_full().flex().flex_col().child(head).child(body);
         let share = self.panel_share();

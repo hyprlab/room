@@ -102,6 +102,7 @@ impl MeetingView {
         let url = server.signal_url(config.signal_port);
         let feed = self.self_view.clone();
         self.me = entry.identity.clone();
+        self.room_name = entry.room.clone();
         self.phase = Phase::Joining;
         let keys = room_core::e2ee::Keys::new(server.clone(), code.clone());
         cx.spawn(async move |this, cx| {

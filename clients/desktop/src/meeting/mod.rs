@@ -26,6 +26,7 @@ mod panels;
 mod picker;
 mod prejoin;
 mod render;
+mod rooms;
 mod stage;
 mod theater;
 
@@ -86,6 +87,23 @@ pub enum View {
 pub enum Panel {
     People,
     Chat,
+    Rooms,
+}
+
+impl Panel {
+    /// Chat and Participants share the sidebar's segmented head; the rest
+    /// have a title and a close button, as on the web.
+    pub fn tabbed(self) -> bool {
+        matches!(self, Panel::People | Panel::Chat)
+    }
+
+    pub fn title(self) -> &'static str {
+        match self {
+            Panel::People => "Participants",
+            Panel::Chat => "Chat",
+            Panel::Rooms => "Breakout rooms",
+        }
+    }
 }
 
 /// What opens over the meeting beside the control that opened it: a
@@ -100,6 +118,8 @@ pub enum Pop {
     View,
     /// A host's More under Participants.
     PeopleMore,
+    /// Which breakout room someone goes to, by identity.
+    Assign(String),
     /// What can be done to someone, from Participants or their tile.
     Person(String),
     /// A chat message's right-click menu.
@@ -179,8 +199,10 @@ pub struct MeetingView {
     pub dialog_error: Option<String>,
     /// The search over Participants.
     pub people_search: Option<Entity<InputState>>,
-    /// The sidebar's last choice, where it opens again.
+    /// What the sidebar shows (in full screen, while it is away too).
     pub side_tab: Panel,
+    /// The last of Chat and Participants, where the Sidebar opens again.
+    pub last_tab: Panel,
     /// The open menu, and where its control is.
     pub pop: Option<(Pop, Bounds<Pixels>)>,
     /// The menu just closed, fading out.
@@ -216,7 +238,14 @@ pub struct MeetingView {
     /// How solid the chat's background is in a theater's full screen.
     pub chat_shade: Entity<SliderState>,
     pub notices: Vec<motion::Notice>,
+    /// The banner across the stage, if any (motion.rs).
+    pub banner: Option<motion::Banner>,
+    /// Breakout rooms (rooms.rs), and the media server's room I'm in.
+    pub rooms: rooms::RoomsUi,
+    pub room_name: String,
     pub last_speaker: Option<String>,
+    /// Who spoke lately, most recent first (not me).
+    pub recent: Vec<String>,
     pub hide_self: bool,
     pub hide_no_video: bool,
     /// Who I pinned, on this screen only, first first.
@@ -329,6 +358,7 @@ impl MeetingView {
             dialog_error: None,
             people_search: None,
             side_tab: Panel::Chat,
+            last_tab: Panel::Chat,
             pop: None,
             pop_leaving: None,
             panel_since: Instant::now(),
@@ -348,7 +378,11 @@ impl MeetingView {
             film_volume,
             chat_shade,
             notices: Vec::new(),
+            banner: None,
+            rooms: rooms::RoomsUi::default(),
+            room_name: String::new(),
             last_speaker: None,
+            recent: Vec::new(),
             hide_self: choices.hide_self,
             hide_no_video: choices.hide_non_video,
             pins: Vec::new(),
@@ -461,6 +495,7 @@ impl MeetingView {
                     if second {
                         this.expire();
                         this.each_second();
+                        this.rooms_second(cx);
                     }
                     if fresh || moving || second {
                         cx.notify();

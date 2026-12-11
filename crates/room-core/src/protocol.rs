@@ -140,6 +140,9 @@ pub enum ServerMsg {
     Help {
         #[serde(default)]
         from: String,
+        /// The breakout room asking, by its id.
+        #[serde(default)]
+        room: Option<i64>,
     },
     #[serde(other)]
     Other,
