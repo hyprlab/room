@@ -42,7 +42,7 @@ async fn write_part(file: &File, part: &Path, done: &AtomicU8) -> Result<String,
         "The download from room.hyprlab.co stopped. Try again.".to_owned()
     };
     let unwritable = |err: std::io::Error| format!("Room couldn't write {}: {err}", part.display());
-    let mut resp = client().get(&file.url).send().await.and_then(|r| r.error_for_status()).map_err(stopped)?;
+    let mut resp = client()?.get(&file.url).send().await.and_then(|r| r.error_for_status()).map_err(stopped)?;
     if let Some(folder) = part.parent() {
         std::fs::create_dir_all(folder).map_err(unwritable)?;
     }

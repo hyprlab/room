@@ -6,6 +6,11 @@ All notable changes to Room are documented here. The format follows
 
 ## Unreleased
 
+## [1.0.0-beta.3] — 2026-12-11
+
+### Fixed
+- Desktop app: it starts on a system with no security certificates installed, where looking for updates used to make it quit
+
 ## [1.0.0-beta.2] — 2026-12-11
 
 ### Added

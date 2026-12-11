@@ -101,7 +101,7 @@ pub async fn fetch(url: &str) -> Result<Option<Vec<u8>>, String> {
         log::warn!("updates: {url}: {err}");
         "room.hyprlab.co couldn't be reached. Check your connection and try again.".to_owned()
     };
-    let resp = client().get(url).send().await.map_err(unreachable)?;
+    let resp = client()?.get(url).send().await.map_err(unreachable)?;
     if resp.status() == reqwest::StatusCode::NOT_FOUND {
         return Ok(None);
     }
@@ -109,12 +109,18 @@ pub async fn fetch(url: &str) -> Result<Option<Vec<u8>>, String> {
     Ok(Some(resp.bytes().await.map_err(unreachable)?.to_vec()))
 }
 
-fn client() -> reqwest::Client {
+/// The client the updates come through. It fails, rather than panic as
+/// reqwest's default does, where the system has no certificates to check
+/// the site with, so a bare system still starts.
+fn client() -> Result<reqwest::Client, String> {
     reqwest::Client::builder()
         .user_agent(concat!("Room-Desktop/", env!("CARGO_PKG_VERSION")))
         .connect_timeout(Duration::from_secs(20))
         .build()
-        .unwrap_or_default()
+        .map_err(|err| {
+            log::warn!("updates: {err}");
+            "Room can't check room.hyprlab.co: this system has no certificates to check it with.".to_owned()
+        })
 }
 
 #[cfg(test)]
