@@ -3,7 +3,7 @@
  * host allows. Keyboard shortcuts are here too. */
 import { Track } from "livekit-client";
 import { M, on, emit, state, isHost, everyone } from "./m-core.js";
-import { isOn, setMic, setCam, setScreen, canShare } from "./m-media.js";
+import { isOn, setMic, setCam, setScreen, canShare, screenSoundMissing } from "./m-media.js";
 import { togglePanel, confirmBox } from "./m-ui.js";
 import { toast, toastError } from "./toast.js";
 
@@ -79,7 +79,11 @@ export function toggleShare(withAudio) {
       : Promise.reject(new Error(other.name + " is sharing. Only one person can share at a time.")))
     : Promise.resolve(true);
   return ask.then(function (yes) {
-    if (yes) return setScreen(true, withAudio);
+    if (!yes) return;
+    return setScreen(true, withAudio).then(function () {
+      var why = withAudio && screenSoundMissing();
+      if (why) toast(why);
+    });
   }).catch(function (err) {
     if (err && err.name === "NotAllowedError") return;   // the picker was cancelled
     toastError(err);

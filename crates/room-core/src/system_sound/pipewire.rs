@@ -102,7 +102,7 @@ pub fn start(source: NativeAudioSource, stop: Arc<AtomicBool>) -> Result<(), Str
     let st = stop.clone();
     std::thread::Builder::new()
         .name("room-sound-out".into())
-        .spawn(move || super::send(out, &source, &st))
+        .spawn(move || super::send(out, source, &st))
         .map_err(|e| e.to_string())?;
     std::thread::Builder::new()
         .name("room-sound-links".into())

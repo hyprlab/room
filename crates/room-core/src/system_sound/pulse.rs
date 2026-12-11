@@ -2,7 +2,6 @@
 //! its own (`parec --monitor-stream`), the streams found with `pactl`, and
 //! mixed on a clock of 10 ms.
 
-use std::borrow::Cow;
 use std::collections::HashMap;
 use std::collections::hash_map::Entry;
 use std::io::Read;
@@ -11,7 +10,6 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
-use livekit::webrtc::audio_frame::AudioFrame;
 use livekit::webrtc::audio_source::native::NativeAudioSource;
 
 use super::RATE;
@@ -124,6 +122,7 @@ fn follow(stop: Arc<AtomicBool>, mix: Arc<Mix>) {
 /// 10 ms of the mix at a time into the track, on the clock.
 fn send(stop: Arc<AtomicBool>, mix: Arc<Mix>, source: NativeAudioSource) {
     let per = RATE / 100;
+    let mut out = super::Samples::new(source);
     let started = Instant::now();
     let mut n: u64 = 0;
     while !stop.load(Ordering::Relaxed) {
@@ -131,16 +130,29 @@ fn send(stop: Arc<AtomicBool>, mix: Arc<Mix>, source: NativeAudioSource) {
         if let Some(wait) = (started + Duration::from_millis(n * 10)).checked_duration_since(Instant::now()) {
             std::thread::sleep(wait);
         }
-        let samples = mix.take(per as usize * 2);
-        let frame =
-            AudioFrame { data: Cow::Borrowed(&samples), sample_rate: RATE, num_channels: 2, samples_per_channel: per };
-        let _ = crate::rt::runtime().block_on(source.capture_frame(&frame));
+        out.push(&mix.take(per as usize * 2));
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::others;
+    use super::*;
+
+    /// Run where a PulseAudio server (or PipeWire's) has another app
+    /// playing: `cargo test -p room-core pulse -- --ignored --nocapture`.
+    #[test]
+    #[ignore = "needs a PulseAudio server with something playing"]
+    fn hears_other_apps() {
+        let found = others(&listing().expect("pactl answers"), std::process::id());
+        assert!(!found.is_empty(), "something plays");
+        let mix = Arc::new(Mix::default());
+        let children: Vec<Child> = found.iter().filter_map(|id| record(*id, mix.clone())).collect();
+        std::thread::sleep(Duration::from_millis(1500));
+        let loudest = mix.take(48_000).iter().map(|s| (*s as i32).abs()).max().unwrap_or(0);
+        children.into_iter().for_each(stop_child);
+        println!("streams {}, loudest {loudest}", found.len());
+        assert!(loudest > 100, "what plays is heard");
+    }
 
     #[test]
     fn every_stream_but_mine() {

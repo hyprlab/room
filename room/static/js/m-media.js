@@ -136,11 +136,16 @@ export function setCam(on) {
     .then(function () { media.camOn = on; emit("media"); });
 }
 
+// A screen's sound as it is, not cleaned up as a voice is, and without this
+// tab's own sound (the meeting), which would send everyone's voices back.
+var SCREEN_SOUND = { restrictOwnAudio: true, suppressLocalAudioPlayback: false,
+                     echoCancellation: false, noiseSuppression: false, autoGainControl: false };
+
 // A screen is sharp at 15 frames a second; in a theater it is something to
 // watch, so it goes at up to 60, smooth before sharp.
 export function setScreen(on, withAudio) {
   var smooth = !!state("theater");
-  var options = { audio: !!withAudio, selfBrowserSurface: "exclude", surfaceSwitching: "include", systemAudio: "include",
+  var options = { audio: withAudio ? SCREEN_SOUND : false, selfBrowserSurface: "exclude", surfaceSwitching: "include", systemAudio: "include",
                   resolution: { width: 1920, height: 1080, frameRate: smooth ? 60 : 15 }, contentHint: smooth ? "motion" : "detail" };
   var publish = publishOptions();
   if (smooth) {
@@ -149,6 +154,24 @@ export function setScreen(on, withAudio) {
   }
   return M.room.localParticipant.setScreenShareEnabled(on, options, publish)
     .then(function () { emit("media"); });
+}
+
+// Shared with its sound asked for, but the browser gave none: what this
+// browser can share. Chrome and Edge share the computer's sound on Windows
+// and ChromeOS, and a tab's sound anywhere; Firefox and Safari share none.
+export function screenSoundMissing() {
+  if (!M.room || M.room.localParticipant.getTrackPublication(Track.Source.ScreenShareAudio)) return "";
+  var ua = navigator.userAgent;
+  if (!/Chrome\//.test(ua)) {
+    return "Your screen is shared without its sound: this browser can't share sound. Chrome or Edge can, " +
+      "or the Room app.";
+  }
+  if (/Windows|CrOS/.test(ua)) {
+    return "Your screen is shared without its sound. To share it, share again and turn on Share system audio " +
+      "in the picker, or share a tab with Share tab audio on.";
+  }
+  return "Your screen is shared without its sound: here the browser shares only a tab's sound. Share a tab " +
+    "with Share tab audio on, or use the Room app to share the computer's sound.";
 }
 
 export function switchDevice(kind, deviceId) {
