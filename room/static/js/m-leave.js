@@ -1,6 +1,7 @@
 /* Leaving: a participant leaves (after asking, if they want to be asked);
- * a host can end the meeting for everyone, or hand it to someone first. */
-import { M, on, emit, act, everyone, isHost, displayName, el } from "./m-core.js";
+ * a host can end the meeting for everyone, or hand it to someone first,
+ * and the meeting's host sees End where others see Leave. */
+import { M, on, emit, act, everyone, isHost, roleOf, displayName, el } from "./m-core.js";
 import { openDialog, closeDialog } from "./dialogs.js";
 import { pref } from "./m-prefs.js";
 import { leave } from "./m-room.js";
@@ -38,7 +39,14 @@ export function askToLeave() {
   openDialog("dlg-leave");
 }
 
+// The meeting's host ends it; a co-host or anyone else leaves.
+function label() {
+  var text = roleOf(M.me) === "host" ? "End" : "Leave";
+  document.querySelectorAll("[data-leave]").forEach(function (b) { b.textContent = text; });
+}
+
 document.querySelectorAll("[data-leave]").forEach(function (b) { b.addEventListener("click", askToLeave); });
+["meta", "connected"].forEach(function (name) { on(name, label); });
 $("leave-confirm").addEventListener("click", goodbye);
 $("leave-end").addEventListener("click", function () {
   closeDialog(dialog);

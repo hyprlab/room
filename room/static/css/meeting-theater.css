@@ -1,7 +1,7 @@
 /* Theater (m-theater.js): the screen always on the stage, a marquee before
    the show, the controls over the picture (m-watch.js, m-player.js), the
-   people who are on beneath it, reactions raining down (m-rain.js), and
-   full screen with the bars out of the way. */
+   people who are on beneath it and reactions raining down (m-rain.js).
+   Full screen is meeting-cinema.css. */
 
 .mtg-theater { color: var(--accent); }
 
@@ -93,11 +93,6 @@
 }
 .rain-emoji { font-size: 18px; line-height: 1; }
 @media (prefers-reduced-motion: reduce) { .rain-drop { display: none; } }
-
-/* ————— Full screen: the bars step aside while the mouse is still ————— */
-.mtg.is-cinema { transition: grid-template-rows .3s; }
-.mtg.is-cinema.is-idle { grid-template-rows: 0 minmax(0, 1fr) 0; cursor: none; }
-.mtg.is-cinema.is-idle .mtg-top, .mtg.is-cinema.is-idle .mtg-bar { overflow: hidden; opacity: 0; pointer-events: none; }
 
 @media (max-width: 760px), (max-height: 500px) {
   .stage.is-theater.is-sharing .stage-strip .tile { width: 112px; height: 64px; }

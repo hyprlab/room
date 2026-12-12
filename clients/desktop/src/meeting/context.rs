@@ -4,7 +4,6 @@
 //! (popover.rs), like the toolbar's menus, and says only what this person
 //! may do: a host's moderation appears for hosts.
 
-use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::prelude::*;
 use gpui_kit::{
     App, Bounds, ClipboardItem, Context, Div, ElementId, MouseButton, MouseDownEvent, SharedString, Stateful, Window,
@@ -12,10 +11,10 @@ use gpui_kit::{
 };
 use serde_json::{Value, json};
 
+use super::asks::Confirm;
 use super::{EmojiFor, MeetingView, Pop, View};
 use crate::palette::Palette;
-use crate::store::update;
-use crate::ui::{menu_choice, menu_heading, menu_item, menu_panel, menu_separator, primary, text_box};
+use crate::ui::{menu_choice, menu_heading, menu_item, menu_panel, menu_separator};
 
 impl MeetingView {
     /// A right-click handler that opens `pop` at the pointer, and keeps the
@@ -38,7 +37,7 @@ impl MeetingView {
         el.on_mouse_down(MouseButton::Right, self.right_click(pop, cx))
     }
 
-    /// Opens `pop` where the menu just closed was: Rename and Add reaction
+    /// Opens `pop` where the menu just closed was: Add reaction
     /// open from a menu in its place.
     pub fn swap_pop(&mut self, pop: Pop, cx: &mut Context<Self>) {
         let at = self.pop.as_ref().map(|(_, b)| *b).or(self.pop_leaving.as_ref().map(|l| l.what.1));
@@ -107,10 +106,18 @@ impl MeetingView {
                 self.entry(p, "pm-my-rename", "Rename", cx, move |this, window, cx| this.open_rename(&me, window, cx)),
             );
         }
-        menu.child(self.hide_self_choice(p, cx))
+        menu = menu.child(self.hide_self_choice(p, cx));
+        if !self.is_host() {
+            menu =
+                menu.child(self.entry(p, "pm-claim", "Claim host", cx, |this, window, cx| this.open_claim(window, cx)));
+        }
+        menu
     }
 
-    /// What a host may do to someone else, after messaging them.
+    /// What a host may do to someone else, after messaging them, in the
+    /// web app's order (m-person.js): their microphone and camera, the
+    /// spotlight, roles, permissions, their hand; then their name, the
+    /// waiting room and removing them.
     fn host_items(&self, p: &Palette, identity: &str, cx: &Context<Self>) -> Div {
         let Some(person) = self.people.iter().find(|x| x.identity == identity) else { return div() };
         let mut menu = div().child(menu_separator(p));
@@ -124,56 +131,108 @@ impl MeetingView {
         } else {
             self.order(p, "pm-ask-video", "Ask to start video", identity, ("ask", json!({"what": "video"})), cx)
         });
+        menu = menu
+            .child(self.spotlight_items(p, identity, cx))
+            .child(self.roles(p, identity, &person.name, cx))
+            .child(self.order(
+                p,
+                "pm-allow-record",
+                "Allow to record",
+                identity,
+                ("allow", json!({"what": "record", "value": true})),
+                cx,
+            ))
+            .child(self.order(
+                p,
+                "pm-allow-share",
+                "Allow to share screen",
+                identity,
+                ("allow", json!({"what": "share", "value": true})),
+                cx,
+            ));
         if !person.attrs.hand.is_empty() {
             menu = menu.child(self.order(p, "pm-lower", "Lower hand", identity, ("lower_hands", json!({})), cx));
         }
-        let target = identity.to_owned();
-        menu.child(
-            self.entry(p, "pm-rename", "Rename", cx, move |this, window, cx| this.open_rename(&target, window, cx)),
-        )
-        .child(self.roles(p, identity, cx))
-        .child(menu_separator(p))
-        .child(self.order(p, "pm-waiting", "Put in waiting room", identity, ("to_waiting", json!({})), cx))
-        .child(menu_item(p, "pm-remove", None, "Remove", true).on_click({
-            let target = identity.to_owned();
-            cx.listener(move |this, _, _, cx| {
-                this.close_pop(cx);
-                this.act("remove", json!({"target": target}), cx);
-            })
-        }))
+        let (target, name) = (identity.to_owned(), person.name.clone());
+        menu.child(menu_separator(p))
+            .child(
+                self.entry(p, "pm-rename", "Rename", cx, move |this, window, cx| this.open_rename(&target, window, cx)),
+            )
+            .child(self.order(p, "pm-waiting", "Put in waiting room", identity, ("to_waiting", json!({})), cx))
+            .child(menu_item(p, "pm-remove", None, "Remove", true).on_click({
+                let target = identity.to_owned();
+                cx.listener(move |this, _, _, cx| {
+                    this.close_pop(cx);
+                    let data = json!({"target": target, "block": true});
+                    this.confirm(
+                        format!("Remove {name}?"),
+                        "They won't be able to rejoin this meeting.".into(),
+                        "Remove",
+                        Confirm::Act("remove", data),
+                        cx,
+                    );
+                })
+            }))
     }
 
-    /// Spotlight, and for the meeting's owner the roles.
-    fn roles(&self, p: &Palette, identity: &str, cx: &Context<Self>) -> Div {
-        let lit = self.meta.spotlight().iter().any(|s| s == identity);
-        let mut menu = div().child(if lit {
-            self.order(p, "pm-unspot", "Remove spotlight", identity, ("spotlight", json!({"mode": "clear"})), cx)
-        } else {
-            self.order(
+    /// Spotlight for everyone, or Remove spotlight; Add spotlight beside
+    /// someone already in it.
+    fn spotlight_items(&self, p: &Palette, identity: &str, cx: &Context<Self>) -> Div {
+        let lit = self.meta.spotlight();
+        if lit.iter().any(|s| s == identity) {
+            return div().child(self.order(
+                p,
+                "pm-unspot",
+                "Remove spotlight",
+                identity,
+                ("spotlight", json!({"mode": "clear"})),
+                cx,
+            ));
+        }
+        div()
+            .child(self.order(
                 p,
                 "pm-spotlight",
                 "Spotlight for everyone",
                 identity,
                 ("spotlight", json!({"mode": "replace"})),
                 cx,
-            )
-        });
-        if self.is_owner_host() && self.meta.role(identity) != "host" {
-            menu = menu.child(menu_separator(p)).child(self.order(
-                p,
-                "pm-host",
-                "Make host",
-                identity,
-                ("role", json!({"role": "host"})),
-                cx,
-            ));
-            menu = menu.child(if self.meta.role(identity) == "cohost" {
+            ))
+            .when(!lit.is_empty(), |d| {
+                d.child(self.order(
+                    p,
+                    "pm-spot-add",
+                    "Add spotlight",
+                    identity,
+                    ("spotlight", json!({"mode": "add"})),
+                    cx,
+                ))
+            })
+    }
+
+    /// For the meeting's owner: Make host (after asking) and co-host.
+    fn roles(&self, p: &Palette, identity: &str, name: &str, cx: &Context<Self>) -> Div {
+        if !self.is_owner_host() {
+            return div();
+        }
+        let (target, name) = (identity.to_owned(), name.to_owned());
+        div()
+            .child(menu_item(p, "pm-host", None, "Make host", false).on_click(cx.listener(move |this, _, _, cx| {
+                this.close_pop(cx);
+                let data = json!({"target": target, "role": "host"});
+                this.confirm(
+                    format!("Make {name} the host?"),
+                    "You will become a co-host.".into(),
+                    "Make host",
+                    Confirm::Act("role", data),
+                    cx,
+                );
+            })))
+            .child(if self.meta.role(identity) == "cohost" {
                 self.order(p, "pm-uncohost", "Withdraw co-host", identity, ("role", json!({"role": "attendee"})), cx)
             } else {
                 self.order(p, "pm-cohost", "Make co-host", identity, ("role", json!({"role": "cohost"})), cx)
-            });
-        }
-        menu
+            })
     }
 
     /// Someone's menu: pin or unpin them, then for me my own controls, for
@@ -190,14 +249,15 @@ impl MeetingView {
             move |this, _, cx| this.toggle_pin(&who, cx),
         ));
         if person.local {
-            let spot = self.is_host().then(|| self.roles(p, identity, cx));
-            return menu.child(self.my_items(p, cx)).children(spot.map(|s| div().child(menu_separator(p)).child(s)));
+            return menu.child(self.my_items(p, cx));
         }
         let (target, name) = (identity.to_owned(), person.name.clone());
+        // A co-host leaves the host alone; the owner may do anything.
+        let moderates = self.is_host() && (self.meta.role(identity) != "host" || self.is_owner_host());
         menu.child(self.entry(p, "pm-private", "Message privately", cx, move |this, window, cx| {
             this.start_private(&target, &name, window, cx)
         }))
-        .when(self.is_host(), |d| d.child(self.host_items(p, identity, cx)))
+        .when(moderates, |d| d.child(self.host_items(p, identity, cx)))
     }
 
     /// A chat message's menu: reply, react with any emoji, copy, message
@@ -250,9 +310,7 @@ impl MeetingView {
     fn hide_self_choice(&self, p: &Palette, cx: &Context<Self>) -> Stateful<Div> {
         let hide = self.hide_self;
         menu_choice(p, "hide-self", "Hide self view", hide).on_click(cx.listener(move |this, _, _, cx| {
-            this.hide_self = !hide;
-            update(cx, |s| s.prefs.hide_self = !hide);
-            this.want_cameras();
+            this.set_pref("hide_self", json!(!hide), cx);
             this.close_pop(cx);
         }))
     }
@@ -263,9 +321,7 @@ impl MeetingView {
         div().child(self.hide_self_choice(p, cx)).child(
             menu_choice(p, "hide-novideo", "Hide non-video participants", hide_no_video).on_click(cx.listener(
                 move |this, _, _, cx| {
-                    this.hide_no_video = !hide_no_video;
-                    update(cx, |s| s.prefs.hide_no_video = !hide_no_video);
-                    this.want_cameras();
+                    this.set_pref("hide_non_video", json!(!hide_no_video), cx);
                     this.close_pop(cx);
                 },
             )),
@@ -320,53 +376,12 @@ impl MeetingView {
                 self.entry(p, "sm-quality", "Picture quality", cx, |this, _, cx| this.swap_pop(Pop::Quality, cx)),
             ));
         }
-        self.is_host().then(|| {
+        // Whoever may share, as on the web: hosts, or everyone when the host allows.
+        let may = self.is_host() || self.meta.state.get("share").and_then(|v| v.as_str()) != Some("host");
+        may.then(|| {
             div()
                 .child(self.entry(p, "sm-film", "Play a video file", cx, |this, _, cx| this.pick_film(cx)))
                 .child(self.entry(p, "sm-share", "Share screen", cx, |this, _, cx| this.toggle_share(cx)))
         })
-    }
-
-    /// Opens the box to rename `identity` where the menu was.
-    fn open_rename(&mut self, identity: &str, window: &mut Window, cx: &mut Context<Self>) {
-        let name = self.people.iter().find(|x| x.identity == identity).map(|x| x.name.clone()).unwrap_or_default();
-        let input = cx.new(|cx| InputState::new(window, cx).default_value(name));
-        self.pop_sub = Some(cx.subscribe_in(&input, window, |this, _, ev: &InputEvent, _, cx| {
-            if let InputEvent::PressEnter { .. } = ev {
-                this.save_rename(cx);
-            }
-        }));
-        input.update(cx, |i, cx| i.focus(window, cx));
-        self.rename_input = Some(input);
-        self.swap_pop(Pop::Rename(identity.to_owned()), cx);
-    }
-
-    fn save_rename(&mut self, cx: &mut Context<Self>) {
-        let Some((Pop::Rename(identity), _)) = self.pop.clone() else { return };
-        let Some(input) = &self.rename_input else { return };
-        let name = input.read(cx).value().trim().to_owned();
-        if name.is_empty() {
-            return self.say("Names can't be empty.", cx);
-        }
-        let data = if identity == self.me { json!({"name": name}) } else { json!({"name": name, "target": identity}) };
-        self.act("rename", data, cx);
-        self.close_pop(cx);
-    }
-
-    /// The rename box.
-    pub fn rename_menu(&self, p: &Palette, cx: &Context<Self>) -> Div {
-        let Some(input) = &self.rename_input else { return menu_panel(p, 300.) };
-        menu_panel(p, 300.)
-            .p(px(12.))
-            .gap(px(10.))
-            .child(menu_heading(p, "Rename").px_0())
-            .child(text_box(p, input))
-            .child(
-                div().flex().justify_end().child(
-                    primary(p, "rename-save", "Save", false)
-                        .h(px(34.))
-                        .on_click(cx.listener(|this, _, _, cx| this.save_rename(cx))),
-                ),
-            )
     }
 }

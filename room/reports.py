@@ -13,13 +13,13 @@ from flask_login import current_user, login_required
 from sqlalchemy import func
 
 from . import polls, sessions
-from .main import bp, render_page
+from .main import bp, in_progress, render_page
 from .meeting_models import Attendee, Meeting, MeetingSession, Poll, Recording
 from .models import User, db, utcnow
 from .security import admin_required
 
 
-def _session(session_id: int) -> MeetingSession:
+def own_session(session_id: int) -> MeetingSession:
     """A session of the account's own meeting; an admin sees every one."""
     live = db.session.get(MeetingSession, session_id)
     if live is None or (live.meeting.host_id != current_user.id and not current_user.is_admin):
@@ -36,7 +36,7 @@ def attendance(live: MeetingSession) -> list[Attendee]:
 @bp.route("/reports/<int:session_id>")
 @login_required
 def report(session_id):
-    live = _session(session_id)
+    live = own_session(session_id)
     polls_run = live.meeting.polls.filter(Poll.session_id == live.id).order_by(Poll.id)
     return render_page(
         "report.html",
@@ -52,7 +52,7 @@ def report(session_id):
 @bp.route("/reports/<int:session_id>/attendance.csv")
 @login_required
 def attendance_csv(session_id):
-    live = _session(session_id)
+    live = own_session(session_id)
     out = io.StringIO()
     writer = csv.writer(out)
     writer.writerow(["Name", "Account", "Role", "First joined (UTC)", "Left (UTC)", "Minutes"])
@@ -97,16 +97,10 @@ def totals() -> dict:
     }
 
 
-def live_now() -> list[tuple[MeetingSession, int]]:
-    """The meetings running, newest first, with how many people are in each."""
-    live = MeetingSession.query.filter(MeetingSession.ended_at.is_(None))
-    return [(s, s.present().count()) for s in live.order_by(MeetingSession.started_at.desc())]
-
-
 @bp.route("/dashboard")
 @admin_required
 def dashboard():
-    return render_page("dashboard.html", "dashboard", live=live_now(), totals=totals())
+    return render_page("dashboard.html", "dashboard", live=in_progress(), totals=totals())
 
 
 @bp.post("/dashboard/sessions/<int:session_id>/end")

@@ -5,4 +5,4 @@
 # section shows, and the server's __version__ file that check.sh finds the
 # package by.
 # shellcheck disable=SC2034
-PARTS=(Cargo.toml Cargo.lock rustfmt.toml .cargo vendor crates clients/desktop tools/check.sh room/__init__.py)
+PARTS=(Cargo.toml Cargo.lock rustfmt.toml .cargo vendor crates clients/desktop tools/check.sh room/__init__.py CHANGELOG.md)

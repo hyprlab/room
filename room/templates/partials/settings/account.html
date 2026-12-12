@@ -1,6 +1,7 @@
+{% from "partials/avatar.html" import avatar %}
       <p class="setting-label">Profile</p>
       <div class="avatar-row">
-        <span class="avatar avatar--lg" id="acct-avatar">{% if current_user.avatar %}<img src="/avatars/{{ current_user.avatar }}" alt="">{% else %}{{ current_user.display_name[0]|upper }}{% endif %}</span>
+        {{ avatar(current_user, "avatar--lg", "acct-avatar") }}
         <div class="avatar-tools">
           <label class="btn btn--ghost btn--xs">{{ icon("upload") }} Upload a picture
             <input type="file" id="acct-avatar-file" accept="image/png,image/jpeg,image/webp" hidden></label>
@@ -35,4 +36,10 @@
         <p class="form-error" id="pw-error" hidden></p>
         <button class="btn btn--primary" type="submit">Update password</button>
       </form>
-      <p class="hint account-meta">Signed in as <strong>{{ current_user.username }}</strong>{% if current_user.is_admin %} <span class="chip">admin</span>{% endif %} · member since {{ current_user.created_at.strftime('%B %Y') }}</p>
+      <div class="account-foot">
+        <p class="hint account-meta">Signed in as <strong>{{ current_user.username }}</strong>{% if current_user.is_admin %} <span class="chip">Admin</span>{% endif %} · member since {{ current_user.created_at.strftime('%B %Y') }}</p>
+        <form method="post" action="{{ url_for('auth.logout') }}">
+          <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+          <button class="btn btn--ghost">Sign out</button>
+        </form>
+      </div>

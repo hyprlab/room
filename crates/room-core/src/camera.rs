@@ -151,6 +151,8 @@ impl Runner {
             let height = ((i420.height() * SD_WIDTH / i420.width()) & !1).max(2);
             i420 = i420.scale(SD_WIDTH as i32, height as i32);
         }
+        // What's behind me, blurred or replaced, and the low-light lift.
+        let mut i420 = crate::background::process(i420);
         self.preview.put_i420(&mut i420, TILE_WIDTH, self.mirror.load(Ordering::Relaxed));
         let frame = VideoFrame {
             rotation: VideoRotation::VideoRotation0,

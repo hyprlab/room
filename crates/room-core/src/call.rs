@@ -33,6 +33,7 @@ use crate::film::Film;
 use crate::frames::{Feed, SCREEN_WIDTH, TILE_WIDTH};
 use crate::protocol::{Attrs, Meta, ServerMsg};
 use crate::screen::Share;
+use crate::system_sound::SystemSound;
 
 /// Someone in the room as the window draws them.
 #[derive(Clone)]
@@ -96,8 +97,13 @@ pub struct Call {
     mic: Mutex<Option<LocalTrackPublication>>,
     camera: Mutex<Option<(Camera, LocalTrackPublication)>>,
     share: Mutex<Option<(Share, LocalTrackPublication)>>,
+    /// The computer's sound beside my shared screen, when I share it.
+    share_sound: Mutex<Option<(SystemSound, LocalTrackPublication)>>,
     film: Mutex<Option<Playing>>,
-    screen_quality: Mutex<VideoQuality>,
+    /// The copy of a screen or film I chose to receive; None is Auto.
+    screen_quality: Mutex<Option<VideoQuality>>,
+    /// How much my film may send.
+    film_quality: Mutex<FilmQuality>,
     /// Others' screens' sound (their films'), by track sid, played at the
     /// film volume.
     heard: Mutex<HashMap<String, RemoteAudioTrack>>,
@@ -151,8 +157,10 @@ pub async fn connect(
         mic: Mutex::default(),
         camera: Mutex::default(),
         share: Mutex::default(),
+        share_sound: Mutex::default(),
         film: Mutex::default(),
-        screen_quality: Mutex::new(VideoQuality::High),
+        screen_quality: Mutex::new(None),
+        film_quality: Mutex::new(FilmQuality::High),
         heard: Mutex::default(),
         film_volume: Mutex::new(1.),
         speakers: Mutex::default(),
@@ -185,7 +193,7 @@ impl Call {
                 let widest = if screen { SCREEN_WIDTH } else { TILE_WIDTH };
                 if screen {
                     let _runtime = crate::rt::runtime().enter();
-                    publication.set_video_quality(*self.screen_quality.lock());
+                    publication.set_video_quality(self.screen_quality.lock().unwrap_or(VideoQuality::High));
                 }
                 self.watch(publication.sid().to_string(), track, widest);
                 Some(CallEvent::People)
@@ -442,13 +450,20 @@ impl Call {
         }
     }
 
+    /// My own shared screen's picture, which a recording shows.
+    pub fn my_screen(&self) -> Option<Arc<Feed>> {
+        self.share.lock().as_ref().map(|(s, _)| s.picture.clone())
+    }
+
     pub fn sharing(&self) -> bool {
         self.share.lock().is_some()
     }
 
     /// A screen, sharp at 15 frames a second; in a theater (`smooth`), at
-    /// up to 60, as something to watch.
-    pub async fn start_share(self: &Arc<Self>, smooth: bool) -> Result<(), String> {
+    /// up to 60, as something to watch; with `sound`, the computer's sound
+    /// but the meeting's own (system_sound.rs).
+    pub async fn start_share(self: &Arc<Self>, smooth: bool, sound: bool) -> Result<(), String> {
+        let sound = if sound { Some(crate::system_sound::start()?) } else { None };
         self.stop_film().await;
         let fps = if smooth { 60 } else { 15 };
         let share = crate::screen::start(fps);
@@ -465,6 +480,19 @@ impl Call {
         let local = self.room.local_participant();
         let publication = local.publish_track(LocalTrack::Video(track), options).await.map_err(said)?;
         *self.share.lock() = Some((share, publication));
+        if let Some(sound) = sound {
+            let track =
+                LocalAudioTrack::create_audio_track("screen-sound", RtcAudioSource::Native(sound.source.clone()));
+            let options = TrackPublishOptions {
+                source: TrackSource::ScreenshareAudio,
+                dtx: false,
+                red: false,
+                audio_encoding: Some(AudioEncoding { max_bitrate: 128_000 }),
+                ..Default::default()
+            };
+            let publication = local.publish_track(LocalTrack::Audio(track), options).await.map_err(said)?;
+            *self.share_sound.lock() = Some((sound, publication));
+        }
         let call = self.clone();
         tokio::spawn(async move {
             while call.sharing() {
@@ -486,6 +514,11 @@ impl Call {
             drop(share);
             let _ = self.room.local_participant().unpublish_track(&publication.sid()).await;
         }
+        let sound = self.share_sound.lock().take();
+        if let Some((sound, publication)) = sound {
+            drop(sound);
+            let _ = self.room.local_participant().unpublish_track(&publication.sid()).await;
+        }
         let _ = self.tx.send(CallEvent::People);
     }
 
@@ -502,18 +535,7 @@ impl Call {
         self.stop_film().await;
         let local = self.room.local_participant();
         let name = format!("film:{}", film.title);
-        let (w, h) = film.size;
-        let picture = LocalVideoTrack::create_video_track(&name, RtcVideoSource::Native(film.video.clone()));
-        let options = TrackPublishOptions {
-            source: TrackSource::Screenshare,
-            simulcast: true,
-            simulcast_layers: Some(film_layers(w.min(h))),
-            video_codec: VideoCodec::VP8,
-            video_encoding: Some(VideoEncoding { max_bitrate: film_bitrate(w, h), max_framerate: 60.0 }),
-            degradation_preference: Some(DegradationPreference::MaintainFramerate),
-            ..Default::default()
-        };
-        let picture = local.publish_track(LocalTrack::Video(picture), options).await.map_err(said)?;
+        let picture = self.publish_picture(&film).await?;
         let sound = if film.info.sound {
             let track = LocalAudioTrack::create_audio_track(&name, RtcAudioSource::Native(film.audio.clone()));
             let options = TrackPublishOptions {
@@ -534,6 +556,46 @@ impl Call {
         Ok(())
     }
 
+    /// A film's picture, published at the stream quality chosen.
+    async fn publish_picture(&self, film: &Film) -> Result<LocalTrackPublication, String> {
+        let local = self.room.local_participant();
+        let name = format!("film:{}", film.title);
+        let (w, h) = film.size;
+        let quality = *self.film_quality.lock();
+        let picture = LocalVideoTrack::create_video_track(&name, RtcVideoSource::Native(film.video.clone()));
+        let options = TrackPublishOptions {
+            source: TrackSource::Screenshare,
+            simulcast: true,
+            simulcast_layers: Some(film_layers(w.min(h))),
+            video_codec: VideoCodec::VP8,
+            video_encoding: Some(VideoEncoding { max_bitrate: film_bitrate_at(w, h, quality), max_framerate: 60.0 }),
+            degradation_preference: Some(DegradationPreference::MaintainFramerate),
+            ..Default::default()
+        };
+        local.publish_track(LocalTrack::Video(picture), options).await.map_err(said)
+    }
+
+    pub fn film_quality(&self) -> FilmQuality {
+        *self.film_quality.lock()
+    }
+
+    /// Another stream quality: the picture goes out again at it, as the
+    /// web app republishes it. Answers the new bitrate.
+    pub async fn set_film_quality(&self, quality: FilmQuality) -> Result<u64, String> {
+        *self.film_quality.lock() = quality;
+        let Some(film) = self.film() else { return Ok(0) };
+        let old = self.film.lock().as_ref().map(|p| p.picture.sid());
+        if let Some(sid) = old {
+            let _ = self.room.local_participant().unpublish_track(&sid).await;
+        }
+        let picture = self.publish_picture(&film).await?;
+        if let Some(playing) = self.film.lock().as_mut() {
+            playing.picture = picture;
+        }
+        let _ = self.tx.send(CallEvent::People);
+        Ok(film_bitrate_at(film.size.0, film.size.1, quality))
+    }
+
     pub async fn stop_film(&self) {
         let taken = self.film.lock().take();
         let Some(playing) = taken else { return };
@@ -545,10 +607,11 @@ impl Call {
         let _ = self.tx.send(CallEvent::People);
     }
 
-    /// The largest copy of others' screens to receive: High, or a smaller
-    /// one on a slow connection, as the web app's quality menu chooses.
-    pub fn set_screen_quality(&self, quality: VideoQuality) {
-        *self.screen_quality.lock() = quality;
+    /// The copy of shared screens and films to receive: one of their
+    /// layers, or None for Auto (the best the connection takes).
+    pub fn set_screen_quality(&self, choice: Option<VideoQuality>) {
+        *self.screen_quality.lock() = choice;
+        let quality = choice.unwrap_or(VideoQuality::High);
         let _runtime = crate::rt::runtime().enter();
         for p in self.room.remote_participants().values() {
             for publication in p.track_publications().values() {
@@ -559,8 +622,20 @@ impl Call {
         }
     }
 
-    pub fn screen_quality(&self) -> VideoQuality {
+    pub fn screen_quality(&self) -> Option<VideoQuality> {
         *self.screen_quality.lock()
+    }
+
+    /// The copies `who`'s shared screen or film comes in, largest first,
+    /// as (quality, width, height, bits a second).
+    pub fn screen_layers(&self, who: &str) -> Vec<(VideoQuality, u32, u32, u32)> {
+        let Some(person) = self.room.remote_participants().values().find(|p| p.identity().as_str() == who).cloned()
+        else {
+            return Vec::new();
+        };
+        let publications = person.track_publications();
+        let screen = publications.values().find(|p| p.source() == TrackSource::Screenshare);
+        screen.map(|p| p.layers()).unwrap_or_default()
     }
 
     /// The volume of films, 0 to 1, apart from people's voices: everyone
@@ -582,6 +657,18 @@ impl Call {
     // ———— messages, devices, leaving ————
 
     /// A message to the other apps in the room on `topic` (reactions...).
+    /// A message on `topic` to only the people named, as the web app's
+    /// publishData with destinationIdentities (a whiteboard for a newcomer).
+    pub async fn send_peer_to(&self, topic: &str, data: &Value, to: &[String]) {
+        let packet = DataPacket {
+            payload: serde_json::to_vec(data).unwrap_or_default(),
+            topic: Some(topic.to_owned()),
+            reliable: true,
+            destination_identities: to.iter().map(|id| ParticipantIdentity(id.clone())).collect(),
+        };
+        let _ = self.room.local_participant().publish_data(packet).await;
+    }
+
     pub async fn send_peer(&self, topic: &str, data: &Value, reliable: bool) {
         let packet = DataPacket {
             payload: serde_json::to_vec(data).unwrap_or_default(),
@@ -644,7 +731,40 @@ pub fn film_title(name: &str) -> Option<String> {
 /// The top copy's bitrate: about 0.08 bits a pixel at 60 frames a second,
 /// as the web app's "High".
 pub fn film_bitrate(w: u32, h: u32) -> u64 {
-    ((w as f64 * h as f64 * 60. * 0.08) as u64).clamp(1_500_000, 25_000_000)
+    film_bitrate_at(w, h, FilmQuality::High)
+}
+
+/// How much a film may send, as the web app's stream quality (m-film.js
+/// QUALITIES): bits per pixel per frame at 60 frames a second.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum FilmQuality {
+    Maximum,
+    High,
+    Standard,
+}
+
+impl FilmQuality {
+    pub const ALL: [FilmQuality; 3] = [FilmQuality::Maximum, FilmQuality::High, FilmQuality::Standard];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            FilmQuality::Maximum => "Maximum",
+            FilmQuality::High => "High",
+            FilmQuality::Standard => "Standard",
+        }
+    }
+
+    fn per_pixel(self) -> f64 {
+        match self {
+            FilmQuality::Maximum => 0.12,
+            FilmQuality::High => 0.08,
+            FilmQuality::Standard => 0.045,
+        }
+    }
+}
+
+pub fn film_bitrate_at(w: u32, h: u32, quality: FilmQuality) -> u64 {
+    ((w as f64 * h as f64 * 60. * quality.per_pixel()) as u64).clamp(1_500_000, 25_000_000)
 }
 
 /// The smaller copies for slower connections, by the picture's short side.

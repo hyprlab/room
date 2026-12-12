@@ -5,10 +5,7 @@
 use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::prelude::*;
-use gpui_kit::{
-    ClickEvent, Div, ElementId, Entity, FontWeight, Hsla, SharedString, Stateful, Svg, Window, div, hsla, px, relative,
-    svg,
-};
+use gpui_kit::{Div, ElementId, Entity, FontWeight, Hsla, SharedString, Stateful, Svg, div, hsla, px, relative, svg};
 
 use crate::palette::Palette;
 
@@ -51,11 +48,6 @@ pub fn marked(p: &Palette, row: Stateful<Div>, on: bool) -> Div {
     div().relative().child(row).when(on, |d| {
         d.child(div().absolute().left(px(-8.)).top(px(10.)).w(px(3.)).h(px(18.)).rounded(px(2.)).bg(p.accent))
     })
-}
-
-/// The app's icon, as the desktop shows it.
-pub fn mark(size: f32) -> gpui_kit::Img {
-    gpui_kit::img("img/icon-512.png").size(px(size)).flex_none()
 }
 
 pub fn initials(name: &str) -> String {
@@ -105,11 +97,6 @@ pub fn tip(el: Stateful<Div>, text: impl Into<SharedString>) -> Stateful<Div> {
     el.tooltip(move |window, cx| Tooltip::new(text.clone()).build(window, cx))
 }
 
-/// A control the desktop app doesn't have yet, with a tooltip saying so.
-pub fn unbuilt(el: Stateful<Div>) -> Stateful<Div> {
-    el.opacity(0.55).tooltip(|window, cx| Tooltip::new("Not in the desktop app yet").build(window, cx))
-}
-
 pub fn text_box(p: &Palette, input: &Entity<InputState>) -> Input {
     Styled::h(Input::new(input), px(44.)).px(px(14.)).bg(p.field).rounded(px(10.)).text_size(px(15.))
 }
@@ -139,6 +126,54 @@ pub fn primary(p: &Palette, id: impl Into<ElementId>, text: impl Into<SharedStri
         // Left out when empty, for a caller that adds an icon and its own
         // label: an empty first child would push them over by the gap.
         .when(!text.is_empty(), |d| d.child(text))
+}
+
+/// A button for what can't be taken back lightly, as the web app's
+/// .btn--danger: red text in a faint red outline.
+pub fn danger(p: &Palette, id: impl Into<ElementId>, text: impl Into<SharedString>) -> Stateful<Div> {
+    let red = p.danger;
+    div()
+        .id(id)
+        .h(px(42.))
+        .px(px(18.))
+        .rounded(px(10.))
+        .border_1()
+        .border_color(red.opacity(0.35))
+        .text_color(red)
+        .font_weight(FontWeight::BOLD)
+        .text_size(px(14.5))
+        .flex()
+        .items_center()
+        .justify_center()
+        .hover(move |s| s.bg(red.opacity(0.1)).border_color(red))
+        .child(text.into())
+}
+
+/// A checkbox with its words, as the web app's .check: a small box,
+/// yellow and ticked when on.
+pub fn checkbox(p: &Palette, id: impl Into<ElementId>, text: impl Into<SharedString>, on: bool) -> Stateful<Div> {
+    let mark = div()
+        .size(px(15.))
+        .flex_none()
+        .rounded(px(3.))
+        .border_1()
+        .border_color(if on { p.accent } else { p.muted })
+        .when(on, |d| d.bg(p.accent))
+        .flex()
+        .items_center()
+        .justify_center()
+        .when(on, |d| d.child(icon("tick", 12., p.accent_ink)));
+    div()
+        .id(id)
+        .flex()
+        .items_center()
+        .gap(px(9.))
+        .py(px(4.))
+        .text_size(px(14.))
+        .text_color(p.muted)
+        .cursor_pointer()
+        .child(mark)
+        .child(text.into())
 }
 
 /// A small outlined button, as list rows have.
@@ -211,36 +246,6 @@ pub fn menu_heading(p: &Palette, text: impl Into<SharedString>) -> Div {
 /// arrow joins it seamlessly; the shadow sets it apart.
 pub fn menu_panel(p: &Palette, width: f32) -> Div {
     div().w(px(width)).p(px(6.)).rounded(px(14.)).bg(p.surface).shadow_lg().text_color(p.ink).flex().flex_col()
-}
-
-/// A row with a switch, which `toggle` turns over.
-pub fn switch(
-    p: &Palette,
-    id: impl Into<ElementId>,
-    text: impl Into<SharedString>,
-    on: bool,
-    toggle: impl Fn(&ClickEvent, &mut Window, &mut gpui_kit::App) + 'static,
-) -> Stateful<Div> {
-    let knob = div().size(px(16.)).rounded_full().bg(if on { p.accent_ink } else { gpui_kit::white() });
-    let track = div()
-        .w(px(34.))
-        .h(px(20.))
-        .flex_none()
-        .rounded_full()
-        .p(px(2.))
-        .flex()
-        .when(on, |d| d.justify_end().bg(p.accent))
-        .when(!on, |d| d.bg(p.line_strong))
-        .child(knob);
-    div()
-        .id(id)
-        .flex()
-        .items_center()
-        .gap(px(12.))
-        .py(px(6.))
-        .on_click(toggle)
-        .child(track)
-        .child(div().text_size(px(14.)).font_weight(FontWeight::MEDIUM).child(text.into()))
 }
 
 /// A red line saying what went wrong.
@@ -373,7 +378,8 @@ pub fn check(p: &Palette, id: impl Into<ElementId>, text: impl Into<SharedString
         .text_size(px(14.5))
         .text_color(p.muted)
         .child(tick)
-        .child(text.into())
+        // A long label wraps beside the box, as the web's does.
+        .child(div().flex_1().min_w_0().child(text.into()))
 }
 
 /// A drop-down's box, as a field: what is chosen, and the arrow. `key`
@@ -396,6 +402,20 @@ pub fn select_box(p: &Palette, key: &str, text: impl Into<SharedString>, open: b
         .text_size(px(14.5))
         .child(div().truncate().child(text.into()))
         .child(icon(if open { "chevron-up" } else { "chevron-down" }, 16., p.muted))
+}
+
+/// A small upper-case pill, as the web app's `.chip`: Live, and so on.
+pub fn chip(p: &Palette, text: impl Into<SharedString>) -> Div {
+    let text: SharedString = text.into();
+    div()
+        .px(px(7.))
+        .py(px(1.))
+        .rounded_full()
+        .bg(p.accent)
+        .text_color(p.accent_ink)
+        .text_size(px(10.5))
+        .font_weight(FontWeight::BOLD)
+        .child(text.to_uppercase())
 }
 
 /// A heading over a group of settings (`.setting-label`).

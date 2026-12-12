@@ -1,8 +1,8 @@
 /* What happens around the stage: the top bar (timer, recording, lock,
  * breakout room name, reconnecting), the view menu, full screen, picture in
  * picture, who is speaking, and tiles going when people leave. */
-import { M, on, emit, state, everyone, isHost } from "./m-core.js";
-import { pref, setPref } from "./m-prefs.js";
+import { M, on, emit, state, everyone } from "./m-core.js";
+import { pref, togglePref } from "./m-prefs.js";
 import { dropTile, speaking, refresh } from "./m-tiles.js";
 import { heard, featured } from "./m-order.js";
 import { schedule, setView } from "./m-layout.js";
@@ -52,14 +52,9 @@ on("gone", function () { clearInterval(timer); });
 on("reconnecting", function (yes) { $("mtg-reconnecting").hidden = !yes; });
 on("left", function (e) { if (e.participant) dropTile(e.participant.identity); });
 
-// The host's choices: a chime as people come and go, the count of people.
+// The host's choice: a chime as people come and go.
 on("joined", function () { if (state("sound_on_join")) joinSound(); });
 on("left", function () { if (state("sound_on_join")) leaveSound(); });
-function count() {
-  var badge = document.querySelector("#btn-people .tbtn-badge");
-  if (badge && state("show_count") === false && !isHost()) badge.hidden = true;
-}
-["meta", "joined", "left", "connected"].forEach(function (name) { on(name, count); });
 on("moving", function () {
   Array.from(document.querySelectorAll(".tile")).forEach(function (t) { if (t.dataset.id !== M.me) dropTile(t.dataset.id); });
 });
@@ -91,7 +86,7 @@ function syncViewMenu() {
 }
 
 // Choosing in the view menu closes it (menus.js leaves a menu open for clicks inside).
-function closeViewMenu() {
+export function closeViewMenu() {
   var menu = document.querySelector(".mtg-viewmenu");
   menu.classList.remove("is-open");
   menu.querySelector(".menupop").hidden = true;
@@ -101,12 +96,10 @@ function closeViewMenu() {
 document.querySelectorAll(".menuopt[data-view]").forEach(function (b) {
   b.addEventListener("click", function () { setView(b.dataset.view); closeViewMenu(); });
 });
-$("opt-hide-self").addEventListener("click", function () { setPref("hide_self", !pref("hide_self")); syncViewMenu(); });
-$("opt-hide-novideo").addEventListener("click", function () {
-  setPref("hide_non_video", !pref("hide_non_video"));
-  syncViewMenu();
-});
+$("opt-hide-self").addEventListener("click", function () { togglePref("hide_self"); });
+$("opt-hide-novideo").addEventListener("click", function () { togglePref("hide_non_video"); });
 on("view", syncViewMenu);
+on("prefs", syncViewMenu);   // the person's and the stage's menus change them too
 
 // ———— full screen and picture in picture ————
 

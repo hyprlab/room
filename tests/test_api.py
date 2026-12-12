@@ -1,32 +1,7 @@
 """The apps' API: the session's CSRF token, signing in and out with JSON,
 and the portal's lists."""
 
-import pytest
-
 from room.models import set_setting
-
-
-@pytest.fixture()
-def app_client(app):
-    """A client that talks only JSON, the way the desktop app does: hello
-    first for the CSRF token, then every POST carries it."""
-    client = app.test_client()
-
-    class Api:
-        csrf = ""
-
-        def get(self, url):
-            return client.get(url, headers={"Accept": "application/json"})
-
-        def post(self, url, body=None):
-            return client.post(url, json=body or {}, headers={"X-CSRF": self.csrf})
-
-        def hello(self):
-            data = self.get("/api/v1/hello").get_json()
-            self.csrf = data["csrf"]
-            return data
-
-    return Api()
 
 
 def test_hello_before_setup_says_so(app_client):
@@ -92,13 +67,6 @@ def test_signing_up_when_closed_or_checked_in_a_browser(app, app_client, admin):
     assert resp.status_code == 403 and "website" in resp.get_json()["error"]
 
 
-@pytest.fixture()
-def signed_in(app_client, admin):
-    app_client.hello()
-    app_client.post("/api/v1/sign-in", {"email": "admin@example.com", "password": "password1"})
-    return app_client
-
-
 def test_home_lists_what_the_web_home_shows(signed_in):
     signed_in.post("/meetings", {"topic": "Office hours", "anytime": True})
     signed_in.post("/meetings", {"topic": "Planning", "start": "2099-01-01T09:00"})
@@ -115,6 +83,7 @@ def test_the_meetings_tabs(signed_in, host, lk):
     assert signed_in.get("/api/v1/meetings?tab=anytime").get_json() == {"meetings": []}
     personal = signed_in.get("/api/v1/meetings?tab=personal").get_json()["meetings"]
     assert personal[0]["kind"] == "personal"
+    assert signed_in.get("/api/v1/meetings?tab=personal").get_json()["hostKey"]
     host.do("end")
     sessions = signed_in.get("/api/v1/meetings?tab=previous").get_json()["sessions"]
     assert sessions[0]["topic"] == "Standup" and sessions[0]["seconds"] >= 0
@@ -143,6 +112,7 @@ def test_settings_hold_what_the_web_sections_show(signed_in):
     assert data["account"]["email"] == "admin@example.com" and data["account"]["hostKey"]
     assert data["defaults"]["join_before_host"] is True and data["prefs"]["mirror"] is True
     assert data["optionLabels"]["waiting_room"] == "Waiting room" and "UTC" in data["timezones"]
+    assert data["theaterOptions"]["theater"] is True
     users = data["admin"]["users"]
     assert users[0]["you"] is True and data["admin"]["turnstile"]["on"] is False
 

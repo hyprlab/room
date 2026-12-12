@@ -50,13 +50,35 @@ def render_page(template: str, page: str, **context) -> str:
     return render_template(template, page=page, **admin.pane_context(), **account.pane_context(), **context)
 
 
+@bp.app_template_global()
+def hosts(meeting: Meeting) -> bool:
+    """This account hosts the meeting, or is one of its alternative hosts."""
+    return meeting.host_id == current_user.id or current_user.username.lower() in meeting.alt_host_emails()
+
+
 def mine():
     """The meetings this account hosts or is an alternative host of."""
     email = current_user.username.lower()
     query = Meeting.query.filter(Meeting.deleted.is_(False)).filter(
         or_(Meeting.host_id == current_user.id, Meeting.alt_hosts.ilike(f"%{email}%"))
     )
-    return [m for m in query if m.host_id == current_user.id or email in m.alt_host_emails()]
+    return [m for m in query if hosts(m)]
+
+
+def in_progress() -> list[tuple[MeetingSession, int]]:
+    """Every meeting running on the server now, the newest first, with how
+    many are in it."""
+    live = MeetingSession.query.join(Meeting).filter(
+        MeetingSession.ended_at.is_(None), Meeting.deleted.is_(False)
+    )
+    return [(s, s.present().count()) for s in live.order_by(MeetingSession.started_at.desc())]
+
+
+@bp.app_template_global()
+def live_join_url(meeting: Meeting) -> str:
+    """Where Join on a meeting in progress goes: with its passcode for one
+    this account hosts, else the plain link, which asks for it."""
+    return join_url(meeting, with_passcode=hosts(meeting))
 
 
 def upcoming(days: int | None = None) -> list[tuple[Meeting, datetime]]:
@@ -75,6 +97,7 @@ def index():
     return render_page(
         "home.html",
         "home",
+        live=in_progress(),
         upcoming=upcoming(days=7),
         anytime=anytime(),
         personal=personal_room(current_user),

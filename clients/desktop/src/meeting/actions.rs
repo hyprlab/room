@@ -62,8 +62,8 @@ impl MeetingView {
                 self.phase = Phase::WaitHost;
                 self.wait(cx);
             }
-            "ended" => self.phase = Phase::Ended("This meeting has ended".into(), String::new()),
-            _ => self.phase = Phase::Ended("You can't join this meeting".into(), "The host didn't let you in.".into()),
+            "ended" => self.phase = Phase::Ended("ended".into(), String::new()),
+            _ => self.phase = Phase::Ended("denied".into(), String::new()),
         }
         cx.notify();
     }
@@ -102,6 +102,7 @@ impl MeetingView {
         let url = server.signal_url(config.signal_port);
         let feed = self.self_view.clone();
         self.me = entry.identity.clone();
+        self.room_name = entry.room.clone();
         self.phase = Phase::Joining;
         let keys = room_core::e2ee::Keys::new(server.clone(), code.clone());
         cx.spawn(async move |this, cx| {
@@ -109,7 +110,11 @@ impl MeetingView {
             let _ = this.update(cx, |this, cx| match connected {
                 Ok((call, events)) => {
                     this.phase = Phase::In;
+                    this.meter = None;
                     this.call = Some(call.clone());
+                    this.load_polls(cx);
+                    this.captions_joined(cx);
+                    this.ask_for_board(cx);
                     this.listen(events, cx);
                     this.publish_start(call, cx);
                     let server = server.clone();
@@ -170,7 +175,7 @@ impl MeetingView {
         };
         let on = !call.mic_on();
         if on && !self.is_host() && !self.meta.allowed("allow_unmute") {
-            return self.say("The host has turned off unmuting.", cx);
+            return self.say("The host has muted you. Raise your hand to ask to speak.", cx);
         }
         self.run(async move { call.set_mic(on).await }, cx);
     }
@@ -195,7 +200,7 @@ impl MeetingView {
             );
         }
         if !self.is_host() && !self.meta.allowed("allow_video") {
-            return self.say("The host has turned off video for participants.", cx);
+            return self.say("The host has turned off participants' video.", cx);
         }
         self.use_camera(prefs(cx).camera, cx);
     }
@@ -234,6 +239,11 @@ impl MeetingView {
     }
 
     pub fn toggle_share(&mut self, cx: &mut Context<Self>) {
+        self.share_with(false, cx);
+    }
+
+    /// Share the screen, with its sound or not; or stop sharing it.
+    pub fn share_with(&mut self, sound: bool, cx: &mut Context<Self>) {
         let Some(call) = self.call.clone() else { return };
         if call.sharing() {
             return self.run(
@@ -248,8 +258,24 @@ impl MeetingView {
         if only_host && !self.is_host() {
             return self.say("Only the host can share in this meeting.", cx);
         }
+        // One at a time, unless the host allows several: a host may share
+        // over someone, after asking; anyone else is told.
+        let several = self.meta.state.get("multi_share").and_then(Value::as_bool).unwrap_or(false);
+        if let Some(other) = self.sharer().filter(|s| !s.local && !several).map(|s| s.name.clone()) {
+            if !self.is_host() {
+                return self.say(format!("{other} is sharing. Only one person can share at a time."), cx);
+            }
+            let text = format!("{other} is sharing. Your screen will show as well.");
+            return self.confirm("Share your screen?".into(), text, "Share", super::asks::Confirm::Share(sound), cx);
+        }
+        self.start_share(sound, cx);
+    }
+
+    /// Shares my screen, as the platform's picker lets me choose it.
+    pub fn start_share(&mut self, sound: bool, cx: &mut Context<Self>) {
+        let Some(call) = self.call.clone() else { return };
         let smooth = self.is_theater();
-        self.run(async move { call.start_share(smooth).await }, cx);
+        self.run(async move { call.start_share(smooth, sound).await }, cx);
     }
 
     /// Runs `job` on the network runtime; says what went wrong, if anything.
@@ -298,12 +324,7 @@ impl MeetingView {
     }
 
     pub fn copy_invite(&mut self, cx: &mut Context<Self>) {
-        let server = &self.target.server;
-        let mut link = format!("{}/j/{}", server.url, self.target.code);
-        if !self.meta.passcode.is_empty() {
-            link.push_str(&format!("?pwd={}", self.meta.passcode));
-        }
-        cx.write_to_clipboard(ClipboardItem::new_string(link));
+        cx.write_to_clipboard(ClipboardItem::new_string(self.invite_link()));
         self.say("Invite link copied", cx);
     }
 
@@ -368,6 +389,10 @@ impl MeetingView {
     /// Ends the meeting for everyone first when `end`, then leaves it.
     fn close_call(&mut self, end: bool, cx: &mut Context<Self>) {
         self.preview = None;
+        self.board = super::board::BoardUi::default();
+        self.marks = super::annotate::MarksUi::default();
+        self.close_pip(cx);
+        self.stop_recording(cx);
         let Some(call) = self.call.take() else { return };
         let (server, code) = (self.target.server.clone(), self.target.code.clone());
         room_core::rt::spawn(async move {
@@ -383,9 +408,13 @@ impl MeetingView {
         cx.notify();
     }
 
-    /// Leave, or end it for everyone, and close the window.
+    /// Leave, or end it for everyone, and say so, as the web app does:
+    /// from there, Rejoin or Back to Room.
     pub fn leave(&mut self, end: bool, window: &mut gpui_kit::Window, cx: &mut Context<Self>) {
+        let _ = window;
         self.close_call(end, cx);
-        window.remove_window();
+        self.dialog = None;
+        self.phase = Phase::Ended(if end { "ended" } else { "left" }.into(), String::new());
+        cx.notify();
     }
 }

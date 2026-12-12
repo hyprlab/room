@@ -11,10 +11,15 @@ anyhow = "1"
 aws-lc-rs = "1"
 base64 = "0.22"
 chrono = { version = "0.4", default-features = false, features = ["std", "clock"] }
+jiff = "1"
 directories = "6"
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 log = { version = "0.4", features = ["std"] }
-image = { version = "0.25", default-features = false, features = ["jpeg"] }
+cpal = "0.18"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
+resvg = "0.45"
+tract-core = "0.23"
+tract-tflite = "0.23"
 livekit = { version = "0.12", features = ["rustls-tls-native-roots", "glib-main-loop"] }
 parking_lot = "0.12"
 rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs"] }
@@ -32,4 +37,15 @@ ashpd = { version = "0.13", default-features = false, features = ["flatpak", "as
 v4l = "0.14"
 
 [target.'cfg(windows)'.dependencies]
-windows = { version = "0.61", features = ["Win32_Media_MediaFoundation", "Win32_System_Com"] }
+windows = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_Media_Audio",
+    "Win32_Media_MediaFoundation",
+    "Win32_Security",
+    "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_Threading",
+    "Win32_System_Variant",
+] }
+# The implement macro (a COM callback for system_sound/windows.rs) names it.
+windows-core = "0.61"

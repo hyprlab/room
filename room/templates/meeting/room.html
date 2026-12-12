@@ -14,16 +14,23 @@
     <span class="mtg-chip mtg-reconnecting" id="mtg-reconnecting" hidden>Reconnecting…</span>
     <div class="menu mtg-viewmenu">
       <button type="button" class="tbtn tbtn--flat menubtn" aria-haspopup="true" aria-expanded="false" title="View">
-        {{ icon("gallery", "view-gallery") }}{{ icon("speaker", "view-speaker") }}<span class="tbtn-text" id="view-label">Gallery</span>
+        {{ icon("gallery", "view-gallery") }}{{ icon("speaker", "view-speaker") }}{{ icon("film", "view-film") }}<span class="tbtn-text" id="view-label">Gallery</span>
       </button>
       <div class="menupop" role="menu" hidden>
+        {# A theater's full screen: the film alone or with everyone under it,
+           or everyone in place of it (m-cinema.js). #}
+        <button class="menuopt cinema-only" data-show="film" role="menuitem">{{ icon("film") }}<span>Film</span>{{ icon("tick", "tick") }}</button>
+        <button class="menuopt cinema-only" data-show="film-people" role="menuitem">{{ icon("film") }}<span>Film and people</span>{{ icon("tick", "tick") }}</button>
         <button class="menuopt" data-view="speaker" role="menuitem">{{ icon("speaker") }}<span>Speaker</span>{{ icon("tick", "tick") }}</button>
         <button class="menuopt" data-view="gallery" role="menuitem">{{ icon("gallery") }}<span>Gallery</span>{{ icon("tick", "tick") }}</button>
-        <button class="menuopt" id="opt-hide-self" role="menuitem"><span>Hide self view</span>{{ icon("tick", "tick") }}</button>
-        <button class="menuopt" id="opt-hide-novideo" role="menuitem"><span>Hide non-video participants</span>{{ icon("tick", "tick") }}</button>
-        <button class="menuopt" id="opt-pip" role="menuitem">{{ icon("pip") }}<span>Picture in picture</span></button>
+        <button class="menuopt cinema-not" id="opt-hide-self" role="menuitem"><span>Hide self view</span>{{ icon("tick", "tick") }}</button>
+        <button class="menuopt cinema-not" id="opt-hide-novideo" role="menuitem"><span>Hide non-video participants</span>{{ icon("tick", "tick") }}</button>
+        <button class="menuopt cinema-not" id="opt-pip" role="menuitem">{{ icon("pip") }}<span>Picture in picture</span></button>
       </div>
     </div>
+    <button type="button" class="tbtn tbtn--flat cinema-only" id="btn-hold-bars" aria-label="Keep the controls on screen" title="Keep the controls on screen">
+      {{ icon("footbar-expand", "when-on") }}{{ icon("footbar-collapse", "when-off") }}
+    </button>
     <button type="button" class="tbtn tbtn--flat" id="btn-fullscreen" aria-label="Full screen" title="Full screen (Alt+F)">
       {{ icon("fullscreen", "when-on") }}{{ icon("fullscreen-exit", "when-off") }}
     </button>
@@ -50,4 +57,9 @@
   </div>
 
   {% include "meeting/toolbar.html" %}
+  {# In a theater's full screen: where to point to bring the bars and the
+     sidebar out (m-cinema.js). #}
+  <span class="cinema-handle cinema-handle--top cinema-only" aria-hidden="true"></span>
+  <span class="cinema-handle cinema-handle--foot cinema-only" aria-hidden="true"></span>
+  <span class="cinema-handle cinema-handle--side cinema-only" aria-hidden="true"></span>
 </section>

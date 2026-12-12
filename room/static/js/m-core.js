@@ -3,6 +3,7 @@
  * settings and who is host), a small event bus between modules, and the
  * calls to the server. Every other m-*.js module imports from here. */
 import { api, get } from "./api.js";
+export { initials, hue } from "./names.js";
 
 var configEl = document.getElementById("meeting-config");
 
@@ -65,12 +66,7 @@ export function everyone() {
 
 export function displayName(p) { return (p && (p.name || p.identity)) || "Someone"; }
 
-export function initials(name) {
-  var parts = String(name || "?").trim().split(/\s+/);
-  var text = parts.length > 1 ? parts[0][0] + parts[parts.length - 1][0] : String(name || "?").slice(0, 2);
-  return text.toUpperCase();
-}
-
+// The first letters of the first and last names, as the desktop app's.
 // el("div", "class", "text") — elements built with textContent, never HTML.
 export function el(tag, cls, text) {
   var node = document.createElement(tag);

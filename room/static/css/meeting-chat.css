@@ -1,0 +1,131 @@
+/* The chat, as the desktop app's (chat.rs, convos.rs, composer.rs): the
+   row of conversations, the messages as pills with their reactions and
+   the drawer on hover, the message box that grows, and the emoji picker. */
+
+/* ————— Conversations ————— */
+.convo-row { flex: none; display: flex; flex-direction: column; gap: 4px; }
+.convos { display: flex; gap: 4px; padding: 6px 10px 4px; overflow-x: auto; scrollbar-width: none; }
+.convo { flex: none; width: 58px; display: flex; flex-direction: column; align-items: center; gap: 3px; color: var(--muted); }
+.convo-ring { position: relative; padding: 2px; border-radius: 50%; border: 2px solid transparent; }
+.convo.is-on .convo-ring { border-color: var(--ink); }
+.convo-face {
+  width: var(--size); height: var(--size); border-radius: 50%; flex: none; display: grid; place-items: center;
+  background: var(--line-strong); color: var(--ink); font-size: calc(var(--size) * .4); font-weight: 700;
+}
+.convo-face.is-person { color: #fff; }
+.convo-face svg { width: 50%; height: 50%; }
+.convo-lock {
+  position: absolute; right: -1px; bottom: -1px; width: 17px; height: 17px; border-radius: 50%;
+  background: var(--panel); display: grid; place-items: center; color: var(--muted);
+}
+.convo-lock svg { width: 10px; height: 10px; }
+.convo-ring .count { position: absolute; top: -4px; right: -6px; }
+.convo-name { width: 100%; font-size: 11.5px; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.convo.is-on .convo-name { color: var(--ink); font-weight: 600; }
+.convo-plus {
+  margin: 4px; width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--line-strong);
+  display: grid; place-items: center; color: var(--muted);
+}
+.convo-plus svg { width: 18px; height: 18px; }
+.convo-new:hover .convo-plus { background: var(--hover); }
+.convo-audience { display: flex; align-items: center; gap: 6px; padding: 0 16px 4px; font-size: 12px; color: var(--muted); }
+.convo-audience svg { width: 13px; height: 13px; flex: none; }
+.new-chat { width: 240px; }
+.chat-menu { width: 250px; }
+.new-chat .menuopt { gap: 10px; }
+.pop-none { padding: 8px 10px; font-size: 13px; color: var(--faint); }
+
+/* ————— Messages ————— */
+.chat-list { display: flex; flex-direction: column; padding: 10px 0 8px; }
+.msg { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 12px 12px 0; }
+.msg.is-more { padding-top: 3px; }
+.msg.is-mine { align-items: flex-end; }
+.msg.is-new { animation: msg-in .26s cubic-bezier(.2, .9, .3, 1) both; }
+@keyframes msg-in { from { opacity: 0; transform: translateY(8px); } }
+.msg-head { display: flex; align-items: baseline; gap: 6px; padding: 0 4px; font-size: 11.5px; color: var(--faint); }
+.msg-from { font-size: 12.5px; font-weight: 700; color: var(--ink); }
+.msg-bubble {
+  max-width: 250px; padding: 7px 12px; border-radius: 17px; background: var(--raised);
+  display: flex; flex-direction: column; gap: 2px; min-width: 0;
+}
+.msg.is-mine .msg-bubble { background: var(--line-strong); }
+.msg-body { font-size: 14px; line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; }
+.msg-body a { color: var(--accent); text-decoration: underline; }
+.msg-body.is-sealed { color: var(--faint); }
+.msg-quote {
+  margin: 2px 0; padding-left: 8px; border-left: 2px solid var(--faint); color: var(--muted); font-size: 12.5px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.msg-file {
+  display: inline-flex; align-items: center; gap: 8px; padding: 4px 0; max-width: 100%;
+  font-size: 13px; color: var(--accent); font-family: inherit; cursor: pointer;
+}
+.msg-file svg { width: 15px; height: 15px; flex: none; }
+.msg-reacts { max-width: 250px; display: flex; flex-wrap: wrap; gap: 5px; }
+.msg-reacts:empty { display: none; }
+.msg-react {
+  display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 9px; border-radius: 99px;
+  background: var(--field); border: 1px solid var(--field); color: var(--muted); font-size: 12.5px; font-weight: 600;
+}
+.msg-react:hover { background: var(--line); }
+.msg-react.is-mine { background: var(--raised); border-color: rgb(247 223 30 / .75); color: var(--ink); }
+.msg-react-emoji { font-size: 14px; }
+/* The drawer: a pill that comes out at the message's corner on hover. */
+.msg-tools {
+  position: absolute; top: -14px; left: 8px; z-index: 2; display: flex; align-items: center; gap: 1px; padding: 3px;
+  background: var(--raised); border: 1px solid var(--line-strong); border-radius: 99px; box-shadow: var(--shadow-2);
+  opacity: 0; transform: translateY(-5px); pointer-events: none; transition: opacity .15s ease, transform .2s cubic-bezier(.2, .9, .3, 1);
+}
+.msg.is-mine .msg-tools { left: auto; right: 8px; }
+.msg:hover .msg-tools, .msg:focus-within .msg-tools { opacity: 1; transform: none; pointer-events: auto; }
+.msg-tools button {
+  width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; font-size: 16px; color: var(--muted);
+  transition: background .12s, font-size .12s;
+}
+.msg-tools button:hover { background: var(--hover); color: var(--ink); }
+.msg-tools .msg-quick:hover { font-size: 19px; }
+.msg-tools-sep { width: 1px; height: 16px; margin: 0 3px; background: var(--line-strong); }
+.msg-tools svg { width: 16px; height: 16px; }
+.msg:focus { outline: none; }
+
+/* ————— The message box ————— */
+.chat-compose { padding: 12px; display: flex; flex-direction: column; gap: 6px; }
+.chat-row { display: flex; align-items: flex-end; gap: 6px; }
+.chat-row textarea {
+  flex: 1; min-width: 0; resize: none; height: 46px; max-height: 300px; overflow-y: hidden; padding: 12px;
+  border-radius: 10px; background: var(--field); border: 1px solid var(--line); color: var(--ink);
+  font: inherit; font-size: 14.5px; line-height: 20px;
+}
+.chat-row textarea:focus { outline: none; border-color: var(--accent); }
+.chat-row .iconbtn { margin-bottom: 7px; flex: none; }
+.chat-row .iconbtn svg { width: 18px; height: 18px; }
+/* Enter sends where there's a keyboard; a touch screen needs the button. */
+@media (hover: hover) { .chat-send { display: none; } }
+.chat-count { display: flex; justify-content: flex-end; padding: 0 4px; font-size: 12px; font-weight: 600; color: var(--accent); }
+.chat-count.is-over { color: var(--danger); }
+.chat-count[hidden], .chat-split[hidden], .chat-reply[hidden] { display: none; }
+/* Over the box: the message it answers, or the offer to split it. */
+.chat-reply { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); }
+.chat-reply > svg { width: 14px; height: 14px; flex: none; }
+.chat-reply > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-reply .iconbtn { width: 24px; height: 24px; border-radius: 50%; }
+.chat-reply .iconbtn svg { width: 13px; height: 13px; }
+.chat-split { padding: 12px; border-radius: 12px; background: var(--surface); display: flex; flex-direction: column; gap: 10px; }
+.chat-split-text, .chat-split-actions { display: flex; gap: 8px; font-size: 13px; }
+.chat-split-text svg { width: 16px; height: 16px; flex: none; color: var(--muted); }
+.chat-split-actions .btn { height: 34px; font-size: 13.5px; white-space: nowrap; flex: none; }
+.chat-off { padding: 14px; font-size: 13px; color: var(--faint); }
+.chat-off[hidden] { display: none; }
+
+/* ————— The emoji picker ————— */
+.emoji-picker { width: 360px; padding: 10px; display: flex; flex-direction: column; gap: 8px; overflow: hidden; max-height: none; }
+.emoji-picker .panel-search { margin: 0; }
+.emoji-tabs { display: flex; justify-content: space-between; }
+.emoji-tabs[hidden] { display: none; }
+.emoji-tabs button { width: 34px; height: 34px; border-radius: 8px; font-size: 19px; display: grid; place-items: center; }
+.emoji-tabs button:hover, .emoji-cell:hover { background: var(--hover); }
+.emoji-list { height: 300px; overflow-y: auto; overscroll-behavior: contain; position: relative; }
+.emoji-head { height: 40px; display: flex; align-items: flex-end; padding: 0 6px 6px; font-size: 11px; font-weight: 700; color: var(--faint); text-transform: uppercase; }
+.emoji-grid { display: grid; grid-template-columns: repeat(8, 1fr); }
+.emoji-cell { height: 40px; border-radius: 8px; font-size: 24px; display: grid; place-items: center; }
+.emoji-none { height: 300px; display: grid; place-items: center; font-size: 13.5px; color: var(--faint); }

@@ -1,6 +1,7 @@
-//! Join a meeting, as Zoom's Join window asks: the meeting ID or link, the
-//! server when an ID alone doesn't say, and the name to show. A link
-//! carries its server and passcode; an ID uses the account's server.
+//! Join a meeting. Signed in, it asks only the meeting ID or link, as the
+//! web app's dialog: the account gives the server and the name. On the
+//! first screen it also asks the server when an ID alone doesn't say, and
+//! the name to show. A link carries its server and passcode.
 
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::prelude::*;
@@ -50,7 +51,7 @@ impl JoinDialog {
             let placeholder = placeholder.to_owned();
             cx.new(|cx| InputState::new(window, cx).placeholder(placeholder).default_value(value))
         };
-        let meeting = make("Meeting ID or link", self.typed.clone().unwrap_or_default(), window, cx);
+        let meeting = make("123 456 7890", self.typed.clone().unwrap_or_default(), window, cx);
         let server = make("room.example.com", server.unwrap_or_default(), window, cx);
         let name = make("Your name", name, window, cx);
         self._subs = [&meeting, &server, &name]
@@ -99,7 +100,9 @@ impl Render for JoinDialog {
         self.inputs(window, cx);
         let p = palette(cx);
         let typed = Self::value(&self.meeting, cx);
-        let needs_server = !typed.contains("/j/");
+        // Signed in, the account says the server and the name.
+        let guest = self.account.is_none();
+        let needs_server = guest && !typed.contains("/j/");
         let weak = cx.entity().downgrade();
         let close = move |_: &mut Window, cx: &mut gpui_kit::App| {
             let _ = weak.update(cx, |_, cx| cx.emit(JoinEvent::Close));
@@ -110,14 +113,12 @@ impl Render for JoinDialog {
             .gap(px(14.))
             .child(field(&p, "Meeting ID or link", self.meeting.as_ref().expect("made")))
             .when(needs_server, |d| d.child(field(&p, "Server", self.server.as_ref().expect("made"))))
-            .child(field(&p, "Your name", self.name.as_ref().expect("made")))
+            .when(guest, |d| d.child(field(&p, "Your name", self.name.as_ref().expect("made"))))
             .children(self.error.clone().map(|e| error_line(&p, e)))
             .child(
-                div().flex().justify_end().child(
-                    primary(&p, "join-submit", "Join", false)
-                        .w(px(120.))
-                        .on_click(cx.listener(|this, _, _, cx| this.submit(cx))),
-                ),
+                primary(&p, "join-submit", "Join", false)
+                    .w_full()
+                    .on_click(cx.listener(|this, _, _, cx| this.submit(cx))),
             );
         crate::modal::dialog(&p, "Join a meeting", 440., close, body)
     }

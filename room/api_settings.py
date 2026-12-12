@@ -6,10 +6,10 @@ Its routes join the API's blueprint (api.py)."""
 from flask import jsonify
 from flask_login import current_user, login_required
 
-from . import account, admin, auth, reports
-from .api import bp, me_json
+from . import account, admin, auth, main, reports
+from .api import bp, live_json, me_json
 from .meeting_models import pretty_code
-from .options import prefs_with_defaults, with_defaults
+from .options import THEATER, prefs_with_defaults, with_defaults
 from .security import admin_required
 
 
@@ -58,6 +58,7 @@ def settings():
         version=__version__,
         account=_account(),
         defaults=with_defaults(current_user.meeting_defaults),
+        theaterOptions=THEATER,
         prefs=prefs_with_defaults(current_user.prefs),
         optionLabels=account.OPTION_LABELS,
         prefLabels=account.PREF_LABELS,
@@ -72,16 +73,8 @@ def server():
     """Settings, Server, Overview: the web app's dashboard (reports.py)."""
     from . import __version__  # set after the modules load
 
+    # An admin sees every passcode, as the dashboard does.
     live = [
-        {
-            "id": s.id,
-            "topic": s.meeting.topic,
-            "code": s.meeting.code,
-            "passcode": s.meeting.passcode or "",
-            "host": s.meeting.host.display_name,
-            "started": s.started_at.isoformat() + "Z",
-            "present": present,
-        }
-        for s, present in reports.live_now()
+        {**live_json(s, present), "passcode": s.meeting.passcode or ""} for s, present in main.in_progress()
     ]
     return jsonify(version=__version__, totals=reports.totals(), live=live)

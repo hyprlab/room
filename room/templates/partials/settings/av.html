@@ -1,6 +1,15 @@
 {% from "partials/fields.html" import select, toggle %}
+      <p class="setting-label">Devices</p>
+      {% for id, name in (("dev-cam", "Camera"), ("dev-mic", "Microphone"), ("dev-speaker", "Speaker")) %}
+      <label class="field setting-row">
+        <span class="field-label">{{ name }}</span>
+        <select id="{{ id }}"><option value="">None found</option></select>
+      </label>
+      {% endfor %}
+      <p class="hint">Remembered on this browser.</p>
+
       <div id="prefs-pane">
-      <p class="setting-label">Joining</p>
+      <p class="setting-label setting-label--spaced">Joining</p>
       {% for key in ("always_preview", "join_audio", "mute_on_join", "video_off_on_join", "confirm_leave") %}
       {{ toggle(key, pref_labels[key], my_prefs[key], "data-pref") }}
       {% endfor %}

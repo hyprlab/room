@@ -55,6 +55,12 @@ MEETING_PATHS = {
     "text": '<path d="M5 6.5V4.5h14v2M12 4.5v15M9 19.5h6"/>',
     "shapes": '<rect x="3.5" y="12" width="8" height="8" rx="1"/><circle cx="16.5" cy="7.5" r="4"/>',
     "undo": '<path d="M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
+    # The drawing tools that have no icon of their own (m-drawpad.js).
+    "draw-hl": '<path d="M5 19h6M14.5 4.5l5 5L10 19H5v-5z"/>',
+    "draw-line": '<path d="M5 19 19 5"/>',
+    "draw-arrow": '<path d="M5 19 19 5M10 5h9v9"/>',
+    "draw-rect": '<path d="M4.5 6.5h15v11h-15z"/>',
+    "draw-ellipse": '<path d="M12 6c4.4 0 8 2.7 8 6s-3.6 6-8 6-8-2.7-8-6 3.6-6 8-6z"/>',
     "star": '<path d="m12 3.5 2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.8Z"/>',
     "crown": '<path d="M4 17.5 3 7.5l5 4 4-6 4 6 5-4-1 10ZM4.5 20.5h15"/>',
     "camera-flip": '<path d="M4 8.5A2.5 2.5 0 0 1 6.5 6H8l1.5-2h5L16 6h1.5A2.5 2.5 0 0 1 20 8.5v8a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5Z"/><path d="M9 12.5a3 3 0 0 1 5.2-2M15 12.5a3 3 0 0 1-5.2 2M14.5 8.5v2h-2M9.5 16.5v-2h2"/>',

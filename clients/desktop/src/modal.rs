@@ -62,6 +62,26 @@ pub fn dialog(
         .child(body)
 }
 
+/// A dialog's card with a title and no close button, for a question that
+/// wants an answer (the web app's confirm and ask dialogs).
+pub fn question(p: &Palette, title: impl Into<SharedString>, width: f32, body: impl IntoElement) -> Div {
+    div()
+        .w(px(width))
+        .max_w_full()
+        .p(px(24.))
+        .rounded(px(16.))
+        .bg(p.surface)
+        .shadow_lg()
+        .text_color(p.ink)
+        .flex()
+        .flex_col()
+        .gap(px(18.))
+        .occlude()
+        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+        .child(div().text_size(px(19.)).font_weight(FontWeight::BOLD).child(title.into()))
+        .child(body)
+}
+
 /// The dimmed layer over the whole window, holding `card` in its middle.
 pub fn layer(
     p: &Palette,

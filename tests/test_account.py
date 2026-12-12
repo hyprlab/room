@@ -44,7 +44,7 @@ def test_a_cleared_name_shows_the_email(client, post, admin):
     post("/settings", {"name": ""})
     html = client.get("/").data.decode()
     assert '<span class="user-name" id="user-name">admin@example.com</span>' in html
-    assert '<span class="avatar" id="user-avatar">A</span>' in html
+    assert '<span class="avatar " id="user-avatar" style="background: hsl(330 45% 48%)">A</span>' in html
     assert 'id="user-email" hidden>' in html
 
 
@@ -228,3 +228,11 @@ def test_a_session_without_remember_me_gets_no_cookie(app, client, csrf, admin):
     )
     assert resp.status_code == 200
     assert client.get_cookie("remember_token") is None
+
+
+def test_initials_and_colors_match_the_apps():
+    from room.templating import hue, initials
+
+    assert initials("Ada Lovelace") == "AL" and initials("ada") == "A" and initials("") == "?"
+    # The same color the desktop app (ui.rs hue) and names.js give the name.
+    assert hue("Desk Top") == "hsl(185 45% 48%)"

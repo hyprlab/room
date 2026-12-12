@@ -33,6 +33,7 @@ MASKS = [
     ".facts-link",
     "#sf-passcode",
     "#au-password",
+    ".home-personal",
 ]
 # A mask hides its box but not the box's size, and a release changes both the
 # version's width and the changelog's length: pin them so a release looks alike.

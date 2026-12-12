@@ -1,12 +1,16 @@
 /* The menu for one person, from their tile's "..." or their row in the
- * participants list: pin and private chat for anyone; for a host, mute,
- * ask, spotlight, roles, permissions, rename, the waiting room and remove. */
+ * participants list, or a right-click on either: pin for anyone; my own
+ * microphone, camera, hand and name; a private message for anyone else;
+ * for a host, mute, ask, spotlight, roles, permissions, rename, the
+ * waiting room and remove. */
 import { M, on, emit, act, roleOf, isHost, participant, displayName, state } from "./m-core.js";
 import { isMuted, hasVideo } from "./m-tiles.js";
 import { togglePin } from "./m-layout.js";
-import { menuAt, item, sep, confirmBox } from "./m-ui.js";
+import { menuAt, item, head, sep, confirmBox } from "./m-ui.js";
+import { isOn } from "./m-media.js";
+import { toggleMic, toggleCam } from "./m-toolbar.js";
 import { openDialog } from "./dialogs.js";
-import { pref, setPref } from "./m-prefs.js";
+import { pref, togglePref } from "./m-prefs.js";
 import { toast, toastError } from "./toast.js";
 
 function run(action, body, done) {
@@ -20,18 +24,25 @@ export function rename(identity) {
   openDialog("dlg-rename");
 }
 
+// My own microphone and camera, as the toolbar's buttons turn them.
+function myAvItems(pop) {
+  var mic = isOn("mic"), cam = isOn("cam");
+  pop.appendChild(item(mic ? "Mute" : "Unmute", toggleMic, { icon: mic ? "mic-off" : "mic" }));
+  pop.appendChild(item(cam ? "Stop video" : "Start video", toggleCam, { icon: cam ? "video-off" : "video" }));
+}
+
 function selfItems(pop) {
+  myAvItems(pop);
   var hand = !!(participant(M.me).attributes || {}).hand;
   pop.appendChild(item(hand ? "Lower hand" : "Raise hand", function () { emit("hand-toggle"); }, { icon: "hand" }));
   if (isHost() || state("allow_rename")) pop.appendChild(item("Rename", function () { rename(M.me); }, { icon: "edit" }));
-  pop.appendChild(item("Hide self view", function () { setPref("hide_self", !pref("hide_self")); }, { on: !!pref("hide_self") }));
+  pop.appendChild(item("Hide self view", function () { togglePref("hide_self"); }, { on: !!pref("hide_self") }));
   if (!isHost()) pop.appendChild(item("Claim host", function () { openDialog("dlg-claim"); }, { icon: "crown" }));
 }
 
-function everyoneItems(pop, id) {
+function pinItem(pop, id) {
   var pinned = M.pins.indexOf(id) !== -1;
   pop.appendChild(item(pinned ? "Unpin" : "Pin", function () { togglePin(id); }, { icon: "pin" }));
-  if (id !== M.me) pop.appendChild(item("Chat privately", function () { emit("chat-to", id); }, { icon: "chat" }));
 }
 
 function avItems(pop, id, p) {
@@ -95,9 +106,11 @@ export function personMenu(identity, anchor) {
   var p = participant(identity);
   if (!p) return;
   menuAt(anchor, function (pop) {
-    if (identity === M.me) selfItems(pop);
-    everyoneItems(pop, identity);
-    if (identity !== M.me && isHost()) hostItems(pop, identity, p);
+    pop.appendChild(head(displayName(p)));
+    pinItem(pop, identity);
+    if (identity === M.me) { selfItems(pop); return; }
+    pop.appendChild(item("Message privately", function () { emit("chat-to", identity); }, { icon: "chat" }));
+    if (isHost()) hostItems(pop, identity, p);
   });
 }
 

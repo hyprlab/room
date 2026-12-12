@@ -24,11 +24,23 @@ pub struct Choices {
     pub noise_suppression: bool,
     pub echo_cancellation: bool,
     pub auto_gain: bool,
+    /// Captions on from joining.
+    pub captions: bool,
+    /// Hold Space to talk while muted.
+    pub push_to_talk: bool,
+    /// A chime when a chat message comes.
+    pub chat_sound: bool,
 }
 
 impl Choices {
     pub fn new(config: &MeetingConfig, local: &Prefs) -> Self {
-        let flag = |key: &str, default: bool| config.prefs.get(key).and_then(Value::as_bool).unwrap_or(default);
+        // A guest's own, kept on this computer, over the server's defaults.
+        let mut kept = config.prefs.as_object().cloned().unwrap_or_default();
+        if !config.signed_in {
+            kept.extend(local.meeting.clone());
+        }
+        let prefs = Value::Object(kept);
+        let flag = |key: &str, default: bool| prefs.get(key).and_then(Value::as_bool).unwrap_or(default);
         let mut choices = Self {
             mute_on_join: flag("mute_on_join", false),
             video_off_on_join: flag("video_off_on_join", false),
@@ -40,10 +52,13 @@ impl Choices {
             show_names: flag("show_names", true),
             hide_self: flag("hide_self", false),
             hide_non_video: flag("hide_non_video", false),
-            per_page: config.prefs.get("gallery_size").and_then(Value::as_u64).map_or(25, |n| n as usize).clamp(4, 49),
+            per_page: prefs.get("gallery_size").and_then(Value::as_u64).map_or(25, |n| n as usize).clamp(4, 49),
             noise_suppression: flag("noise_suppression", true),
             echo_cancellation: flag("echo_cancellation", true),
             auto_gain: flag("auto_gain", true),
+            captions: flag("captions", false),
+            push_to_talk: flag("push_to_talk", false),
+            chat_sound: flag("chat_sound", true),
         };
         if !config.signed_in {
             choices.mute_on_join = local.join_muted;

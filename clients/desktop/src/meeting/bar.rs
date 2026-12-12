@@ -13,7 +13,7 @@ use crate::chrome::WindowBar;
 use crate::palette::Palette;
 use crate::popover::anchor;
 use crate::store::{prefs, update};
-use crate::ui::{count, icon, tip, unbuilt};
+use crate::ui::{count, icon, tip};
 
 pub const TOP_H: f32 = 44.;
 pub const BAR_H: f32 = 72.;
@@ -69,10 +69,10 @@ impl MeetingView {
     /// a theater's full screen, the chat column.
     pub fn toggle_sidebar(&mut self, cx: &mut Context<Self>) {
         let open = if self.cinema.on { self.cinema.pinned } else { self.panel.is_some() };
-        if open { self.hide_sidebar(cx) } else { self.show_panel(self.side_tab, cx) }
+        if open { self.hide_sidebar(cx) } else { self.show_panel(self.last_tab, cx) }
     }
 
-    fn hide_sidebar(&mut self, cx: &mut Context<Self>) {
+    pub fn hide_sidebar(&mut self, cx: &mut Context<Self>) {
         if self.cinema.on { self.pin_chat(false, cx) } else { self.set_panel(None, cx) }
     }
 
@@ -82,6 +82,9 @@ impl MeetingView {
         if self.cinema.on {
             // In a theater's full screen the chat column shows it, out.
             self.side_tab = panel;
+            if panel.tabbed() {
+                self.last_tab = panel;
+            }
             self.pin_chat(true, cx);
         } else {
             self.set_panel(Some(panel), cx);
@@ -139,9 +142,7 @@ impl MeetingView {
             .py(px(5.))
             .rounded(px(8.))
             .hover(|s| s.bg(gpui_kit::white().opacity(0.07)))
-            .relative()
-            .child(anchor("info"))
-            .on_click(cx.listener(|this, _, window, cx| this.open_pop(Pop::Info, "info", window, cx)))
+            .on_click(cx.listener(|this, _, _, cx| this.open_dialog(super::dialogs::Dialog::Info, cx)))
             .child(icon("shield", 16., p.muted))
             .child(div().max_w(px(380.)).truncate().text_size(px(13.5)).font_weight(FontWeight::SEMIBOLD).child(topic));
         let (view_glyph, view_name) = self.view_label();
@@ -180,12 +181,34 @@ impl MeetingView {
             .border_color(p.line_strong)
             .rounded_t(corner)
             .text_color(p.ink)
-            .child(info)
+            .child(tip(info, "Meeting information"))
             .when(self.is_theater(), |d| d.child(chip("film", "Theater", p.accent)))
             .when(self.meta.recording(), |d| d.child(chip("record", "Recording", p.live)))
             .when(self.meta.on("locked"), |d| d.child(chip("lock", "Locked", p.ink)))
+            .children(self.my_room().map(|room| {
+                div()
+                    .px(px(9.))
+                    .py(px(3.))
+                    .rounded_full()
+                    .bg(gpui_kit::white().opacity(0.07))
+                    .text_size(px(12.))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(room.name)
+            }))
             .child(div().text_size(px(13.)).text_color(p.faint).child(self.timer()))
             .child(div().flex_1())
+            .when(self.reconnecting, |d| {
+                d.child(
+                    div()
+                        .px(px(9.))
+                        .py(px(3.))
+                        .rounded_full()
+                        .bg(gpui_kit::white().opacity(0.12))
+                        .text_size(px(12.))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .child("Reconnecting…"),
+                )
+            })
             .child(view)
             .children(self.cinema.on.then(|| self.controls_toggle(p, cx)))
             .child(full)
@@ -245,16 +268,18 @@ impl MeetingView {
             .flex()
             .items_center()
             .gap(px(2.))
-            .child(mic_btn)
-            .child(
+            .child(tip(mic_btn, "Mute (Alt+A)"))
+            .child(tip(
                 caret(p, "caret-mic")
                     .on_click(cx.listener(|this, _, window, cx| this.open_pop(Pop::Mic, "caret-mic", window, cx))),
-            )
-            .child(cam_btn)
-            .child(
+                "Audio options",
+            ))
+            .child(tip(cam_btn, "Video (Alt+V)"))
+            .child(tip(
                 caret(p, "caret-cam")
                     .on_click(cx.listener(|this, _, window, cx| this.open_pop(Pop::Camera, "caret-cam", window, cx))),
-            )
+                "Video options",
+            ))
     }
 
     pub fn toolbar(&self, p: &Palette, corner: Pixels, cx: &mut Context<Self>) -> Div {
@@ -273,21 +298,44 @@ impl MeetingView {
                 ))
             })
             .child(
-                tbtn(
-                    p,
-                    "btn-share",
-                    if sharing { "share-stop" } else { "share" },
-                    match (sharing, self.is_theater()) {
-                        (true, _) => "Stop share",
-                        (false, true) => "Share",
-                        (false, false) => "Share screen",
-                    },
-                    share_ink,
-                    None,
-                )
-                .on_click(cx.listener(|this, _, window, cx| this.share_clicked(window, cx))),
+                div()
+                    .flex()
+                    .items_center()
+                    .child(tip(
+                        tbtn(
+                            p,
+                            "btn-share",
+                            if sharing { "share-stop" } else { "share" },
+                            if sharing { "Stop share" } else { "Share" },
+                            share_ink,
+                            None,
+                        )
+                        .on_click(cx.listener(|this, _, window, cx| this.share_clicked(window, cx))),
+                        "Share screen (Alt+S)",
+                    ))
+                    .child(tip(
+                        caret(p, "caret-share").on_click(
+                            cx.listener(|this, _, window, cx| this.open_pop(Pop::Share, "caret-share", window, cx)),
+                        ),
+                        "Sharing options",
+                    )),
             )
-            .child(unbuilt(tbtn(p, "btn-record", "record", "Record", p.ink, None)))
+            .child({
+                let on = self.recording();
+                let ink = if !on {
+                    p.ink
+                } else if self.record_blink() {
+                    gpui_kit::transparent_black()
+                } else {
+                    p.live
+                };
+                tip(
+                    tbtn(p, "btn-record", "record", if on { "Stop recording" } else { "Record" }, ink, None)
+                        .when(on, |d| d.text_color(p.accent))
+                        .on_click(cx.listener(|this, _, _, cx| this.toggle_record(cx))),
+                    "Record (Alt+R)",
+                )
+            })
             .child(
                 tbtn(p, "btn-react", "smile", "Reactions", p.ink, None)
                     .on_click(cx.listener(|this, _, window, cx| this.open_pop(Pop::React, "btn-react", window, cx))),
@@ -297,13 +345,14 @@ impl MeetingView {
                     .on_click(cx.listener(|this, _, window, cx| this.open_pop(Pop::More, "btn-more", window, cx))),
             )
             .children(self.film_controls_button(p, cx))
-            .child(
+            .child(tip(
                 tbtn(p, "btn-sidebar", "sidebar", "Sidebar", p.ink, (unseen > 0).then_some(unseen))
                     .when(if self.cinema.on { self.cinema.pinned } else { self.panel.is_some() }, |d| {
                         d.text_color(p.accent)
                     })
                     .on_click(cx.listener(|this, _, _, cx| this.toggle_sidebar(cx))),
-            );
+                "Sidebar: Chat (Alt+H) and Participants (Alt+U)",
+            ));
         let leave = div()
             .id("btn-leave")
             .px(px(18.))
@@ -319,7 +368,7 @@ impl MeetingView {
             .on_click(cx.listener(|this, _, window, cx| {
                 // Ask first, unless Settings says not to; a host always has End to choose.
                 if this.choices.confirm_leave || this.is_host() {
-                    this.open_pop(Pop::Leave, "btn-leave", window, cx)
+                    this.open_dialog(super::dialogs::Dialog::Leave, cx)
                 } else {
                     this.leave(false, window, cx)
                 }

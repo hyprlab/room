@@ -109,3 +109,17 @@ def test_a_missing_module_does_not_break_the_page(app, client, csrf, admin, monk
     templating._js_assets.cache_clear()
     assert client.get("/").status_code == 200
     templating._js_assets.cache_clear()
+
+
+def test_the_emoji_picker_offers_the_same_emoji_on_the_web_as_in_the_app():
+    root = JS.parent.parent.parent
+    web = (root / "room" / "static" / "emoji.txt").read_text(encoding="utf-8")
+    app = (root / "clients" / "desktop" / "assets" / "emoji.txt").read_text(encoding="utf-8")
+    assert web == app, "run clients/desktop/dev/emoji-list.py, which writes both"
+
+
+def test_the_app_draws_the_same_background_pictures_as_the_web():
+    root = JS.parent.parent.parent
+    for web in sorted((root / "room" / "static" / "img" / "backgrounds").glob("*.svg")):
+        app = root / "clients" / "desktop" / "assets" / "img" / f"bg-{web.name}"
+        assert app.read_bytes() == web.read_bytes(), f"copy {web.name} to {app}"

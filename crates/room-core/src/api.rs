@@ -199,6 +199,12 @@ impl Server {
         Ok(hello)
     }
 
+    /// The meetings shown on the server's sign-in page.
+    pub async fn listed(&self) -> ApiResult<Vec<crate::models::Listed>> {
+        let body = self.get_value("/api/v1/listed").await?;
+        serde_json::from_value(body["meetings"].clone()).map_err(|_| ApiError::NotRoom)
+    }
+
     pub async fn sign_in(&self, email: &str, password: &str) -> ApiResult<Me> {
         let body = self.post_value("/api/v1/sign-in", &json!({"email": email, "password": password})).await?;
         self.signed_in(body)
@@ -247,6 +253,33 @@ impl Server {
     pub async fn create_meeting(&self, fields: &Value) -> ApiResult<Meeting> {
         let body = self.post_value("/meetings", fields).await?;
         serde_json::from_value(body["meeting"].clone()).map_err(|_| ApiError::NotRoom)
+    }
+
+    /// One of the account's meetings as the schedule form edits it.
+    pub async fn meeting(&self, id: i64) -> ApiResult<Meeting> {
+        let body = self.get_value(&format!("/meetings/{id}.json")).await?;
+        serde_json::from_value(body["meeting"].clone()).map_err(|_| ApiError::NotRoom)
+    }
+
+    pub async fn update_meeting(&self, id: i64, fields: &Value) -> ApiResult<Meeting> {
+        let body = self.post_value(&format!("/meetings/{id}"), fields).await?;
+        serde_json::from_value(body["meeting"].clone()).map_err(|_| ApiError::NotRoom)
+    }
+
+    /// A meeting's page: the meeting and its past sessions.
+    pub async fn meeting_page(&self, id: i64) -> ApiResult<crate::models::MeetingPage> {
+        self.get(&format!("/api/v1/meetings/{id}")).await
+    }
+
+    /// A session's report: attendance, polls, recordings.
+    pub async fn report(&self, session_id: i64) -> ApiResult<crate::models::Report> {
+        self.get(&format!("/api/v1/sessions/{session_id}")).await
+    }
+
+    /// The polls written ahead for a meeting, as the meeting sends them.
+    pub async fn meeting_polls(&self, id: i64) -> ApiResult<Vec<Value>> {
+        let body = self.get_value(&format!("/meetings/{id}/polls")).await?;
+        Ok(body["polls"].as_array().cloned().unwrap_or_default())
     }
 
     pub async fn delete_meeting(&self, id: i64) -> ApiResult<()> {
@@ -323,6 +356,12 @@ impl Server {
         self.get(&format!("/api/m/{code}/token")).await
     }
 
+    /// I started or stopped recording on this computer (recordings.py):
+    /// everyone sees it. Refused when the host hasn't let me record.
+    pub async fn recording(&self, code: &str, on: bool) -> ApiResult<()> {
+        self.post_value(&format!("/api/m/{code}/recording"), &json!({"on": on})).await.map(|_| ())
+    }
+
     pub async fn presence(&self, code: &str, here: bool) -> ApiResult<()> {
         self.post_value(&format!("/api/m/{code}/presence"), &json!({"here": here})).await.map(|_| ())
     }
@@ -347,6 +386,24 @@ impl Server {
     pub async fn send_chat(&self, code: &str, to: &str, body: &str, reply_to: Option<i64>) -> ApiResult<ChatMessage> {
         let data = json!({"to": to, "body": body, "replyTo": reply_to});
         let answer = self.post_value(&format!("/api/m/{code}/chat"), &data).await?;
+        serde_json::from_value(answer["message"].clone()).map_err(|_| ApiError::NotRoom)
+    }
+
+    /// Sends a sealed file to `to` (e2ee.rs seal_file), with `body`, the
+    /// sealed message that carries its name, type, size and key.
+    pub async fn send_chat_file(&self, code: &str, to: &str, body: &str, sealed: Vec<u8>) -> ApiResult<ChatMessage> {
+        if self.csrf.lock().is_empty() {
+            self.hello().await?;
+        }
+        let part = reqwest::multipart::Part::bytes(sealed)
+            .file_name("sealed")
+            .mime_str("application/octet-stream")
+            .map_err(|_| ApiError::Refused("That file can't be sent.".into(), 0))?;
+        let form =
+            reqwest::multipart::Form::new().text("to", to.to_owned()).text("body", body.to_owned()).part("file", part);
+        let token = self.csrf.lock().clone();
+        let path = format!("/api/m/{code}/chat/file");
+        let answer = self.send(self.http.post(self.absolute(&path)).header("X-CSRF", token).multipart(form)).await?;
         serde_json::from_value(answer["message"].clone()).map_err(|_| ApiError::NotRoom)
     }
 

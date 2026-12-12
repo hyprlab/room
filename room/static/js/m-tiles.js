@@ -3,8 +3,9 @@
  * the connection, and a menu. The layout decides where a tile goes and
  * whether its video is attached; this module only draws it. */
 import { Track } from "livekit-client";
-import { M, el, icon, initials, displayName, roleOf, on, emit } from "./m-core.js";
+import { M, el, icon, initials, displayName, roleOf, on, emit, hue } from "./m-core.js";
 import { pref } from "./m-prefs.js";
+import { pointAt } from "./m-ui.js";
 
 export var tiles = new Map();   // identity -> tile element
 var FEEDBACK = { yes: "✅", no: "❌", slow: "⏪", fast: "⏩", away: "☕" };
@@ -36,6 +37,7 @@ function build(identity) {
   });
   tile.append(video, avatar, el("div", "tile-badges"), name, quality, menu);
   tile.addEventListener("dblclick", function () { emit("pin", identity); });
+  tile.addEventListener("contextmenu", function (e) { emit("person-menu", { identity: identity, anchor: pointAt(e) }); });
   return tile;
 }
 
@@ -95,6 +97,7 @@ function face(tile, p) {
   var picture = (p.attributes || {}).avatar;
   span.textContent = picture ? "" : initials(displayName(p));
   span.style.backgroundImage = picture ? "url(" + JSON.stringify(picture) + ")" : "";
+  span.style.backgroundColor = picture ? "" : hue(displayName(p));
 }
 
 // Redraw everything about a person except where their tile sits.

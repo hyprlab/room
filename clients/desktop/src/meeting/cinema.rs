@@ -49,7 +49,7 @@ const HEAD: f32 = 48.;
 const GAP: f32 = 8.;
 pub const INSET: f32 = 16.;
 /// The film's controls in their pill, with its border.
-const FILM_H: f32 = super::film_bar::BAR_H + 2.;
+const FILM_H: f32 = super::film_bar::BAR_H + 14.;
 /// Under the message box in full screen, so a one-line box sits level with
 /// the toolbar beside it: half of what the toolbar is taller by.
 pub const COMPOSER_PB: f32 = (TOOL_H - 46.) / 2.;
@@ -218,8 +218,9 @@ impl MeetingView {
     fn film_pill(&self, p: &Palette, sharer: &Person, cx: &mut Context<Self>) -> Div {
         div()
             .w_full()
-            .rounded_full()
-            .px(px(8.))
+            .rounded(px(22.))
+            .px(px(14.))
+            .py(px(6.))
             .bg(gpui_kit::black().opacity(0.72))
             .border_1()
             .border_color(gpui_kit::white().opacity(0.12))
@@ -313,10 +314,7 @@ impl MeetingView {
             .gap(px(6.))
             .child(div().flex_1().min_w_0().child(self.head(p, Some(self.side_tab), cx)))
             .child(div().pt(px(8.)).flex().child(tip(look, "Chat settings")).child(hide));
-        let body = match self.side_tab {
-            Panel::Chat => self.chat_body(p, window, cx),
-            Panel::People => self.people_body(p, cx),
-        };
+        let body = self.panel_body(self.side_tab, p, window, cx);
         div()
             .w(px(PANEL_W))
             .h_full()
@@ -441,7 +439,7 @@ impl MeetingView {
             if self.cinema.chat_out() { 0. } else { 1. },
             |el, t| el.right(px(-(PANEL_W + 2.) * t)),
         );
-        let toasts = (self.cinema.show != Show::People).then(|| self.toasts(p)).flatten();
+        let toasts = (self.cinema.show != Show::People).then(|| self.toasts(p, cx)).flatten();
         div()
             .id("cinema")
             .size_full()

@@ -6,6 +6,33 @@ All notable changes to Room are documented here. The format follows
 
 ## Unreleased
 
+## [1.0.0-beta.4] — 2026-12-12
+
+### Added
+- Home lists the meetings in progress on the server, on the web and in the desktop app, beside the scheduled ones behind an In progress and Scheduled switch that opens on In progress, so you can sign in and join one at once; someone else's meeting still asks for its passcode
+- Browser chat as the desktop app has it: conversations in a row of circles with private chats and unread counts, messages as bubbles, a drawer of reactions on hover, a right-click menu, an emoji picker, and a message box that grows with a 4000-character count and an offer to split
+- Browser theater full screen as the desktop app has it: the sidebar over the film or beside it with its background, bars that come in from the edges or stay, Film controls, and View choices for the film, the film with a strip of people, Speaker and Gallery
+- In the browser, right-clicking someone's tile or row opens their menu, someone waiting offers Admit and Remove, and the stage offers the view, full screen, what shows and the invite link (in a theater, sharing or the picture's quality), as in the desktop app
+- In the browser, a meeting's menus match the desktop app: Copy invite link in More, Mirror my video under the camera, your own Mute and Stop video on your menu with the person's name over it, a Server line in Meeting information, and Back 10 seconds on your film in a theater
+- Desktop app: everything the browser's meetings have comes to the app: polls, breakout rooms, captions from others and the transcript, connection statistics, sending and saving files in chat and Save chat, backgrounds (blur, pictures, your own) and low-light adjustment, the meeting's own Settings (Audio, Video, Background, General), sounds for chat and for people joining and leaving, hold Space to talk, and Alt+C and Alt+Q
+- Desktop app: the browser's menus, dialogs and notices: Meeting information, Leave with a new host, Rename, Claim host, the host asking you to unmute, confirmations, the Share menu with its caret, Focus mode, Suspend participant activities, the hosts' More under Participants, and notices with Admit, View and Open
+- Desktop app: the whiteboard and annotating someone's shared screen, with the browser's tools, colors, undo, view-only and Save as an image, and Alt+W; the pre-join screen, reconnecting, picture in picture, your own share and several shares at once, and the theater's controls over the film, all as the browser shows them
+- Desktop app: Record (Alt+R, or in More) records the meeting on this computer as the browser does, the stage's picture and everyone's sound as a WebM in Downloads, written as it goes; everyone sees that you record, and others' recordings are announced
+- Desktop app: Share screen with its sound, in the Share menu as in the browser: it sends what every other app plays and never the meeting's own sound, on Windows 11 (and Windows 10 from build 20348) and on Linux through PipeWire or PulseAudio
+- In the browser, Share screen with its sound leaves out the meeting's own sound where the browser can, and when the browser shares none it says what it can share: in Chrome and Edge the computer's sound on Windows and ChromeOS, a tab's sound elsewhere
+- Desktop app: Picture quality lists the copies the sender actually sends, with their size and Mbps, after Auto, as in the browser
+- Desktop app: a meeting's own page and a session's report; Previous as a table with Report, the Personal room card, editing a meeting with every field of the browser's form, polls written ahead on a meeting's page, Undo after deleting a meeting, deleting recordings, Dashboard for admins in the sidebar, and the sign-in page's Upcoming meetings and Keep me signed in, all as the browser has them
+- On the web, Settings › Audio & video has Devices: the camera, microphone and speaker a meeting starts with, remembered on this browser, as the desktop app has them
+- Home on the web shows your personal room's ID with Start under the tiles, as the desktop app does
+
+### Changed
+- On the web, your account at the sidebar's foot is a card with your initials on your color, as in meetings and the desktop app
+- Desktop app: Settings › About shows what the app is built with and the changelog, Keyboard shortcuts lists all twelve, and Overview moved from Settings to Dashboard in the sidebar, as on the web
+- In the browser, Chat and Participants share one Sidebar button and switch at the sidebar's head, as in the desktop app; Save chat moved to More
+- In the browser, the meeting's host sees End where others see Leave, Chat privately is called Message privately, and hiding your own view keeps you on screen while you are alone
+- In the browser, a meeting in progress offers Join instead of Start, and Settings › Account has Sign out, with the Admin chip as the desktop app writes it
+- Desktop app: Participants, tiles, the gallery's order, the waiting and ended screens (with Rejoin), and the meeting's wording now match the browser's; initials on both take the same letters and colors
+
 ## [1.0.0-beta.3] — 2026-12-11
 
 ### Fixed

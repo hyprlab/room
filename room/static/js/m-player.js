@@ -17,6 +17,7 @@ var bar = el("div", "th-bar th-bar--player");
 var shown = null, stopCount = null, dragging = false;
 
 var play = ctl("pause", "Pause for everyone", togglePlay);
+var back = ctl("undo", "Back 10 seconds", function () { if (shown) seek(shown.video.currentTime - 10); });
 var at = el("span", "th-time", "0:00");
 var seekbar = slider("th-seek", "Seek", 1, 0.1, function (v) { seek(v); });
 var length = el("span", "th-time", "0:00");
@@ -32,7 +33,7 @@ var qual = el("button", "th-btn th-btn--text", "High");
 qual.type = "button";
 qual.addEventListener("click", function (e) { e.stopPropagation(); qualityMenu(); });
 var controls = el("div", "th-row");
-controls.append(play, mine, loud, el("span", "th-spacer"), stats, qual,
+controls.append(play, back, mine, loud, el("span", "th-spacer"), stats, qual,
   ctl("smile", "React", function (b) { openReactions(b); }),
   ctl("film", "Play another file", pickFilm),
   ctl("stop", "Stop the film", stopFilm));

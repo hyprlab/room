@@ -221,21 +221,46 @@ impl MeetingView {
         let people = self.on_stage_people();
         let strip_h = if people.is_empty() { 0. } else { STRIP_H + GAP };
         let sharer = self.sharer();
-        let bar_h = if sharer.is_some() { super::film_bar::BAR_H } else { 0. };
-        let screen_h = h - strip_h - bar_h;
-        let screen = self.screen(p, w, screen_h, cx);
+        let screen_h = h - strip_h;
+        // The whiteboard takes the screen's place, as on the web.
+        let screen = if self.board_shown() {
+            self.board_view(p, w, screen_h, cx).into_any_element()
+        } else {
+            self.screen(p, w, screen_h, cx)
+        };
         let strip = div()
             .h(px(STRIP_H))
             .flex()
             .justify_center()
             .gap(px(GAP))
             .children(people.into_iter().map(|t| self.tile(p, t, STRIP_H * 16. / 9., STRIP_H, cx)));
+        // The film's controls over its foot, while the pointer is on it, as
+        // the web app's .th-bar.
+        let controls = sharer.map(|s| {
+            div()
+                .absolute()
+                .left_0()
+                .right_0()
+                .bottom_0()
+                .pt(px(36.))
+                .px(px(12.))
+                .pb(px(8.))
+                .bg(gpui_kit::linear_gradient(
+                    180.,
+                    gpui_kit::linear_color_stop(gpui_kit::transparent_black(), 0.),
+                    gpui_kit::linear_color_stop(gpui_kit::black().opacity(0.8), 1.),
+                ))
+                .opacity(0.)
+                .group_hover("theater-screen", |st| st.opacity(1.))
+                .child(self.film_bar(p, s, cx))
+        });
         div()
             .size_full()
             .flex()
             .flex_col()
             .child(
                 div()
+                    .group("theater-screen")
                     .h(px(screen_h))
                     .w_full()
                     .relative()
@@ -244,9 +269,9 @@ impl MeetingView {
                     .bg(gpui_kit::black())
                     .child(screen)
                     .children(self.theater.falling(w, screen_h))
-                    .children(self.theater.pill_view()),
+                    .children(self.theater.pill_view())
+                    .children(controls),
             )
-            .children(sharer.map(|s| self.film_bar(p, s, cx)))
             .when(strip_h > 0., |d| d.child(div().mt(px(GAP)).child(strip)))
     }
 
@@ -261,7 +286,7 @@ impl MeetingView {
         }
     }
 
-    fn waiting_for_picture(&self, p: &Palette) -> AnyElement {
+    pub fn waiting_for_picture(&self, p: &Palette) -> AnyElement {
         div()
             .size_full()
             .flex()

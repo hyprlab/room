@@ -2,7 +2,7 @@
 //! UTC in ISO 8601; `local` shows them on this computer's clock.
 
 use chrono::{DateTime, Local, Utc};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 #[derive(Clone, Debug, Deserialize)]
@@ -56,6 +56,14 @@ pub struct Meeting {
     pub theater: bool,
     /// When this occurrence starts, in the Home and Upcoming lists.
     pub at: Option<String>,
+    /// The time zone its times are written in, as the schedule form shows.
+    #[serde(default)]
+    pub timezone: String,
+    #[serde(default, rename = "altHosts")]
+    pub alt_hosts: String,
+    /// Its own options (options.py OPTIONS), as the schedule form edits them.
+    #[serde(default)]
+    pub options: serde_json::Map<String, Value>,
 }
 
 impl Meeting {
@@ -67,6 +75,9 @@ impl Meeting {
 #[derive(Clone, Debug, Deserialize)]
 pub struct Home {
     pub me: Me,
+    /// Every meeting running on the server (api.py ``live_json``).
+    #[serde(default)]
+    pub live: Vec<LiveMeeting>,
     pub upcoming: Vec<Meeting>,
     pub anytime: Vec<Meeting>,
     pub personal: Meeting,
@@ -78,6 +89,9 @@ pub struct MeetingList {
     pub meetings: Vec<Meeting>,
     #[serde(default)]
     pub sessions: Vec<PastSession>,
+    /// With the personal room: the account's host key.
+    #[serde(default, rename = "hostKey")]
+    pub host_key: String,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -89,6 +103,52 @@ pub struct PastSession {
     pub started: String,
     pub seconds: i64,
     pub people: i64,
+    /// On a meeting's page: still going.
+    #[serde(default)]
+    pub running: bool,
+    /// In a report: the meeting's ID as people read it.
+    #[serde(default)]
+    pub pretty: String,
+}
+
+/// A meeting its host shows on the sign-in page (`GET /api/v1/listed`).
+#[derive(Clone, Debug, Deserialize)]
+pub struct Listed {
+    pub topic: String,
+    pub code: String,
+    pub start: String,
+    pub duration: i64,
+    #[serde(default)]
+    pub live: bool,
+}
+
+/// A meeting's page (`GET /api/v1/meetings/<id>`).
+#[derive(Clone, Debug, Deserialize)]
+pub struct MeetingPage {
+    pub meeting: Meeting,
+    pub past: Vec<PastSession>,
+}
+
+/// Someone in a session's attendance.
+#[derive(Clone, Debug, Deserialize)]
+pub struct Attendee {
+    pub name: String,
+    pub account: String,
+    pub role: String,
+    pub joined: Option<String>,
+    pub left: Option<String>,
+    pub seconds: i64,
+}
+
+/// A session's report (`GET /api/v1/sessions/<id>`): its polls as the
+/// meeting's polls are sent.
+#[derive(Clone, Debug, Deserialize)]
+pub struct Report {
+    pub session: PastSession,
+    pub people: Vec<Attendee>,
+    pub polls: Vec<Value>,
+    pub recordings: Vec<String>,
+    pub csv: String,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -183,6 +243,12 @@ impl ChatMessage {
         self.content.as_ref()?.get("f")?.get("name").and_then(Value::as_str)
     }
 
+    /// The sealed file it carries, once opened: its name, type, size and
+    /// the key that opens it.
+    pub fn file_info(&self) -> Option<FileInfo> {
+        serde_json::from_value(self.content.as_ref()?.get("f")?.clone()).ok()
+    }
+
     /// What it says, as a line: its text, else its file's name.
     pub fn said(&self) -> String {
         if self.deleted {
@@ -195,6 +261,18 @@ impl ChatMessage {
             _ => "Encrypted message: it was sealed before you joined.".into(),
         }
     }
+}
+
+/// A file sent in chat, as its sealed message describes it (the web app's
+/// m-seal.js sealFile): the key travels only inside the message.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct FileInfo {
+    pub name: String,
+    #[serde(rename = "type", default)]
+    pub mime: String,
+    #[serde(default)]
+    pub size: u64,
+    pub k: String,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -217,6 +295,15 @@ pub struct Waiting {
 }
 
 /// An ISO time from the server on this computer's clock.
+/// An instant (UTC, ISO 8601) as a wall clock in the time zone `zone`
+/// shows it: ("2026-12-14", "10:00 AM"), as the schedule form fills it.
+pub fn wall_time(iso: &str, zone: &str) -> Option<(String, String)> {
+    let fixed = if iso.ends_with('Z') || iso.contains('+') { iso.to_owned() } else { format!("{iso}Z") };
+    let at: jiff::Timestamp = fixed.parse().ok()?;
+    let zoned = at.in_tz(zone).ok()?;
+    Some((zoned.strftime("%Y-%m-%d").to_string(), zoned.strftime("%-I:%M %p").to_string()))
+}
+
 pub fn local(iso: &str) -> Option<DateTime<Local>> {
     let fixed = if iso.ends_with('Z') || iso.contains('+') { iso.to_owned() } else { format!("{iso}Z") };
     DateTime::parse_from_rfc3339(&fixed).ok().map(|t| t.with_timezone(&Utc).with_timezone(&Local))
@@ -224,7 +311,14 @@ pub fn local(iso: &str) -> Option<DateTime<Local>> {
 
 #[cfg(test)]
 mod tests {
-    use super::local;
+    use super::{local, wall_time};
+
+    #[test]
+    fn shows_an_instant_in_a_meetings_time_zone() {
+        let at = wall_time("2026-12-14T15:00:00Z", "America/New_York");
+        assert_eq!(at, Some(("2026-12-14".into(), "10:00 AM".into())));
+        assert!(wall_time("2026-12-14T15:00:00Z", "Nowhere/Else").is_none());
+    }
 
     #[test]
     fn reads_the_servers_times() {
@@ -241,6 +335,9 @@ pub struct Settings {
     pub account: SettingsAccount,
     /// How new meetings start out, by option (options.py OPTIONS).
     pub defaults: serde_json::Map<String, Value>,
+    /// What a theater starts with instead (options.py THEATER).
+    #[serde(default)]
+    pub theater_options: serde_json::Map<String, Value>,
     /// The person's meeting preferences (options.py PREFS).
     pub prefs: serde_json::Map<String, Value>,
     pub option_labels: std::collections::HashMap<String, String>,
@@ -322,10 +419,14 @@ pub struct Totals {
     pub uploads: u64,
 }
 
-/// A meeting running now.
+/// A meeting running now. On Home its passcode comes only for one the
+/// account hosts (`mine`); anyone else's asks for it on joining.
 #[derive(Clone, Debug, Deserialize)]
 pub struct LiveMeeting {
     pub id: i64,
+    /// Its meeting, whose page the account may open where `mine`.
+    #[serde(default, rename = "meetingId")]
+    pub meeting_id: i64,
     pub topic: String,
     pub code: String,
     #[serde(default)]
@@ -333,6 +434,10 @@ pub struct LiveMeeting {
     pub host: String,
     pub started: String,
     pub present: i64,
+    #[serde(default)]
+    pub theater: bool,
+    #[serde(default)]
+    pub mine: bool,
 }
 
 /// The mail server that sends links for forgotten passwords; its password

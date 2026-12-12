@@ -8,7 +8,7 @@ use gpui_kit::{AnyElement, Context, Div, FontWeight, ImageSource, ObjectFit, Win
 
 use super::{MeetingView, Phase};
 use crate::palette::Palette;
-use crate::ui::{avatar, error_line, field, icon, primary};
+use crate::ui::{avatar, danger, error_line, field, ghost, icon, primary};
 
 impl MeetingView {
     fn prejoin_inputs(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -18,7 +18,7 @@ impl MeetingView {
         let name = self.target.name.clone();
         let input = cx.new(|cx| InputState::new(window, cx).placeholder("Your name").default_value(name));
         let needs = self.config.as_ref().is_some_and(|c| c.needs_passcode) && self.target.passcode.is_empty();
-        let pass = needs.then(|| cx.new(|cx| InputState::new(window, cx).placeholder("Passcode").masked(true)));
+        let pass = needs.then(|| cx.new(|cx| InputState::new(window, cx).placeholder("Meeting passcode").masked(true)));
         for i in [Some(&input), pass.as_ref()].into_iter().flatten() {
             self._subs.push(cx.subscribe(i, |this, _, ev: &InputEvent, cx| {
                 if let InputEvent::PressEnter { .. } = ev {
@@ -69,6 +69,31 @@ impl MeetingView {
                 .into_any_element(),
         };
         let (mic, cam) = (self.want_mic, self.want_cam);
+        // How loud the microphone is, as the web's meter under the preview.
+        let level = self.meter.as_ref().filter(|_| mic).map_or(0., |m| (m.level() * 4.).min(1.));
+        let meter = div()
+            .absolute()
+            .bottom(px(74.))
+            .left(gpui_kit::relative(0.22))
+            .right(gpui_kit::relative(0.22))
+            .h(px(4.))
+            .rounded(px(4.))
+            .bg(gpui_kit::white().opacity(0.12))
+            .child(div().h_full().rounded(px(4.)).bg(p.accent).w(gpui_kit::relative(level)));
+        let note = self.camera_note.clone().map(|text| {
+            div()
+                .absolute()
+                .top(px(16.))
+                .left(px(16.))
+                .right(px(16.))
+                .px(px(12.))
+                .py(px(8.))
+                .rounded(px(10.))
+                .bg(gpui_kit::black().opacity(0.6))
+                .text_size(px(13.))
+                .text_color(p.muted)
+                .child(text)
+        });
         let controls = div()
             .absolute()
             .bottom(px(14.))
@@ -84,7 +109,12 @@ impl MeetingView {
             .child(
                 Self::round(p, "pre-cam", if cam { "video" } else { "video-off" }, !cam)
                     .on_click(cx.listener(|this, _, _, cx| this.toggle_camera(cx))),
-            );
+            )
+            .child(crate::ui::tip(
+                Self::round(p, "pre-settings", "settings", false)
+                    .on_click(cx.listener(|this, _, _, cx| this.open_settings("audio", cx))),
+                "Settings",
+            ));
         div()
             .relative()
             .w(px(560.))
@@ -95,6 +125,8 @@ impl MeetingView {
             .border_1()
             .border_color(p.tile_line)
             .child(picture)
+            .children(note)
+            .child(meter)
             .child(controls)
     }
 
@@ -102,43 +134,58 @@ impl MeetingView {
         self.prejoin_inputs(window, cx);
         let Some(config) = self.config.clone() else { return div() };
         let joining = self.phase == Phase::Joining;
+        let skip = !self.choices.always_preview;
+        let label = match (joining, config.owner, config.theater) {
+            (true, ..) => "Joining…",
+            (false, true, true) => "Open the theater",
+            (false, true, false) => "Start meeting",
+            (false, false, true) => "Join the theater",
+            (false, false, false) => "Join meeting",
+        };
+        let kicker = format!("{}Meeting ID {}", if config.theater { "Theater · " } else { "" }, config.pretty);
+        let sign_in = (!config.signed_in).then(|| {
+            div()
+                .flex()
+                .gap(px(4.))
+                .text_size(px(13.))
+                .text_color(p.faint)
+                .child("The host?")
+                .child(
+                    div()
+                        .id("pj-sign-in")
+                        .text_color(p.ink)
+                        .underline()
+                        .cursor_pointer()
+                        .on_click(|_, _, cx| crate::app::show_sign_in(cx))
+                        .child("Sign in"),
+                )
+                .child("to start the meeting.")
+        });
         let form = div()
             .w(px(360.))
             .flex()
             .flex_col()
             .gap(px(14.))
-            .child(div().text_size(px(11.)).font_weight(FontWeight::BOLD).text_color(p.faint).child(
-                if self.config.as_ref().is_some_and(|c| c.theater) {
-                    "THEATER · READY TO JOIN?"
-                } else {
-                    "READY TO JOIN?"
-                },
-            ))
-            .child(div().text_size(px(24.)).font_weight(FontWeight::EXTRA_BOLD).child(config.topic.clone()))
+            .child(div().mb(px(4.)).child(crate::ui::logo(24., p)))
+            .child(
+                div().text_size(px(11.)).font_weight(FontWeight::BOLD).text_color(p.faint).child(kicker.to_uppercase()),
+            )
             .child(
                 div()
-                    .text_size(px(14.))
-                    .text_color(p.muted)
-                    .child(format!("Hosted by {} · ID {}", config.host, config.pretty)),
+                    .text_size(px(30.))
+                    .font_weight(FontWeight::EXTRA_BOLD)
+                    .line_height(px(34.))
+                    .child(config.topic.clone()),
             )
+            .child(div().mt(px(-6.)).text_size(px(14.)).text_color(p.muted).child(format!("Hosted by {}", config.host)))
             .child(field(p, "Your name", self.name_input.as_ref().expect("made")))
-            .children(self.pass_input.as_ref().map(|i| field(p, "Passcode", i)))
+            .children(self.pass_input.as_ref().map(|i| field(p, "Meeting passcode", i)))
             .children(self.error.clone().map(|e| error_line(p, e)))
-            .child(
-                primary(
-                    p,
-                    "join-now",
-                    match (joining, config.owner, config.theater) {
-                        (true, ..) => "Joining…",
-                        (false, true, true) => "Open the theater",
-                        (false, true, false) => "Start meeting",
-                        (false, false, true) => "Join the theater",
-                        (false, false, false) => "Join",
-                    },
-                    joining,
-                )
-                .on_click(cx.listener(|this, _, _, cx| this.join(cx))),
-            );
+            .child(primary(p, "join-now", label, joining).on_click(cx.listener(|this, _, _, cx| this.join(cx))))
+            .child(crate::ui::checkbox(p, "pj-skip", "Join straight away next time", skip).on_click(
+                cx.listener(move |this, _, _, cx| this.set_pref("always_preview", serde_json::json!(skip), cx)),
+            ))
+            .children(sign_in);
         div()
             .size_full()
             .flex()
@@ -152,20 +199,51 @@ impl MeetingView {
     }
 
     /// A card in the middle of the window: the waiting room, or the end.
-    pub fn notice_card(&self, p: &Palette, title: String, text: String, cx: &mut Context<Self>) -> Div {
+    /// The card between screens, as the web app's lobby.html and
+    /// ended.html: the logo, a pulse while waiting, the title, the meeting's
+    /// topic, the host's message, a hint, and what can be done.
+    pub fn lobby_card(&self, p: &Palette, title: String, message: String, hint: String, cx: &mut Context<Self>) -> Div {
         let waiting = matches!(self.phase, Phase::Waiting(_) | Phase::WaitHost | Phase::Loading);
-        let pulse = div().size(px(64.)).rounded_full().bg(p.wash).flex().items_center().justify_center().child(icon(
-            if waiting { "clock" } else { "leave" },
-            28.,
-            p.accent,
-        ));
-        let close = (!waiting).then(|| {
-            primary(p, "close-window", "Close", false).w(px(160.)).on_click(|_, window, _| window.remove_window())
-        });
-        div().size_full().flex().items_center().justify_center().child(
+        let pulse = div()
+            .size(px(64.))
+            .rounded_full()
+            .bg(p.wash)
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(icon("clock", 30., p.accent));
+        let topic = self.config.as_ref().map(|c| c.topic.clone()).unwrap_or_default();
+        let actions = match &self.phase {
+            Phase::Loading => div(),
+            Phase::Waiting(_) | Phase::WaitHost => div().flex().gap(px(10.)).child(self.test_av_button(p, cx)).child(
+                danger(p, "lobby-leave", "Leave")
+                    .on_click(cx.listener(|this, _, window, cx| this.leave(false, window, cx))),
+            ),
+            Phase::Ended(why, _) => {
+                let again = !matches!(why.as_str(), "removed" | "denied" | "error");
+                div()
+                    .flex()
+                    .gap(px(10.))
+                    .when(again, |d| {
+                        d.child(
+                            primary(p, "ended-rejoin", "Rejoin", false)
+                                .on_click(cx.listener(|this, _, _, cx| this.rejoin(cx))),
+                        )
+                    })
+                    .child(
+                        ghost(p, "ended-back", "Back to Room")
+                            .h(px(42.))
+                            .on_click(|_, window, _| window.remove_window()),
+                    )
+            }
+            _ => div(),
+        };
+        div().size_full().flex().items_center().justify_center().p(px(16.)).child(
             div()
-                .w(px(420.))
-                .p(px(32.))
+                .w(px(520.))
+                .max_w_full()
+                .px(px(28.))
+                .py(px(36.))
                 .rounded(px(20.))
                 .bg(p.surface)
                 .border_1()
@@ -175,23 +253,21 @@ impl MeetingView {
                 .flex_col()
                 .items_center()
                 .gap(px(14.))
-                .child(pulse)
-                .child(div().text_center().text_size(px(19.)).font_weight(FontWeight::BOLD).child(title))
-                .when(!text.is_empty(), |d| {
-                    d.child(div().text_center().text_size(px(14.)).text_color(p.muted).child(text))
+                .child(crate::ui::logo(24., p))
+                .when(waiting, |d| d.child(pulse))
+                .child(div().text_center().text_size(px(22.)).font_weight(FontWeight::EXTRA_BOLD).child(title))
+                .when(!topic.is_empty(), |d| {
+                    d.child(div().text_center().text_color(p.muted).font_weight(FontWeight::SEMIBOLD).child(topic))
                 })
-                .children(close)
-                .when(waiting, |d| {
+                .when(!message.is_empty(), |d| {
                     d.child(
-                        div()
-                            .id("leave-waiting")
-                            .text_size(px(13.))
-                            .text_color(p.faint)
-                            .cursor_pointer()
-                            .on_click(cx.listener(|this, _, window, cx| this.leave(false, window, cx)))
-                            .child("Leave"),
+                        div().px(px(14.)).py(px(10.)).rounded(px(10.)).bg(p.field).text_size(px(14.)).child(message),
                     )
-                }),
+                })
+                .when(!hint.is_empty(), |d| {
+                    d.child(div().text_center().text_size(px(13.)).text_color(p.faint).child(hint))
+                })
+                .child(actions),
         )
     }
 }

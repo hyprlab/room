@@ -6,7 +6,10 @@
 use gpui_kit::prelude::*;
 use std::sync::Arc;
 
-use gpui_kit::{AnyElement, Context, Div, FontWeight, ImageSource, ObjectFit, RenderImage, SharedString, div, img, px};
+use gpui_kit::{
+    AnyElement, ClickEvent, Context, Div, ElementId, FontWeight, ImageSource, ObjectFit, RenderImage, SharedString,
+    Stateful, div, img, px,
+};
 use room_core::call::Person;
 
 use super::{MeetingView, Pop, View};
@@ -49,21 +52,52 @@ pub fn fit(n: usize, w: f32, h: f32) -> (usize, f32, f32) {
 }
 
 impl MeetingView {
-    /// Who gets a tile, after Hide self view and Hide non-video participants:
-    /// the spotlight first, then whoever I pinned, then the rest as they came.
+    /// Whether `person` may be seen: Hide self view (unless I'm alone),
+    /// Hide non-video participants, and focus mode, where only the hosts
+    /// and the spotlight show to anyone but a host (the web's m-order.js).
+    fn visible(&self, person: &Person) -> bool {
+        if person.local {
+            return !(self.hide_self && self.people.len() > 1);
+        }
+        if self.hide_no_video && person.camera.is_none() {
+            return false;
+        }
+        if self.meta.on("focus_mode")
+            && !self.is_host()
+            && !matches!(self.meta.role(&person.identity), "host" | "cohost")
+        {
+            return self.meta.spotlight().contains(&person.identity);
+        }
+        true
+    }
+
+    /// Who gets a tile, in the web app's gallery order: the spotlight,
+    /// my pins, me, cameras on, cameras off, each as they came; and the
+    /// people who spoke lately kept on the first page.
     pub fn tiles(&self) -> Vec<&Person> {
         let spotlight = self.meta.spotlight();
         let rank = |p: &&Person| {
             let spot = spotlight.iter().position(|s| *s == p.identity);
-            spot.or_else(|| self.pins.iter().position(|s| *s == p.identity).map(|i| 100 + i)).unwrap_or(1000)
+            let pin = self.pins.iter().position(|s| *s == p.identity).map(|i| 100 + i);
+            let rest = if p.local {
+                200
+            } else if p.camera.is_some() {
+                300
+            } else {
+                400
+            };
+            (spot.or(pin).unwrap_or(rest), p.joined_at)
         };
-        let mut tiles: Vec<&Person> = self
-            .people
-            .iter()
-            .filter(|p| !(p.local && self.hide_self && self.people.len() > 1))
-            .filter(|p| !self.hide_no_video || p.camera.is_some() || p.local)
-            .collect();
+        let mut tiles: Vec<&Person> = self.people.iter().filter(|p| self.visible(p)).collect();
         tiles.sort_by_key(rank);
+        let per = self.choices.per_page.max(2);
+        for (k, id) in self.recent.iter().take(per - 1).enumerate() {
+            let slot = per - 1 - k;
+            if let Some(at) = tiles.iter().position(|t| t.identity == *id).filter(|at| *at >= per && slot > 0) {
+                let moved = tiles.remove(at);
+                tiles.insert(slot.min(tiles.len()), moved);
+            }
+        }
         tiles
     }
 
@@ -99,6 +133,16 @@ impl MeetingView {
     }
 
     /// Someone sharing their screen, spotlighted first.
+    /// Someone's face: their profile picture when they have one, else
+    /// their initials, `size` across.
+    pub fn face(&self, person: &Person, size: f32) -> gpui_kit::AnyElement {
+        if person.attrs.avatar.is_empty() {
+            return avatar(&person.name, size).into_any_element();
+        }
+        let url = self.target.server.absolute(&person.attrs.avatar);
+        img(url).size(px(size)).flex_none().rounded_full().object_fit(ObjectFit::Cover).into_any_element()
+    }
+
     pub fn sharer(&self) -> Option<&Person> {
         self.people.iter().find(|p| p.screen.is_some())
     }
@@ -117,7 +161,69 @@ impl MeetingView {
             .or_else(|| self.people.first())
     }
 
-    pub fn tile(&self, p: &Palette, person: &Person, w: f32, h: f32, cx: &Context<Self>) -> Div {
+    /// The badges at a tile's top left, as the web app's: a raised hand,
+    /// feedback, and the spotlight or my pin.
+    fn badges(&self, p: &Palette, person: &Person) -> Div {
+        let chip = || {
+            div()
+                .min_w(px(28.))
+                .h(px(28.))
+                .px(px(6.))
+                .rounded(px(8.))
+                .flex()
+                .items_center()
+                .justify_center()
+                .bg(gpui_kit::black().opacity(0.62))
+        };
+        let feedback = room_core::protocol::FEEDBACK.iter().find(|(v, ..)| *v == person.attrs.feedback);
+        let lit = self.meta.spotlight().contains(&person.identity);
+        let mark = if lit {
+            Some("spotlight")
+        } else if self.pins.contains(&person.identity) {
+            Some("pin")
+        } else {
+            None
+        };
+        crate::assets::emoji_fallback(div())
+            .absolute()
+            .top(px(6.))
+            .left(px(6.))
+            .flex()
+            .gap(px(4.))
+            .when(!person.attrs.hand.is_empty(), |d| {
+                d.child(chip().bg(p.accent).child(icon("hand", 16., p.accent_ink)))
+            })
+            .children(feedback.map(|(_, e, _)| chip().text_size(px(16.)).child(*e)))
+            .children(mark.map(|m| chip().child(icon(m, 16., gpui_kit::white()))))
+    }
+
+    /// The name at a tile's foot: a muted microphone, a crown for a host,
+    /// and the name ("(you)" for me) unless names are hidden.
+    fn name_plate(&self, p: &Palette, person: &Person, w: f32, small: bool) -> Div {
+        let host = matches!(self.meta.role(&person.identity), "host" | "cohost");
+        let me = if person.local { " (you)" } else { "" };
+        div()
+            .absolute()
+            .left(px(6.))
+            .bottom(px(6.))
+            .max_w(px(w - 12.))
+            .flex()
+            .items_center()
+            .gap(px(5.))
+            .pl(px(6.))
+            .pr(px(8.))
+            .py(px(3.))
+            .rounded(px(6.))
+            .bg(gpui_kit::black().opacity(0.62))
+            .text_color(gpui_kit::white())
+            .text_size(px(if small { 11. } else { 12.5 }))
+            .font_weight(FontWeight::SEMIBOLD)
+            .when(!person.mic_on, |d| d.child(icon("mic-off", 14., p.live)))
+            .when(host, |d| d.child(icon("crown", 14., p.accent)))
+            .when(self.choices.show_names, |d| d.child(div().truncate().child(format!("{}{me}", person.name))))
+    }
+
+    pub fn tile(&self, p: &Palette, person: &Person, w: f32, h: f32, cx: &Context<Self>) -> Stateful<Div> {
         let small = h < 140.;
         let picture = person.camera.as_ref().and_then(|_| self.image(&format!("{}:cam", person.identity)));
         let face: AnyElement = match picture {
@@ -132,52 +238,46 @@ impl MeetingView {
                 .flex()
                 .items_center()
                 .justify_center()
-                .child(avatar(&person.name, (h * 0.36).clamp(28., 110.)))
+                .child(self.face(person, (h * 0.6).min(96.)))
                 .into_any_element(),
         };
-        let host = match self.meta.role(&person.identity) {
-            "host" => " (Host)",
-            "cohost" => " (Co-host)",
-            _ => "",
-        };
-        let me = if person.local { " (me)" } else { "" };
-        let plate = div()
-            .absolute()
-            .left(px(6.))
-            .bottom(px(6.))
-            .max_w(px(w - 12.))
-            .flex()
-            .items_center()
-            .gap(px(5.))
-            .px(px(7.))
-            .py(px(3.))
-            .rounded(px(6.))
-            .bg(gpui_kit::black().opacity(0.6))
-            .text_color(gpui_kit::white())
-            .text_size(px(if small { 11. } else { 12.5 }))
-            .when(self.pins.contains(&person.identity), |d| d.child(icon("pin", 12., gpui_kit::white())))
-            .when(!person.mic_on, |d| d.child(icon("mic-off", 13., p.live)))
-            .child(div().truncate().child(format!("{}{host}{me}", person.name)));
-        let hand = (!person.attrs.hand.is_empty()).then(|| {
-            div().absolute().top(px(6.)).left(px(6.)).px(px(6.)).py(px(4.)).rounded(px(6.)).bg(p.accent).child(icon(
-                "hand",
-                16.,
-                p.accent_ink,
-            ))
-        });
         let reaction = self.reactions.get(&person.identity).map(|(emoji, _)| {
             crate::assets::emoji_fallback(div())
                 .absolute()
-                .top(px(6.))
-                .right(px(8.))
-                .text_size(px(if small { 22. } else { 34. }))
+                .top(px(8.))
+                .right(px(44.))
+                .text_size(px(30.))
                 .child(SharedString::from(emoji.clone()))
         });
-        let feedback =
-            room_core::protocol::FEEDBACK.iter().find(|(v, ..)| *v == person.attrs.feedback).map(|(_, e, _)| {
-                crate::assets::emoji_fallback(div()).absolute().top(px(6.)).right(px(8.)).text_size(px(20.)).child(*e)
-            });
-        self.with_menu(div(), Pop::Person(person.identity.clone()), cx)
+        // How the connection is: shown when it isn't excellent.
+        let quality = match person.quality {
+            2 => Some(p.accent),
+            1 => Some(p.live),
+            _ => None,
+        };
+        let group = SharedString::from(format!("tile-{}", person.identity));
+        let key = format!("tm-{}", person.identity);
+        let who = person.identity.clone();
+        let menu = div()
+            .id(ElementId::Name(SharedString::from(key.clone())))
+            .absolute()
+            .top(px(6.))
+            .right(px(6.))
+            .size(px(30.))
+            .rounded(px(8.))
+            .flex()
+            .items_center()
+            .justify_center()
+            .bg(gpui_kit::black().opacity(0.62))
+            .opacity(0.)
+            .group_hover(group.clone(), |s| s.opacity(1.))
+            .child(crate::popover::anchor(key.clone()))
+            .on_click(cx.listener(move |this, _, window, cx| this.open_pop(Pop::Person(who.clone()), &key, window, cx)))
+            .child(icon("more", 16., gpui_kit::white()));
+        let pin = person.identity.clone();
+        let id = ElementId::Name(SharedString::from(format!("tile-{}", person.identity)));
+        self.with_menu(div().id(id), Pop::Person(person.identity.clone()), cx)
+            .group(group)
             .w(px(w))
             .h(px(h))
             .flex_none()
@@ -187,10 +287,17 @@ impl MeetingView {
             .bg(p.tile)
             .border_2()
             .border_color(if person.speaking { p.accent } else { p.tile_line })
+            .on_click(cx.listener(move |this, ev: &ClickEvent, _, cx| {
+                if ev.click_count() == 2 {
+                    this.toggle_pin(&pin, cx);
+                }
+            }))
             .child(face)
-            .when(self.choices.show_names || !person.mic_on, |d| d.child(plate))
-            .children(hand)
-            .children(reaction.or(feedback))
+            .child(self.badges(p, person))
+            .child(self.name_plate(p, person, w, small))
+            .children(quality.map(|c| div().absolute().right(px(8.)).bottom(px(8.)).child(icon("signal", 15., c))))
+            .child(menu)
+            .children(reaction)
     }
 
     fn gallery(&self, p: &Palette, w: f32, h: f32, cx: &Context<Self>) -> Div {
@@ -239,21 +346,121 @@ impl MeetingView {
             .child(div().flex_1().flex().items_center().children(main.map(|m| self.tile(p, m, mw, mh, cx))))
     }
 
-    fn share_view(&self, p: &Palette, sharer: &Person, w: f32, h: f32, cx: &Context<Self>) -> Div {
-        let picture = self.image(&format!("{}:screen", sharer.identity));
+    /// Who shares a screen now: the others whose screens come in, and me
+    /// when I share mine, by identity and name, in the order they began.
+    pub fn shares(&self) -> Vec<(String, String)> {
+        let mut list: Vec<(String, String)> = self
+            .people
+            .iter()
+            .filter(|p| p.screen.is_some() && !p.local)
+            .map(|p| (p.identity.clone(), p.name.clone()))
+            .collect();
+        if self.call.as_ref().is_some_and(|c| c.sharing()) {
+            list.push((self.me.clone(), "You".into()));
+        }
+        list
+    }
+
+    /// My own screen while I share it, as the web app's note: a screen
+    /// showing itself would recede forever.
+    fn my_share_card(&self, p: &Palette, cx: &Context<Self>) -> AnyElement {
+        let card = div()
+            .w(px(420.))
+            .max_w_full()
+            .px(px(28.))
+            .py(px(36.))
+            .rounded(px(20.))
+            .bg(p.surface)
+            .border_1()
+            .border_color(p.line)
+            .flex()
+            .flex_col()
+            .items_center()
+            .gap(px(14.))
+            .child(div().text_size(px(22.)).font_weight(FontWeight::EXTRA_BOLD).child("You are sharing your screen"))
+            .child(div().text_size(px(13.)).text_color(p.faint).child("Everyone in the meeting can see it."))
+            .child(
+                crate::ui::primary(p, "stop-my-share", "Stop sharing", false)
+                    .bg(p.leave)
+                    .text_color(gpui_kit::white())
+                    .on_click(cx.listener(|this, _, _, cx| this.toggle_share(cx))),
+            );
+        div().size_full().flex().items_center().justify_center().child(card).into_any_element()
+    }
+
+    fn share_view(&self, p: &Palette, w: f32, h: f32, cx: &mut Context<Self>) -> Div {
+        let shares = self.shares();
+        let chosen = self.chosen_share.clone().filter(|c| shares.iter().any(|s| &s.0 == c));
+        let (id, _) = chosen
+            .and_then(|c| shares.iter().find(|s| s.0 == c).cloned())
+            .or_else(|| shares.last().cloned())
+            .unwrap_or_default();
+        let sharer = self.people.iter().find(|x| x.identity == id && !x.local);
         let side_w = if w > 900. { 220. } else { 0. };
         let screen_w = if side_w > 0. { w - side_w - GAP } else { w };
-        let screen: AnyElement = match picture {
-            Some(image) => fitted(image, screen_w, h),
-            None => div()
-                .size_full()
-                .flex()
-                .items_center()
-                .justify_center()
-                .text_color(p.faint)
-                .child("Loading the shared screen…")
-                .into_any_element(),
+        let tabs_h = if shares.len() > 1 { 38. } else { 0. };
+        let frame_h = h - tabs_h;
+        // Marks over someone's screen lie exactly on its picture.
+        let mut marks = None;
+        let screen: AnyElement = match sharer {
+            _ if self.board_shown() => self.board_view(p, screen_w, h, cx).into_any_element(),
+            None => self.my_share_card(p, cx),
+            Some(s) => match self.image(&format!("{}:screen", s.identity)) {
+                Some(image) => {
+                    let size = image.size(0);
+                    let (iw, ih) = (size.width.0.max(1) as f32, size.height.0.max(1) as f32);
+                    let scale = (screen_w / iw).min(frame_h / ih);
+                    let (dw, dh) = (iw * scale, ih * scale);
+                    if s.film.is_none() {
+                        marks =
+                            self.marks_layer(p, &s.identity, ((screen_w - dw) / 2., (frame_h - dh) / 2., dw, dh), cx);
+                    }
+                    fitted(image, screen_w, frame_h)
+                }
+                None => self.waiting_for_picture(p),
+            },
         };
+        let sharer = sharer.filter(|_| !self.board_shown());
+        let label = sharer.map(|s| {
+            let words = match &s.film {
+                Some(title) => format!("Now showing: {title}"),
+                None => format!("{}'s screen", s.name),
+            };
+            div().absolute().top(px(10.)).left_0().right_0().flex().justify_center().child(
+                div()
+                    .px(px(12.))
+                    .py(px(5.))
+                    .rounded_full()
+                    .bg(gpui_kit::black().opacity(0.7))
+                    .text_color(gpui_kit::white())
+                    .text_size(px(12.5))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(words),
+            )
+        });
+        // Several shares at once: a tab for each, as on the web.
+        let tabs = (shares.len() > 1).then(|| {
+            div().h(px(tabs_h)).flex().items_center().gap(px(6.)).px(px(6.)).children(shares.iter().map(
+                |(who, name)| {
+                    let on = *who == id;
+                    let pick = who.clone();
+                    div()
+                        .id(ElementId::Name(SharedString::from(format!("share-tab-{who}"))))
+                        .px(px(12.))
+                        .py(px(5.))
+                        .rounded_full()
+                        .bg(if on { p.accent } else { gpui_kit::white().opacity(0.08) })
+                        .text_color(if on { p.accent_ink } else { p.muted })
+                        .text_size(px(12.5))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.chosen_share = Some(pick.clone());
+                            cx.notify();
+                        }))
+                        .child(name.clone())
+                },
+            ))
+        });
         let side = div().w(px(side_w)).flex_none().flex().flex_col().gap(px(GAP)).children(
             self.tiles()
                 .into_iter()
@@ -265,28 +472,18 @@ impl MeetingView {
             .flex()
             .gap(px(GAP))
             .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .h_full()
-                    .relative()
-                    .rounded(px(10.))
-                    .overflow_hidden()
-                    .bg(gpui_kit::black())
-                    .child(screen)
-                    .child(
-                        div()
-                            .absolute()
-                            .top(px(8.))
-                            .left(px(8.))
-                            .px(px(8.))
-                            .py(px(4.))
-                            .rounded(px(6.))
-                            .bg(gpui_kit::black().opacity(0.6))
-                            .text_color(gpui_kit::white())
-                            .text_size(px(12.5))
-                            .child(format!("{} is sharing", sharer.name)),
-                    ),
+                div().flex_1().min_w_0().h_full().flex().flex_col().children(tabs).child(
+                    div()
+                        .flex_1()
+                        .min_h_0()
+                        .relative()
+                        .rounded(px(10.))
+                        .overflow_hidden()
+                        .bg(gpui_kit::black())
+                        .child(screen)
+                        .children(label)
+                        .children(marks),
+                ),
             )
             .when(side_w > 0., |d| d.child(side))
     }
@@ -297,30 +494,31 @@ impl MeetingView {
         let (iw, ih) = (w - 2. * pad, h - 2. * pad);
         // A theater's full screen shows everyone here in place of the film.
         let theater = self.is_theater() && self.cinema_shows().is_none();
-        let sharer = self.sharer().filter(|_| !self.is_theater());
-        let body = match (sharer, self.view) {
+        let sharing = (self.board_shown() && !theater) || (!self.is_theater() && !self.shares().is_empty());
+        let body = match (sharing, self.view) {
             _ if theater => self.theater_stage(p, iw, ih, cx),
-            (Some(sharer), _) => self.share_view(p, sharer, iw, ih, cx),
-            (None, View::Speaker) => self.speaker_view(p, iw, ih, cx),
-            (None, View::Gallery) => self.gallery(p, iw, ih, cx),
+            (true, _) => self.share_view(p, iw, ih, cx),
+            (false, View::Speaker) => self.speaker_view(p, iw, ih, cx),
+            (false, View::Gallery) => self.gallery(p, iw, ih, cx),
         };
         let pages = self.pages();
         let arrow = |id: &'static str, glyph: &'static str, left: bool| {
             div()
                 .id(id)
                 .absolute()
-                .top(px(h / 2. - 22.))
-                .when(left, |d| d.left(px(6.)))
-                .when(!left, |d| d.right(px(6.)))
-                .size(px(44.))
-                .rounded_full()
-                .bg(gpui_kit::black().opacity(0.55))
+                .top(px(h / 2. - 32.))
+                .when(left, |d| d.left(px(8.)))
+                .when(!left, |d| d.right(px(8.)))
+                .w(px(40.))
+                .h(px(64.))
+                .rounded(px(10.))
+                .bg(gpui_kit::rgba(0x1E1E1ED9))
                 .flex()
                 .items_center()
                 .justify_center()
                 .child(icon(glyph, 22., gpui_kit::white()))
         };
-        let gallery_pages = !theater && sharer.is_none() && self.view == View::Gallery && pages > 1;
+        let gallery_pages = !theater && !sharing && self.view == View::Gallery && pages > 1;
         self.with_menu(div(), Pop::Stage, cx)
             .relative()
             .w(px(w))
@@ -341,48 +539,23 @@ impl MeetingView {
                     cx.notify();
                 })))
             })
-            .children(self.toasts(p))
-            .children(self.ask_card(p, cx))
-    }
-
-    /// The host asked me to unmute or start my video.
-    fn ask_card(&self, p: &Palette, cx: &mut Context<Self>) -> Option<Div> {
-        let what = self.asked.clone()?;
-        let video = what == "video";
-        let (title, yes) = if video {
-            ("The host asks you to start your video", "Start video")
-        } else {
-            ("The host asks you to unmute", "Unmute")
-        };
-        let card = div()
-            .w(px(380.))
-            .p(px(20.))
-            .rounded(px(14.))
-            .bg(p.surface)
-            .border_1()
-            .border_color(p.line_strong)
-            .shadow_lg()
-            .flex()
-            .flex_col()
-            .gap(px(14.))
-            .child(div().text_size(px(16.)).font_weight(FontWeight::BOLD).child(title))
-            .child(
-                div()
-                    .flex()
-                    .justify_end()
-                    .gap(px(8.))
-                    .child(crate::ui::ghost(p, "ask-no", "Later").on_click(cx.listener(|this, _, _, cx| {
-                        this.asked = None;
-                        cx.notify();
-                    })))
-                    .child(crate::ui::primary(p, "ask-yes", yes, false).h(px(34.)).on_click(cx.listener(
-                        move |this, _, _, cx| {
-                            this.asked = None;
-                            if video { this.toggle_camera(cx) } else { this.toggle_mic(cx) }
-                        },
-                    ))),
-            );
-        Some(div().absolute().inset_0().flex().items_center().justify_center().child(card))
+            .when(gallery_pages, |d| {
+                d.child(
+                    div().absolute().bottom(px(8.)).left_0().right_0().flex().justify_center().child(
+                        div()
+                            .px(px(10.))
+                            .py(px(2.))
+                            .rounded_full()
+                            .bg(gpui_kit::black().opacity(0.6))
+                            .text_size(px(12.))
+                            .text_color(p.muted)
+                            .child(format!("{} / {pages}", self.page.min(pages - 1) + 1)),
+                    ),
+                )
+            })
+            .children(self.captions_view(w))
+            .children(self.banner_view(p, cx))
+            .children(self.toasts(p, cx))
     }
 }
 

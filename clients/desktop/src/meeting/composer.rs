@@ -3,7 +3,8 @@
 //! a new line. A message holds 4000 characters: the count shows from 3900,
 //! yellow, and turns red at 4000, but typing goes on; sending something
 //! longer offers to send it as several messages, cut where a paragraph, a
-//! line, a sentence or a word ends.
+//! line, a sentence or a word ends. Beside it, any emoji (picker.rs) and a
+//! file to send (files.rs).
 
 use gpui_kit::component::input::{InputEvent, Textarea, TextareaState};
 use gpui_kit::prelude::*;
@@ -246,8 +247,8 @@ impl MeetingView {
         )
     }
 
-    /// The message box, with the message it answers over it, a button for
-    /// any emoji beside it, and its length under it near the limit.
+    /// The message box, with the message it answers over it, buttons for any
+    /// emoji and a file beside it, and its length under it near the limit.
     pub fn composer(&self, p: &Palette, input: &Entity<TextareaState>, cx: &mut Context<Self>) -> Div {
         let answering = self.replying.and_then(|id| self.chat.iter().find(|m| m.id == id));
         let reply = answering.map(|m| self.note(p, format!("Replying to {}", m.from_name), cx));
@@ -255,6 +256,13 @@ impl MeetingView {
             tip(icon_button(p, "chat-emoji", "smile", 18.), "Emoji").relative().child(anchor("chat-emoji")).on_click(
                 cx.listener(|this, _, window, cx| this.open_picker(EmojiFor::Composer, Some("chat-emoji"), window, cx)),
             );
+        // A file to send, unless the host has turned that off.
+        let attach = self.may_send_files().then(|| {
+            div().pb(px(7.)).child(
+                tip(icon_button(p, "chat-attach", "attach", 18.), "Send a file")
+                    .on_click(cx.listener(|this, _, _, cx| this.pick_file(cx))),
+            )
+        });
         let field = Textarea::new(input)
             .py(px(FIELD_PY))
             .bg(p.field)
@@ -276,7 +284,8 @@ impl MeetingView {
                     .items_end()
                     .gap(px(6.))
                     .child(div().flex_1().min_w_0().child(field))
-                    .child(div().pb(px(7.)).child(emoji)),
+                    .child(div().pb(px(7.)).child(emoji))
+                    .children(attach),
             )
             .children(self.length(p))
     }

@@ -21,8 +21,35 @@
     </span>
   </div>
   <div class="mrow-actions">
-    <a class="btn btn--ghost btn--xs" href="{{ url_for('join.page', code=meeting.code) }}">Start</a>
+    <a class="btn btn--ghost btn--xs" href="{{ url_for('join.page', code=meeting.code) }}">{{ "Join" if meeting.live_session else "Start" }}</a>
     {{ meeting_tools(meeting) }}
+  </div>
+</li>
+{% endmacro %}
+
+{#- A meeting in progress on the server: since when, what, whose, how many
+    are in it, and Join (main.live_join_url: the passcode only for one this
+    account hosts). -#}
+{% macro live_row(session, present) %}
+{% set meeting = session.meeting %}
+<li class="mrow mrow--live">
+  <div class="mrow-when">
+    <span class="mrow-day">Since</span>
+    <span class="mrow-time">{{ session.started_at|local("%-I:%M %p") }}</span>
+  </div>
+  <div class="mrow-main">
+    {% if hosts(meeting) %}
+    <a class="mrow-title" href="{{ url_for('main.meeting_page', meeting_id=meeting.id) }}">{{ meeting.topic }}</a>
+    {% else %}
+    <span class="mrow-title">{{ meeting.topic }}</span>
+    {% endif %}
+    <span class="mrow-sub">
+      {{ meeting.host.display_name }} · {{ present }} {{ "person" if present == 1 else "people" }}
+      {%- if meeting.options.theater %} · {{ icon("film", "inline-icon") }} Theater{% endif %}
+    </span>
+  </div>
+  <div class="mrow-actions">
+    <a class="btn btn--ghost btn--xs" href="{{ live_join_url(meeting) }}">Join</a>
   </div>
 </li>
 {% endmacro %}

@@ -89,6 +89,19 @@ pub fn open(key: &LessSafeKey, sealed: &[u8], aad: &str) -> Option<Vec<u8>> {
     Some(plain.to_vec())
 }
 
+/// A file sealed with a key of its own, as the web app's m-seal.js does it:
+/// the bytes to upload, and the key the message carries (its "k").
+pub fn seal_file(data: &[u8]) -> (Vec<u8>, String) {
+    let raw: [u8; 32] = random();
+    (seal(&aes_key(&raw), data, "file"), b64(&raw))
+}
+
+/// A sealed file's bytes, with the key its message carried.
+pub fn open_file(sealed: &[u8], key: &str) -> Option<Vec<u8>> {
+    let raw = unb64(key).filter(|k| k.len() == 32)?;
+    open(&aes_key(&raw), sealed, "file")
+}
+
 /// The code everyone compares: four groups of five digits from SHA-256 of
 /// each person's identity and public key, a line each, sorted.
 pub fn security_code(people: &[(String, String)]) -> String {
@@ -348,6 +361,15 @@ fn use_index(manager: &livekit::e2ee::manager::E2eeManager, me: &ParticipantIden
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_file_opens_only_with_its_own_key() {
+        let (sealed, key) = seal_file(b"a picture");
+        assert_eq!(open_file(&sealed, &key).unwrap(), b"a picture");
+        let (_, other) = seal_file(b"x");
+        assert!(open_file(&sealed, &other).is_none());
+        assert!(open_file(&sealed, "short").is_none());
+    }
 
     #[test]
     fn two_pairs_work_out_the_same_secret_and_seal_for_each_other() {

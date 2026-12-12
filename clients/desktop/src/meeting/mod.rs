@@ -8,22 +8,36 @@
 //! and room-core's call carries the media.
 
 mod actions;
+mod annotate;
+mod asks;
+mod backgrounds;
 mod bar;
+mod board;
+mod captions;
 mod chat;
 mod choices;
 mod cinema;
 mod composer;
 mod context;
 mod convos;
+mod dialogs;
+mod drawpad;
 mod events;
+mod files;
 mod film_bar;
 mod menus;
 mod motion;
+mod msettings;
 mod panels;
 mod picker;
+mod pip;
+mod polls;
 mod prejoin;
+mod recorder;
 mod render;
+mod rooms;
 mod stage;
+mod stats;
 mod theater;
 
 use std::collections::HashMap;
@@ -68,7 +82,8 @@ pub enum Phase {
     /// The meeting hasn't started and only its host can start it.
     WaitHost,
     In,
-    /// Out, with a heading and why.
+    /// Out, and why: "left", "ended", "removed", "denied", "elsewhere",
+    /// "lost", or "error" with what went wrong.
     Ended(String, String),
 }
 
@@ -82,6 +97,27 @@ pub enum View {
 pub enum Panel {
     People,
     Chat,
+    Polls,
+    Rooms,
+    Transcript,
+}
+
+impl Panel {
+    /// Chat and Participants share the sidebar's segmented head; the rest
+    /// have a title and a close button, as on the web.
+    pub fn tabbed(self) -> bool {
+        matches!(self, Panel::People | Panel::Chat)
+    }
+
+    pub fn title(self) -> &'static str {
+        match self {
+            Panel::People => "Participants",
+            Panel::Chat => "Chat",
+            Panel::Polls => "Polls",
+            Panel::Rooms => "Breakout rooms",
+            Panel::Transcript => "Transcript",
+        }
+    }
 }
 
 /// What opens over the meeting beside the control that opened it: a
@@ -92,10 +128,17 @@ pub enum Pop {
     Camera,
     React,
     More,
-    Leave,
     Security,
     View,
-    Info,
+    /// A host's More under Participants.
+    PeopleMore,
+    /// Which breakout room someone goes to, by identity.
+    Assign(String),
+    /// One answer or several, for a question being written.
+    PollKind(usize),
+    /// A drop-down's list in Settings: "mic", "speaker", "camera",
+    /// "gallery" or "tone".
+    Choose(&'static str),
     /// What can be done to someone, from Participants or their tile.
     Person(String),
     /// A chat message's right-click menu.
@@ -104,8 +147,6 @@ pub enum Pop {
     Waiting(String),
     /// The stage's right-click menu: the view and what it shows.
     Stage,
-    /// The box to rename someone (or myself).
-    Rename(String),
     /// Every emoji, for a reaction or the message being written.
     Emoji(EmojiFor),
     /// Whom a new private chat can be with.
@@ -116,6 +157,8 @@ pub enum Pop {
     Share,
     /// The quality of someone else's film or screen.
     Quality,
+    /// How much my own film streams at.
+    FilmQuality,
 }
 
 /// Where a picked emoji goes.
@@ -145,9 +188,8 @@ pub struct MeetingView {
     typed: usize,
     /// Enter was pressed on a message too long for one: offer to split it.
     split_offer: bool,
-    /// The emoji picker's search, and the rename box, while open.
+    /// The emoji picker's search, while open.
     emoji_search: Option<Entity<InputState>>,
-    rename_input: Option<Entity<InputState>>,
     /// Where the emoji picker is scrolled to.
     emoji_scroll: UniformListScrollHandle,
     /// The open conversation's messages, kept at the newest.
@@ -167,8 +209,21 @@ pub struct MeetingView {
     pub view: View,
     pub page: usize,
     pub panel: Option<Panel>,
-    /// The sidebar's last choice, where it opens again.
+    /// The dialog open over the meeting (dialogs.rs).
+    pub dialog: Option<dialogs::Dialog>,
+    /// In the open dialog: the value its drop-down has chosen, and whether
+    /// its list is open.
+    pub dialog_pick: Option<String>,
+    pub dialog_list: bool,
+    /// The open dialog's text box, and what the server said was wrong.
+    pub dialog_input: Option<Entity<InputState>>,
+    pub dialog_error: Option<String>,
+    /// The search over Participants.
+    pub people_search: Option<Entity<InputState>>,
+    /// What the sidebar shows (in full screen, while it is away too).
     pub side_tab: Panel,
+    /// The last of Chat and Participants, where the Sidebar opens again.
+    pub last_tab: Panel,
     /// The open menu, and where its control is.
     pub pop: Option<(Pop, Bounds<Pixels>)>,
     /// The menu just closed, fading out.
@@ -203,10 +258,39 @@ pub struct MeetingView {
     pub film_volume: Entity<SliderState>,
     /// How solid the chat's background is in a theater's full screen.
     pub chat_shade: Entity<SliderState>,
-    pub notices: Vec<(String, Instant)>,
-    /// The host asked me to unmute ("unmute") or start my video ("video").
-    pub asked: Option<String>,
+    pub notices: Vec<motion::Notice>,
+    /// The banner across the stage, if any (motion.rs).
+    pub banner: Option<motion::Banner>,
+    /// Breakout rooms (rooms.rs), and the media server's room I'm in.
+    pub rooms: rooms::RoomsUi,
+    /// Polls (polls.rs).
+    pub polls: polls::PollsUi,
+    /// Captions and the transcript (captions.rs).
+    pub captions: captions::CaptionsUi,
+    /// The whiteboard (board.rs) and the marks on shared screens (annotate.rs).
+    pub board: board::BoardUi,
+    pub marks: annotate::MarksUi,
+    /// Recording on this computer (recorder.rs).
+    pub record: recorder::RecordUi,
+    /// Connection statistics, while their dialog is open (stats.rs).
+    pub stats: stats::StatsUi,
+    /// The meeting's own Settings dialog (msettings.rs).
+    pub settings: msettings::SettingsUi,
+    pub room_name: String,
     pub last_speaker: Option<String>,
+    /// Who spoke lately, most recent first (not me).
+    pub recent: Vec<String>,
+    /// Space is held to talk while muted.
+    pub talking: bool,
+    /// Whose share shows when several share at once.
+    pub chosen_share: Option<String>,
+    /// The picture-in-picture window, while open (pip.rs).
+    pub pip: Option<AnyWindowHandle>,
+    /// The connection dropped and is being made again.
+    pub reconnecting: bool,
+    /// The microphone's level before joining, and why the camera won't show.
+    pub meter: Option<room_core::sound::Meter>,
+    pub camera_note: Option<String>,
     pub hide_self: bool,
     pub hide_no_video: bool,
     /// Who I pinned, on this screen only, first first.
@@ -298,7 +382,6 @@ impl MeetingView {
             typed: 0,
             split_offer: false,
             emoji_search: None,
-            rename_input: None,
             emoji_scroll: UniformListScrollHandle::default(),
             chat_scroll: ScrollHandle::new(),
             pop_sub: None,
@@ -313,7 +396,14 @@ impl MeetingView {
             view: View::Gallery,
             page: 0,
             panel: None,
+            dialog: None,
+            dialog_pick: None,
+            dialog_list: false,
+            dialog_input: None,
+            dialog_error: None,
+            people_search: None,
             side_tab: Panel::Chat,
+            last_tab: Panel::Chat,
             pop: None,
             pop_leaving: None,
             panel_since: Instant::now(),
@@ -333,8 +423,24 @@ impl MeetingView {
             film_volume,
             chat_shade,
             notices: Vec::new(),
-            asked: None,
+            banner: None,
+            rooms: rooms::RoomsUi::default(),
+            polls: polls::PollsUi::default(),
+            captions: captions::CaptionsUi::default(),
+            board: board::BoardUi::default(),
+            marks: annotate::MarksUi::default(),
+            record: recorder::RecordUi::default(),
+            stats: stats::StatsUi::default(),
+            settings: msettings::SettingsUi::default(),
+            room_name: String::new(),
             last_speaker: None,
+            recent: Vec::new(),
+            talking: false,
+            chosen_share: None,
+            pip: None,
+            reconnecting: false,
+            meter: None,
+            camera_note: None,
             hide_self: choices.hide_self,
             hide_no_video: choices.hide_non_video,
             pins: Vec::new(),
@@ -360,7 +466,7 @@ impl MeetingView {
             let _ = this.update(cx, |this, cx| {
                 match found {
                     Ok(config) => this.loaded(config, cx),
-                    Err(err) => this.phase = Phase::Ended("This meeting can't be opened".into(), err.to_string()),
+                    Err(err) => this.phase = Phase::Ended("error".into(), err.to_string()),
                 }
                 cx.notify();
             });
@@ -370,7 +476,13 @@ impl MeetingView {
 
     /// The meeting known: how to join it, by the preferences it brings, and
     /// straight in when the preview is turned off and nothing is missing.
-    fn loaded(&mut self, config: room_core::models::MeetingConfig, cx: &mut Context<Self>) {
+    fn loaded(&mut self, mut config: room_core::models::MeetingConfig, cx: &mut Context<Self>) {
+        // A guest's own preferences, kept on this computer, over the server's.
+        if !config.signed_in
+            && let Some(map) = config.prefs.as_object_mut()
+        {
+            map.extend(prefs(cx).meeting);
+        }
         let c = Choices::new(&config, &prefs(cx));
         let video_allowed = if config.owner { config.host_video } else { config.participant_video };
         self.want_cam = !c.video_off_on_join && video_allowed;
@@ -381,7 +493,9 @@ impl MeetingView {
             && (!config.needs_passcode || !self.target.passcode.is_empty());
         self.choices = c;
         self.config = Some(config);
+        self.apply_background();
         self.phase = Phase::Prejoin;
+        self.meter = room_core::sound::Meter::start();
         if self.want_cam {
             self.start_preview(cx);
         }
@@ -390,14 +504,36 @@ impl MeetingView {
         }
     }
 
+    /// Back into the meeting after leaving it, as a fresh start: the
+    /// web app reloads its page.
+    pub fn rejoin(&mut self, cx: &mut Context<Self>) {
+        let Some(config) = self.config.clone() else { return };
+        self.chat.clear();
+        self.unread.clear();
+        self.started.clear();
+        self.talking_to = convos::EVERYONE.to_owned();
+        self.replying = None;
+        self.waiting.clear();
+        self.reactions.clear();
+        self.pins.clear();
+        self.dialog = None;
+        self.panel = None;
+        self.error = None;
+        self.loaded(config, cx);
+        cx.notify();
+    }
+
     pub fn start_preview(&mut self, cx: &mut Context<Self>) {
         let chosen = prefs(cx);
         let (mirror, hd) = (self.choices.mirror, self.choices.hd);
         match room_core::camera::start(chosen.camera.as_deref(), self.self_view.clone(), mirror, hd) {
-            Ok(camera) => self.preview = Some(camera),
+            Ok(camera) => {
+                self.preview = Some(camera);
+                self.camera_note = None;
+            }
             Err(err) => {
                 self.want_cam = false;
-                self.say(err, cx);
+                self.camera_note = Some(err);
             }
         }
         cx.notify();
@@ -424,10 +560,14 @@ impl MeetingView {
                 let Ok(()) = this.update(cx, |this, cx| {
                     fast = this.is_theater();
                     let fresh = this.refresh_images(cx);
+                    this.record_scene();
+                    this.settings_tick(cx);
                     let moving = (fast && this.theater.step()) | this.in_motion();
                     if second {
                         this.expire();
                         this.each_second();
+                        this.rooms_second(cx);
+                        this.stats_second(cx);
                     }
                     if fresh || moving || second {
                         cx.notify();
@@ -450,17 +590,38 @@ impl MeetingView {
     }
 
     fn expire(&mut self) {
-        self.notices.retain(|(_, at)| at.elapsed() < motion::TOAST_LIFE);
+        self.notices.retain(|n| n.at.elapsed() < motion::TOAST_LIFE);
         self.reactions.retain(|_, (_, at)| at.elapsed().as_secs() < 10);
     }
 
     /// Shows a notice at the foot of the stage for a few seconds (motion.rs).
     pub fn say(&mut self, text: impl Into<String>, cx: &mut Context<Self>) {
-        self.notices.push((text.into(), Instant::now()));
+        self.notice(text.into(), None, cx);
+    }
+
+    /// A notice with a button that does `then`, as the web app's toasts
+    /// with an action ("Admit", "View", "Open").
+    pub fn say_then(
+        &mut self,
+        text: impl Into<String>,
+        label: &'static str,
+        then: motion::Then,
+        cx: &mut Context<Self>,
+    ) {
+        self.notice(text.into(), Some((label, then)), cx);
+    }
+
+    fn notice(&mut self, text: String, action: Option<(&'static str, motion::Then)>, cx: &mut Context<Self>) {
+        self.push_notice(text, action);
+        cx.notify();
+    }
+
+    /// A notice, for whoever draws next.
+    pub fn push_notice(&mut self, text: String, action: Option<(&'static str, motion::Then)>) {
+        self.notices.push(motion::Notice { text, at: Instant::now(), action });
         if self.notices.len() > 3 {
             self.notices.remove(0);
         }
-        cx.notify();
     }
 
     pub fn is_host(&self) -> bool {

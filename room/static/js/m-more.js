@@ -6,6 +6,7 @@ import { openDialog } from "./dialogs.js";
 import { flipCamera } from "./m-devices.js";
 import { openReactions } from "./m-reactions.js";
 import { securityMenu } from "./m-host.js";
+import { copyInvite } from "./m-settings.js";
 
 var btn = document.getElementById("btn-more");
 
@@ -36,8 +37,10 @@ function build(pop) {
     pop.appendChild(item("Transcript", function () { togglePanel("transcript"); }, { icon: "text" }));
   }
   pop.appendChild(item("Record", function () { emit("record-toggle"); }, { icon: "record" }));
+  pop.appendChild(item("Save chat", function () { emit("chat-save"); }, { icon: "download" }));
   pop.appendChild(sep());
   pop.appendChild(item("Meeting information", function () { openDialog("dlg-info"); }, { icon: "info" }));
+  pop.appendChild(item("Copy invite link", copyInvite, { icon: "link" }));
   pop.appendChild(item("Connection statistics", function () { emit("stats-open"); }, { icon: "stats" }));
   pop.appendChild(item("Settings", function () { openDialog("dlg-settings"); }, { icon: "settings" }));
 }

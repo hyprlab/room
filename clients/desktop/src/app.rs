@@ -16,9 +16,11 @@ use room_core::rt::io;
 use crate::chrome::{WindowBar, radius};
 use crate::join_dialog::{JoinDialog, JoinEvent};
 use crate::palette::{Palette, palette};
+use crate::poll_dialog::{PollDialog, PollEvent};
+use crate::portal::{Ask, PortalDo};
 use crate::portal::{Portal, PortalEvent};
 use crate::schedule_dialog::{ScheduleDialog, ScheduleEvent};
-use crate::settings::{Section, SettingsEvent, SettingsPage};
+use crate::settings::{SettingsEvent, SettingsPage};
 use crate::sign_in::{SignIn, SignInEvent};
 use crate::store::{Account, saved, update};
 use crate::ui::{logo, primary};
@@ -34,6 +36,9 @@ enum Screen {
 enum Dialog {
     Join(Entity<JoinDialog>),
     Schedule(Entity<ScheduleDialog>),
+    Poll(Entity<PollDialog>),
+    /// The portal asks before something that can't be undone.
+    Confirm(Ask),
 }
 
 pub struct RoomApp {
@@ -45,26 +50,26 @@ pub struct RoomApp {
     _subs: Vec<Subscription>,
 }
 
-/// The main window, so a meeting's window can open Settings in it.
+/// The main window, so a meeting's window can bring it forward.
 struct Main(WeakEntity<RoomApp>, AnyWindowHandle);
 
 impl Global for Main {}
 
-/// Brings the main window forward with Settings open at `section` (the
-/// meeting's Mic and Video menus open Audio & video this way).
-pub fn show_settings(section: Section, cx: &mut App) {
+/// Brings the main window forward at Sign in, as a meeting's "The host?
+/// Sign in" link opens the web app's sign-in page.
+pub fn show_sign_in(cx: &mut App) {
     let Some(Main(app, handle)) = cx.try_global::<Main>().map(|m| Main(m.0.clone(), m.1)) else { return };
     let _ = handle.update(cx, |_, window, cx| {
         window.activate_window();
-        let _ = app.update(cx, |app, cx| app.settings_at(section, cx));
+        let _ = app.update(cx, |app, cx| app.sign_in(window, cx));
     });
 }
 
 impl RoomApp {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
-        cx.set_global(Main(cx.entity().downgrade(), window.window_handle()));
         let mut app =
             Self { screen: Screen::Loading, dialog: None, settings: None, focus: cx.focus_handle(), _subs: Vec::new() };
+        cx.set_global(Main(cx.entity().downgrade(), window.window_handle()));
         app.restore(cx);
         app
     }
@@ -86,7 +91,7 @@ impl RoomApp {
                     // which asks for its own (sign_in.rs).
                     Ok(hello) if hello.me.as_ref().is_some_and(|me| !me.temporary_password) => {
                         let account = Account { server, server_name: hello.name, me: hello.me.expect("checked") };
-                        this.open_portal(account, cx);
+                        this.open_portal(account, true, cx);
                     }
                     // Unreachable for now: the portal still opens, and says so.
                     Err(room_core::api::ApiError::Unreachable) => {
@@ -98,7 +103,7 @@ impl RoomApp {
                             avatar: String::new(),
                             temporary_password: false,
                         };
-                        this.open_portal(Account { server, server_name: kept.name.clone(), me }, cx);
+                        this.open_portal(Account { server, server_name: kept.name.clone(), me }, true, cx);
                     }
                     _ => this.screen = Screen::Welcome,
                 }
@@ -108,8 +113,9 @@ impl RoomApp {
         .detach();
     }
 
-    fn open_portal(&mut self, account: Account, cx: &mut Context<Self>) {
-        account.keep(cx);
+    /// The portal for `account`; `keep` keeps it signed in next time.
+    fn open_portal(&mut self, account: Account, keep: bool, cx: &mut Context<Self>) {
+        account.keep(keep, cx);
         let portal = cx.new(|cx| Portal::new(account, cx));
         self._subs.push(cx.subscribe(&portal, |this, _, ev: &PortalEvent, cx| this.on_portal(ev, cx)));
         self.screen = Screen::Portal(portal);
@@ -147,13 +153,29 @@ impl RoomApp {
                     dialog.anytime = anytime;
                     dialog
                 });
-                self._subs.push(cx.subscribe(&dialog, |this, _, ev: &ScheduleEvent, cx| {
+                self.watch_schedule(&dialog, cx);
+                self.dialog = Some(Dialog::Schedule(dialog));
+            }
+            PortalEvent::Poll(account, meeting, poll) => {
+                let (account, meeting, poll) = (account.clone(), *meeting, poll.clone());
+                let dialog = cx.new(|cx| PollDialog::new(account, meeting, poll, cx));
+                self._subs.push(cx.subscribe(&dialog, |this, _, ev: &PollEvent, cx| {
                     this.dialog = None;
-                    if let (ScheduleEvent::Saved, Screen::Portal(portal)) = (ev, &this.screen) {
-                        portal.update(cx, |portal, cx| portal.reload(cx));
+                    if let (PollEvent::Saved, Screen::Portal(portal)) = (ev, &this.screen) {
+                        portal.update(cx, |portal, cx| {
+                            portal.say("Poll saved", cx);
+                            portal.reload(cx);
+                        });
                     }
                     cx.notify();
                 }));
+                self.dialog = Some(Dialog::Poll(dialog));
+            }
+            PortalEvent::Confirm(ask) => self.dialog = Some(Dialog::Confirm(ask.clone())),
+            PortalEvent::Edit(account, id) => {
+                let (account, id) = (account.clone(), *id);
+                let dialog = cx.new(|cx| ScheduleDialog::edit(account, id, cx));
+                self.watch_schedule(&dialog, cx);
                 self.dialog = Some(Dialog::Schedule(dialog));
             }
             PortalEvent::Settings(account) => self.open_settings(Some(account.clone()), cx),
@@ -161,19 +183,20 @@ impl RoomApp {
         cx.notify();
     }
 
-    /// Settings at `section`, opened when it isn't open already.
-    fn settings_at(&mut self, section: Section, cx: &mut Context<Self>) {
-        if self.settings.is_none() {
-            let account = match &self.screen {
-                Screen::Portal(portal) => Some(portal.read(cx).account.clone()),
-                _ => None,
-            };
-            self.open_settings(account, cx);
-        }
-        if let Some(page) = &self.settings {
-            page.update(cx, |page, cx| page.open_section(section, cx));
-        }
-        cx.notify();
+    /// Closes the schedule dialog when it is done; saved, the portal says
+    /// so and shows the change.
+    fn watch_schedule(&mut self, dialog: &Entity<ScheduleDialog>, cx: &mut Context<Self>) {
+        self._subs.push(cx.subscribe(dialog, |this, _, ev: &ScheduleEvent, cx| {
+            this.dialog = None;
+            if let (ScheduleEvent::Saved(words), Screen::Portal(portal)) = (ev, &this.screen) {
+                let words = words.clone();
+                portal.update(cx, |portal, cx| {
+                    portal.say(words, cx);
+                    portal.reload(cx);
+                });
+            }
+            cx.notify();
+        }));
     }
 
     fn open_settings(&mut self, account: Option<Account>, cx: &mut Context<Self>) {
@@ -216,8 +239,9 @@ impl RoomApp {
         let view = cx.new(|cx| SignIn::new(window, cx));
         self._subs.push(cx.subscribe(&view, |this, _, ev: &SignInEvent, cx| {
             match ev {
-                SignInEvent::Done(account) => this.open_portal(account.clone(), cx),
+                SignInEvent::Done(account, keep) => this.open_portal(account.clone(), *keep, cx),
                 SignInEvent::Back => this.screen = Screen::Welcome,
+                SignInEvent::Join(link) => this.dialog = Some(Dialog::Join(this.join_dialog(Some(link.clone()), cx))),
             }
             cx.notify();
         }));
@@ -296,6 +320,37 @@ impl RoomApp {
         }
     }
 
+    /// The portal's question, as the browser's confirm(): Cancel or yes.
+    fn confirm_card(&self, p: &Palette, ask: &Ask, cx: &mut Context<Self>) -> gpui_kit::Div {
+        let then = ask.then.clone();
+        let buttons = div()
+            .flex()
+            .justify_end()
+            .gap(px(8.))
+            .child(crate::ui::ghost(p, "confirm-no", "Cancel").on_click(cx.listener(|this, _, _, cx| {
+                this.dialog = None;
+                cx.notify();
+            })))
+            .child(crate::ui::danger(p, "confirm-yes", ask.yes).on_click(cx.listener(move |this, _, _, cx| {
+                this.dialog = None;
+                this.answer(then.clone(), cx);
+                cx.notify();
+            })));
+        let text = (!ask.text.is_empty()).then(|| div().text_size(px(14.)).text_color(p.muted).child(ask.text.clone()));
+        crate::modal::question(
+            p,
+            ask.title.clone(),
+            440.,
+            div().flex().flex_col().gap(px(18.)).children(text).child(buttons),
+        )
+    }
+
+    fn answer(&mut self, then: PortalDo, cx: &mut Context<Self>) {
+        if let Screen::Portal(portal) = &self.screen {
+            portal.update(cx, |portal, cx| portal.confirmed(then, cx));
+        }
+    }
+
     fn dialog_layer(&self, p: &Palette, corner: gpui_kit::Pixels, cx: &mut Context<Self>) -> Option<AnyElement> {
         let dialog = self.dialog.as_ref()?;
         let weak = cx.entity().downgrade();
@@ -308,6 +363,8 @@ impl RoomApp {
         let card = match dialog {
             Dialog::Join(d) => div().child(d.clone()),
             Dialog::Schedule(d) => div().child(d.clone()),
+            Dialog::Poll(d) => div().child(d.clone()),
+            Dialog::Confirm(ask) => self.confirm_card(p, ask, cx),
         };
         Some(crate::modal::layer(p, corner, &self.focus, close, card))
     }

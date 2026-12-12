@@ -36,14 +36,15 @@ pub struct Account {
 }
 
 impl Account {
-    /// Keeps the account's cookies, which keep it signed in next time.
-    pub fn keep(&self, cx: &mut App) {
+    /// Keeps the server and the email; with `signed_in`, the account's
+    /// cookies too, which keep it signed in next time ("Keep me signed in").
+    pub fn keep(&self, signed_in: bool, cx: &mut App) {
         let kept = room_core::accounts::SavedServer {
             url: self.server.url.clone(),
             name: self.server_name.clone(),
             email: self.me.email.clone(),
             display_name: self.me.name.clone(),
-            jar: self.server.jar(),
+            jar: if signed_in { self.server.jar() } else { Default::default() },
         };
         update(cx, |s| s.keep(kept));
     }

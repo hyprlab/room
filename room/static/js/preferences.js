@@ -3,6 +3,7 @@
  * meeting preferences. */
 import { api } from "./api.js";
 import { formError } from "./dom.js";
+import { hue, initials } from "./names.js";
 import { reloadWith, toast, toastError } from "./toast.js";
 
 var CSRF = (document.querySelector('meta[name="csrf"]') || {}).content || "";
@@ -19,8 +20,11 @@ function showName(value) {
   var email = (emailEl && emailEl.textContent) || "";
   if (nameEl) nameEl.textContent = value || email;
   if (emailEl) emailEl.hidden = !value;
-  // A picture stays; an initial follows the name.
-  if (avatar && !avatar.querySelector("img")) avatar.textContent = (value || email).charAt(0).toUpperCase();
+  // A picture stays; the initials and their color follow the name.
+  if (avatar && !avatar.querySelector("img")) {
+    avatar.textContent = initials(value || email);
+    avatar.style.background = hue(value || email);
+  }
 }
 
 var acctName = document.getElementById("acct-name");

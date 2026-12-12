@@ -113,12 +113,20 @@ impl MeetingView {
     /// A message arrived: unread unless its conversation is in sight.
     pub fn count_unread(&mut self, m: &ChatMessage) {
         let key = convo_of(m, &self.me);
+        if m.from != self.me && self.choices.chat_sound {
+            room_core::sound::play(room_core::sound::Sound::Chime);
+        }
         if m.from == self.me || (self.chat_in_sight() && key == self.talking_to) {
             return;
         }
         *self.unread.entry(key.clone()).or_default() += 1;
         if key != EVERYONE {
             self.cinema.peek();
+        }
+        // Out of sight altogether, a note says who wrote what, as on the web.
+        if !self.chat_in_sight() {
+            let said: String = m.said().chars().take(80).collect();
+            self.push_notice(format!("{}: {said}", m.from_name), Some(("Open", super::motion::Then::Chat(key))));
         }
     }
 
@@ -161,7 +169,7 @@ impl MeetingView {
         }
     }
 
-    fn face(p: &Palette, c: &Convo) -> Div {
+    fn convo_face(p: &Palette, c: &Convo) -> Div {
         let glyph = match c.key.as_str() {
             EVERYONE => "people",
             HOSTS => "crown",
@@ -200,7 +208,7 @@ impl MeetingView {
             .rounded_full()
             .border_2()
             .border_color(if chosen { p.ink } else { gpui_kit::transparent_black() })
-            .child(Self::face(p, c))
+            .child(Self::convo_face(p, c))
             .when(c.private(), |d| d.child(lock))
             .children(unread.map(|n| div().absolute().top(px(-4.)).right(px(-6.)).child(count(p, n))));
         let said = match c.key.as_str() {
@@ -299,7 +307,7 @@ impl MeetingView {
                     this.close_pop(cx);
                     this.start_private(&key, &name, window, cx);
                 }))
-                .child(Self::face(p, &c).size(px(26.)))
+                .child(Self::convo_face(p, &c).size(px(26.)))
                 .child(div().flex_1().min_w_0().truncate().child(c.name))
         }))
     }

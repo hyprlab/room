@@ -66,7 +66,7 @@ def test_the_globals_every_template_reads(app):
 def test_the_csrf_token_is_stable_for_the_session(client, csrf, admin):
     html = client.get("/").data.decode()
     assert f'<meta name="csrf" content="{csrf}">' in html
-    assert html.count(f'name="_csrf" value="{csrf}"') == 1  # the sign-out form
+    assert html.count(f'name="_csrf" value="{csrf}"') == 2  # sign out: the sidebar's, Settings › Account's
 
 
 # ———— configuration ————

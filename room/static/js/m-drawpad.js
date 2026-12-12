@@ -5,26 +5,13 @@ import { el, icon } from "./m-core.js";
 import { COLORS, newStroke, point, hits } from "./m-draw.js";
 
 var NS = "http://www.w3.org/2000/svg";
-var GLYPHS = {
-  hl: "M5 19h6M14.5 4.5l5 5L10 19H5v-5z",
-  line: "M5 19 19 5",
-  arrow: "M5 19 19 5M10 5h9v9",
-  rect: "M4.5 6.5h15v11h-15z",
-  ellipse: "M12 6c4.4 0 8 2.7 8 6s-3.6 6-8 6-8-2.7-8-6 3.6-6 8-6z"
-};
+// The tools drawn with icons of their own (icons_meeting.py "draw-*").
+var GLYPHS = { hl: "draw-hl", line: "draw-line", arrow: "draw-arrow", rect: "draw-rect", ellipse: "draw-ellipse" };
 var TOOLS = [["pen", "Pen"], ["hl", "Highlighter"], ["line", "Line"], ["arrow", "Arrow"], ["rect", "Rectangle"],
              ["ellipse", "Ellipse"], ["text", "Text"], ["eraser", "Eraser"]];
 var SIZE_LABELS = [["s", "Thin", 4], ["m", "Medium", 7], ["l", "Thick", 11]];
 
-function glyph(name) {
-  if (!GLYPHS[name]) return icon(name);
-  var svg = document.createElementNS(NS, "svg");
-  svg.setAttribute("viewBox", "0 0 24 24");
-  var path = document.createElementNS(NS, "path");
-  path.setAttribute("d", GLYPHS[name]);
-  svg.appendChild(path);
-  return svg;
-}
+function glyph(name) { return icon(GLYPHS[name] || name); }
 
 function dot(px) {
   var svg = document.createElementNS(NS, "svg");

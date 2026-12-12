@@ -1,5 +1,5 @@
 {% extends "app.html" %}
-{% from "partials/meeting_rows.html" import meeting_row, empty %}
+{% from "partials/meeting_rows.html" import meeting_row, live_row, empty %}
 {% set page_title = "Home" %}
 {% block page %}
 <section class="home">
@@ -36,6 +36,7 @@
       </button>
       <button class="tile-action-alt" data-schedule-theater title="Schedule a theater for later">Schedule a theater</button>
     </div>
+    <p class="home-personal">My personal room · ID {{ personal.pretty_code }}<button class="home-personal-start" data-new-meeting="personal">Start</button></p>
   </div>
 
   <aside class="home-agenda">
@@ -43,18 +44,31 @@
       <p class="clock-time" id="clock-time">{{ now()|local("%-I:%M %p") }}</p>
       <p class="clock-date" id="clock-date">{{ now()|local("%A, %B %-d") }}</p>
     </div>
-    <p class="setting-label">Next 7 days</p>
-    {% if upcoming %}
-    <ul class="mlist">
-      {% for meeting, start in upcoming %}{{ meeting_row(meeting, start) }}{% endfor %}
-    </ul>
-    {% else %}
-    {% call empty("No meetings scheduled", "Schedule one, or start a meeting now and share its link.") %}{% endcall %}
-    {% endif %}
-    {% if anytime %}
-    <p class="setting-label setting-label--spaced">Always available</p>
-    <ul class="mlist">{% for meeting in anytime %}{{ meeting_row(meeting) }}{% endfor %}</ul>
-    {% endif %}
+    <div class="seg seg--full seg--quiet agenda-switch" role="radiogroup" aria-label="Meetings">
+      <label><input type="radio" name="agenda" value="live" checked><span>In progress{% if live %} · {{ live|length }}{% endif %}</span></label>
+      <label><input type="radio" name="agenda" value="scheduled"><span>Scheduled</span></label>
+    </div>
+    <div class="agenda-pane" data-agenda="live">
+      {% if live %}
+      <ul class="mlist">{% for session, present in live %}{{ live_row(session, present) }}{% endfor %}</ul>
+      {% else %}
+      {% call empty("No meetings in progress", "Meetings on this server show here while they run.") %}{% endcall %}
+      {% endif %}
+    </div>
+    <div class="agenda-pane" data-agenda="scheduled">
+      <p class="setting-label">Next 7 days</p>
+      {% if upcoming %}
+      <ul class="mlist">
+        {% for meeting, start in upcoming %}{{ meeting_row(meeting, start) }}{% endfor %}
+      </ul>
+      {% else %}
+      {% call empty("No meetings scheduled", "Schedule one, or start a meeting now and share its link.") %}{% endcall %}
+      {% endif %}
+      {% if anytime %}
+      <p class="setting-label setting-label--spaced">Always available</p>
+      <ul class="mlist">{% for meeting in anytime %}{{ meeting_row(meeting) }}{% endfor %}</ul>
+      {% endif %}
+    </div>
   </aside>
 </section>
 {% endblock %}

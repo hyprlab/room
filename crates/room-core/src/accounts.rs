@@ -55,6 +55,9 @@ pub struct Prefs {
     pub theater_controls_pinned: bool,
     /// The film's controls stay on screen there, over the film's foot.
     pub theater_film_controls: bool,
+    /// A guest's meeting preferences (options.py PREFS) beyond the ones
+    /// above, as the web app keeps them in the browser for a guest.
+    pub meeting: serde_json::Map<String, serde_json::Value>,
 }
 
 impl Default for Prefs {
@@ -72,6 +75,7 @@ impl Default for Prefs {
             theater_chat_shade: 0.85,
             theater_controls_pinned: false,
             theater_film_controls: false,
+            meeting: serde_json::Map::new(),
         }
     }
 }
