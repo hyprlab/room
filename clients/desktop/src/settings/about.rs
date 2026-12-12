@@ -1,16 +1,19 @@
 //! About, as the web app's section (about.html) with the app's own
-//! updates: the logo, version and tagline, who built it, its license and
-//! source, what the app is built with, the server it is signed in to,
-//! updates, and the changelog (CHANGELOG.md, built in).
+//! updates: the logo, version and tagline, who built it, its license, what
+//! the app is built with, the server it is signed in to, updates, links to
+//! the releases, source and issues, and the changelog (CHANGELOG.md, built
+//! in).
 
 use gpui_kit::prelude::*;
 use gpui_kit::{Context, Div, ElementId, FontWeight, SharedString, div, img, px};
 
 use super::SettingsPage;
 use crate::palette::Palette;
-use crate::ui::{card, chip, hint, icon, label, logo};
+use crate::ui::{card, chip, ghost, hint, icon, label, logo};
 
 const SOURCE: &str = "https://github.com/hyprlab/room";
+const RELEASES: &str = "https://github.com/hyprlab/room/releases";
+const ISSUES: &str = "https://github.com/hyprlab/room/issues";
 const LICENSE: &str = "https://www.gnu.org/licenses/agpl-3.0.html";
 
 /// What the desktop app is built with: (name, icon, link).
@@ -113,9 +116,7 @@ impl SettingsPage {
                     .text_size(px(12.5))
                     .text_color(p.muted)
                     .child("Free software under the")
-                    .child(link(p, "about-license", "GNU AGPL-3.0", LICENSE))
-                    .child("·")
-                    .child(link(p, "about-source", "Source", SOURCE)),
+                    .child(link(p, "about-license", "GNU AGPL-3.0", LICENSE)),
             );
         let tiles = STACK.iter().map(|(name, glyph, url)| {
             let url = *url;
@@ -144,6 +145,21 @@ impl SettingsPage {
             .child(label(p, "Built with"))
             .child(div().flex().flex_wrap().gap(px(8.)).children(tiles));
         card(p).bg(p.panel).p(px(20.)).flex().gap(px(22.)).child(brand).child(stack)
+    }
+
+    /// The web's row under Updates: the releases, the source and issues.
+    fn about_links(&self, p: &Palette) -> Div {
+        let button = |id: &'static str, text: String, url: &'static str| {
+            ghost(p, id, text).on_click(move |_, _, cx| cx.open_url(url))
+        };
+        div()
+            .mt(px(4.))
+            .flex()
+            .flex_wrap()
+            .gap(px(8.))
+            .child(button("about-releases", format!("What's new in {}", env!("CARGO_PKG_VERSION")), RELEASES))
+            .child(button("about-source", "Source code".into(), SOURCE))
+            .child(button("about-issues", "Report an issue".into(), ISSUES))
     }
 
     fn changelog(&self, p: &Palette) -> Div {
@@ -196,6 +212,7 @@ impl SettingsPage {
             .child(self.about_hero(p))
             .children(server.map(|s| hint(p, s)))
             .child(crate::update_ui::about(p, cx))
+            .child(self.about_links(p))
             .child(self.changelog(p))
     }
 }

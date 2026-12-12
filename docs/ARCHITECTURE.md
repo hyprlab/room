@@ -26,6 +26,7 @@ room/
   mail.py          the SMTP server an admin sets, sending mail, the test message
   forgot.py        a forgotten password, set again by an emailed link
   health.py        /healthz
+  updates.py       Check for updates in About, and the release and issue links
   cli.py           flask commands: create-user, reset-password, backup, turnstile
   worker.py        the periodic work and the thread that runs it
   about_docs.py    parses CHANGELOG.md for the About section
@@ -64,7 +65,7 @@ insides.
 | A change | Goes in |
 | --- | --- |
 | A portal page | `main.py` (Home, Meetings, a meeting, Recordings), `reports.py` (reports and the admin dashboard, on main's blueprint); the page's template extends `app.html` and fills its `page` block |
-| A route | The blueprint for its concern: `main.py`, `meetings.py` (scheduling) and `invite.py`, `account.py`, `admin.py`, `auth.py` and `forgot.py`, `setup.py`, `turnstile.py`, `mail.py`, `health.py`; in a meeting `join.py`, `control.py` and `moderation.py`, `chat.py`, `polls.py`, `breakouts.py`, `recordings.py`, and LiveKit's `webhook.py`. A new blueprint joins `BLUEPRINTS` in `__init__.py`; a new route, `tests/snapshots/routes.txt` |
+| A route | The blueprint for its concern: `main.py`, `meetings.py` (scheduling) and `invite.py`, `account.py`, `admin.py`, `auth.py` and `forgot.py`, `setup.py`, `turnstile.py`, `mail.py`, `health.py`, `updates.py`; in a meeting `join.py`, `control.py` and `moderation.py`, `chat.py`, `polls.py`, `breakouts.py`, `recordings.py`, and LiveKit's `webhook.py`. A new blueprint joins `BLUEPRINTS` in `__init__.py`; a new route, `tests/snapshots/routes.txt` |
 | A model or a column | `models.py` (accounts, settings), `meeting_models.py` (meetings and what they keep); a column on an existing table also needs a migration step |
 | A meeting option or preference | `OPTIONS` or `PREFS` in `options.py`; its label in `account.py` and its control in `partials/settings/meetings.html` or `av.html` |
 | A call to LiveKit | `livekit.py`, through `call()`; what a person may publish, and the room's state, in `sessions.py` |

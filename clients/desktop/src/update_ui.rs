@@ -4,10 +4,10 @@
 //! Settings > About, with where updates stand and a button to look now.
 
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Div, FontWeight, Stateful, div, px};
+use gpui_kit::{App, Div, Stateful, div, px};
 
 use crate::palette::Palette;
-use crate::ui::{clickable, ghost, icon, tip};
+use crate::ui::{clickable, ghost, icon, label, tip};
 use crate::updates::{self, Step};
 
 /// What the button says, under the pointer, and its glyph.
@@ -66,7 +66,7 @@ pub fn about(p: &Palette, cx: &App) -> Div {
         .flex()
         .flex_col()
         .gap(px(8.))
-        .child(div().text_size(px(13.)).font_weight(FontWeight::BOLD).text_color(p.faint).child("UPDATES"))
+        .child(label(p, "Updates"))
         .child(div().text_size(px(14.)).text_color(p.muted).child(line))
         .children(act.map(|a| div().flex().child(a)))
 }

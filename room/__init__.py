@@ -38,6 +38,7 @@ from . import (
     setup,
     templating,
     turnstile,
+    updates,
     webhook,
     worker,
 )
@@ -62,6 +63,7 @@ BLUEPRINTS = (
     mail.bp,
     forgot.bp,
     health.bp,
+    updates.bp,
     meetings.bp,
     invite.bp,
     join.bp,

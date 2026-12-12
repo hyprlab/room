@@ -10,7 +10,7 @@ from pathlib import Path
 
 from flask import Flask, current_app, url_for
 
-from . import about_docs, auth, icons, mail, meetings, turnstile
+from . import about_docs, auth, icons, mail, meetings, turnstile, updates
 from .models import utcnow
 from .security import csrf_token
 
@@ -125,6 +125,8 @@ def init_app(app: Flask, version: str) -> None:
             "app_name": app.config["APP_NAME"],
             "app_tagline": app.config["APP_TAGLINE"],
             "source_url": app.config["SOURCE_URL"],
+            "releases_url": updates.repo_page("releases"),
+            "issues_url": updates.repo_page("issues"),
             "app_version": version,
             # The package name, which is also the container name in compose.
             "app_package": app.import_name,
