@@ -6,6 +6,8 @@ All notable changes to Room are documented here. The format follows
 
 ## Unreleased
 
+## [1.0.0-beta.4] — 2026-12-12
+
 ### Added
 - Home lists the meetings in progress on the server, on the web and in the desktop app, beside the scheduled ones behind an In progress and Scheduled switch that opens on In progress, so you can sign in and join one at once; someone else's meeting still asks for its passcode
 - Browser chat as the desktop app has it: conversations in a row of circles with private chats and unread counts, messages as bubbles, a drawer of reactions on hover, a right-click menu, an emoji picker, and a message box that grows with a 4000-character count and an offer to split
