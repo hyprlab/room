@@ -101,7 +101,8 @@ def test_the_last_one_out_hands_over_to_no_one(app, host):
 
 def test_claiming_host_with_the_host_key(app, host, guest):
     bo = guest("Bo")
-    assert bo.do("claim_host", key="nope").status_code == 403
+    for wrong in ("nope", "", "clé"):
+        assert bo.do("claim_host", key=wrong).status_code == 403
     with app.app_context():
         key = User.query.first().host_key
     assert bo.do("claim_host", key=key).status_code == 200

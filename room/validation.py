@@ -6,6 +6,7 @@ written. The sign-up form flashes the same texts instead, so
 the checks return the text rather than raising.
 """
 
+import hmac
 import re
 from typing import NoReturn
 
@@ -27,6 +28,14 @@ class Refused(Exception):
 
 def refuse(message: str, status: int = 400) -> NoReturn:
     raise Refused(message, status)
+
+
+def same_secret(sent, expected) -> bool:
+    """Whether what was sent is this secret, in constant time. An empty
+    secret matches nothing."""
+    if not expected:
+        return False
+    return hmac.compare_digest(str(sent or "").encode(), str(expected).encode())
 
 
 def check(problem: str | None, status: int = 400) -> None:

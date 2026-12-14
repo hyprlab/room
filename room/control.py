@@ -13,7 +13,7 @@ from . import livekit, sessions
 from .join import current
 from .meeting_models import Attendee
 from .models import db, utcnow
-from .validation import json_body, refuse
+from .validation import json_body, refuse, same_secret
 
 bp = Blueprint("control", __name__)
 
@@ -109,7 +109,7 @@ def leave(me, data):
 @action("claim_host")
 def claim_host(me, data):
     owner = me.session.meeting.host
-    if not owner.host_key or str(data.get("key") or "").strip() != owner.host_key:
+    if not same_secret(str(data.get("key") or "").strip(), owner.host_key):
         refuse("That host key is not right.", 403)
     _set_role(me, "host")
     return {}

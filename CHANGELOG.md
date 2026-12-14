@@ -11,6 +11,7 @@ All notable changes to Room are documented here. The format follows
 
 ### Fixed
 - In a meeting's chat, reacting to or deleting a message now only works on messages you can see, so a message to the hosts, a private message or one in another breakout room can no longer be read that way
+- A form sent with a malformed session token is answered with "Your session expired" instead of a server error
 
 ## [1.0.0-beta.4] — 2026-12-12
 

@@ -15,7 +15,7 @@ from .meeting_models import Attendee, Meeting
 from .models import User, db
 from .options import prefs_with_defaults
 from .templating import static_url
-from .validation import json_body, refuse
+from .validation import json_body, refuse, same_secret
 
 bp = Blueprint("join", __name__)
 
@@ -85,7 +85,8 @@ def _check_entry(meeting: Meeting, data: dict, owner: bool) -> str:
     name = " ".join(str(data.get("name") or "").split())[:MAX_NAME]
     if not name:
         refuse("Enter your name to join.")
-    if meeting.passcode and not owner and str(data.get("pwd") or "").strip() != meeting.passcode:
+    pwd = str(data.get("pwd") or "").strip()
+    if meeting.passcode and not owner and not same_secret(pwd, meeting.passcode):
         refuse("That passcode is not right.", 403)
     if meeting.options["auth_only"] and not current_user.is_authenticated:
         refuse("Only people signed in to this server can join this meeting.", 403)
