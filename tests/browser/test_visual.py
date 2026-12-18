@@ -21,13 +21,15 @@ from .visual_data import FIXED, MEETINGS
 # but not 560, so a media query applied out of order shows up here.
 TABLET = {"width": 820, "height": 1000}
 SMALL = {"width": 640, "height": 900}
-# Masked: what changes with each release or each run (links that carry the
-# test server's port, the schedule form's suggested passcode, the Add user
-# form's suggested password), and paragraphs drawn in the system's monospace
-# font. The browser's clock is fixed instead.
+# Masked: what changes with each release or each run (the version, also in
+# About's What's new button, links that carry the test server's port, the
+# schedule form's suggested passcode, the Add user form's suggested
+# password), and paragraphs drawn in the system's monospace font. The
+# browser's clock is fixed instead.
 MASKS = [
     ".settings-nav-version",
     ".about-version",
+    '.about-links a[href$="/releases"]',
     "p:has(code)",
     ".facts-link",
     "#sf-passcode",
@@ -38,6 +40,7 @@ MASKS = [
 # version's width: pin it so a release looks alike.
 STEADY = """
 .about-version { width: 140px; }
+.about-links a[href$="/releases"] { width: 220px; overflow: hidden; }
 """
 SECTIONS = ["account", "meetings", "av", "shortcuts", "general", "users", "security", "email", "about"]
 
