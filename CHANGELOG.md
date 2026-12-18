@@ -6,6 +6,8 @@ All notable changes to Room are documented here. The format follows
 
 ## Unreleased
 
+## [1.0.0-beta.5] — 2026-12-18
+
 ### Added
 - Settings › About has What's new, Source code and Report an issue, on the web and in the desktop app, and on the web an admin can check GitHub for a newer Room
 
