@@ -137,8 +137,8 @@ It checks every relative link and anchor, that every `docs/*.md` is indexed,
 that `docs/` holds Markdown only, the README's length, and the changelog's
 shape and version.
 
-Every release, patches included, gets a `CHANGELOG.md` section. The About section
-renders the changelog, so a skipped section is a gap users see.
+Every release, patches included, gets a `CHANGELOG.md` section. Its release
+notes are made from that section (`tools/release-notes.sh`).
 
 ## Code
 

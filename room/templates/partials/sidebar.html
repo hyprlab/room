@@ -27,7 +27,7 @@
 
       <p class="sidebar-label"><span>Join a meeting</span></p>
       <form class="side-join" action="{{ url_for('meetings.join_by_id') }}" method="get">
-        <input name="code" inputmode="numeric" autocomplete="off" placeholder="Meeting ID or link" aria-label="Meeting ID or link" required>
+        <input class="input" name="code" inputmode="numeric" autocomplete="off" placeholder="Meeting ID or link" aria-label="Meeting ID or link" required>
         <button class="iconbtn iconbtn--sm" aria-label="Join" title="Join">{{ icon("next") }}</button>
       </form>
     </div>

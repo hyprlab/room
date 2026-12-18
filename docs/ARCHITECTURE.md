@@ -29,7 +29,6 @@ room/
   updates.py       Check for updates in About, and the release and issue links
   cli.py           flask commands: create-user, reset-password, backup, turnstile
   worker.py        the periodic work and the thread that runs it
-  about_docs.py    parses CHANGELOG.md for the About section
   sanitize.py      allowlist HTML sanitizer, stdlib only
   static/css/      tokens, base, layout, records, overlays, settings, pages
   static/js/       one module per feature, app.js imports them
@@ -191,10 +190,6 @@ theme to choose: Room is dark only, on the web and in the desktop app. The
 
 **The first account is the admin.** No seeded account, no default password.
 While the instance has no users every request goes to `/setup`.
-
-**The changelog is the single record.** The About section renders `CHANGELOG.md`,
-so one file is updated per release and the app shows exactly what the
-repository says.
 
 ## A request
 

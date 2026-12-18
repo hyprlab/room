@@ -38,7 +38,7 @@
         <td data-label="Meeting ID">{{ live.meeting.pretty_code }}</td>
         <td data-label="Length">{{ ((live.ended_at - live.started_at).total_seconds())|int|minutes }}</td>
         <td data-label="People">{{ live.peak }}</td>
-        <td><a class="btn btn--ghost btn--xs" href="{{ url_for('main.report', session_id=live.id) }}">Report</a></td>
+        <td><a class="btn btn--xs" href="{{ url_for('main.report', session_id=live.id) }}">Report</a></td>
       </tr>
     {% endfor %}
     </tbody>

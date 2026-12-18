@@ -78,7 +78,7 @@ function build(pop) {
       document.getElementById("pop-react").hidden = true;
     }, mine === f[0]));
   });
-  var hand = el("button", "btn btn--ghost btn--block react-hand", myHand() ? "Lower hand" : "Raise hand");
+  var hand = el("button", "btn btn--block react-hand", myHand() ? "Lower hand" : "Raise hand");
   hand.type = "button";
   hand.addEventListener("click", function () { toggleHand(); document.getElementById("pop-react").hidden = true; });
   pop.append(row, el("div", "pop-sep"), feedback, hand);

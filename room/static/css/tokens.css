@@ -1,70 +1,23 @@
 /* ————————————————————————————————————————————
-   Room · the Hyprlab Flask design system
-   Inherited from Hyprfeed's "electric editorial".
+   Room's own tokens, over the Hyprlab UI kit
+   (static/ui/css, synced from Hyprapp: change the
+   shared look there, never here). The kit brings
+   the font and every color: Room wears its dark
+   theme only (data-theme="dark" on <html>, never
+   switched), whose accent is Room's yellow.
 
-   Inter everywhere; the accent is spent only on the
-   brand mark, new-item markers and active states.
+   Room's stylesheets load after the kit's, in this
+   order: tokens, base, layout, records, overlays,
+   settings, pages, signin, portal
+   (templates/base.html); a meeting loads its own
+   meeting* sheets instead of the portal's.
 
-   The stylesheets load in this order, and the order
-   matters: tokens, base, layout, records, overlays,
-   settings, pages, signin, portal (templates/base.html).
-
-   Rebranding: change the accent tokens (--accent,
-   --accent-ink, --accent-glow, and --wash, which is
-   the accent at low opacity), --logo, the logo in
+   Room's identity is its logo: --logo, the logo in
    templates/partials/logo.html, and email's copy of
    it, static/img/logo-email.png.
    ———————————————————————————————————————————— */
 
-@font-face {
-  font-family: "Inter";
-  src: url("../fonts/InterVariable.woff2") format("woff2");
-  font-weight: 100 900;
-  font-style: normal;
-  font-display: swap;
-}
-@font-face {
-  font-family: "Inter";
-  src: url("../fonts/InterVariable-Italic.woff2") format("woff2");
-  font-weight: 100 900;
-  font-style: italic;
-  font-display: swap;
-}
-
 :root {
-  /* Room has one theme, dark, in GNOME's dark greys (libadwaita's, as
-     Hylki wears them): the page is the
-     darkest level, the sidebar and the bars a step lighter, cards and
-     menus a step more, with every text color at 4.5:1 (WCAG AA) or better on
-     each surface. The accent is kept for the
-     mark, the main button and what is chosen; hover and selection are
-     neutral. */
-  color-scheme: dark;
-  --accent: #F7DF1E;
-  --accent-ink: #171300;        /* text on the accent */
-  --accent-glow: rgb(255 214 10 / .35);
   --logo: var(--accent);        /* static/img/logo-dark.svg */
-  --bg: #222226;
-  --panel: #2E2E32;
-  --surface: #343438;
-  --raised: #3C3C40;            /* a surface under the pointer */
-  --field: #2A2A2E;
-  --ink: #FFFFFF;
-  --muted: #BDBDBF;
-  --faint: #A8A8AA;
-  --danger: #EC7A70;
-  --line: #3A3A3E;
-  --line-strong: #48484C;
-  --wash: rgb(255 255 255 / .07);
-  --selected: rgb(255 255 255 / .09);
-  --hover: rgb(255 255 255 / .06);
-  --scrim: rgb(0 0 0 / .58);
-  --font: "Inter", system-ui, -apple-system, sans-serif;
-  --mono: ui-monospace, "SF Mono", Menlo, monospace;
-  --radius: 14px;
-  --radius-sm: 10px;
-  --topbar-h: 59px;             /* 12px padding + 34px controls + 1px rule */
-  --sidebar-w: 276px;
-  --shadow-1: 0 1px 2px rgb(0 0 0 / .35), 0 6px 20px rgb(0 0 0 / .30);
-  --shadow-2: 0 2px 8px rgb(0 0 0 / .45), 0 18px 44px rgb(0 0 0 / .45);
+  --lift: #353535;              /* a surface lifted over --surface: a chat bubble, a reaction */
 }

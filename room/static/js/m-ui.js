@@ -191,7 +191,7 @@ export function banner(text, actions, ms) {
   box.textContent = "";
   box.appendChild(el("span", "", text));
   (actions || []).forEach(function (a) {
-    var b = el("button", "btn btn--xs " + (a.primary ? "btn--primary" : "btn--ghost"), a.label);
+    var b = el("button", "btn btn--xs " + (a.primary ? "btn--primary" : ""), a.label);
     b.type = "button";
     b.addEventListener("click", function () { box.hidden = true; a.fn(); });
     box.appendChild(b);

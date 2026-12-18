@@ -13,7 +13,6 @@ __pycache__
 .pytest_cache
 .env
 *.md
-!CHANGELOG.md
 claude-memory-hylki
 Cargo.toml
 Cargo.lock

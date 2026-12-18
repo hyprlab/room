@@ -3,10 +3,10 @@
    are admin.js's. #}
       <p class="setting-label">Add a user</p>
       <form class="adduser" id="admin-adduser">
-        <input type="text" id="au-name" placeholder="Name" aria-label="Name" autocomplete="off" maxlength="120">
-        <input type="email" id="au-email" placeholder="user@example.com" aria-label="Email address" autocomplete="off" spellcheck="false" maxlength="80" required>
+        <input class="input" type="text" id="au-name" placeholder="Name" aria-label="Name" autocomplete="off" maxlength="120">
+        <input class="input" type="email" id="au-email" placeholder="user@example.com" aria-label="Email address" autocomplete="off" spellcheck="false" maxlength="80" required>
         <span class="adduser-password">
-          <input type="text" id="au-password" value="{{ new_password }}" aria-label="Password" autocomplete="off" spellcheck="false" minlength="8" required>
+          <input class="input" type="text" id="au-password" value="{{ new_password }}" aria-label="Password" autocomplete="off" spellcheck="false" minlength="8" required>
           <button class="iconbtn iconbtn--sm" type="button" id="au-new-password" aria-label="Make another password" title="Make another password">{{ icon("refresh") }}</button>
           <button class="iconbtn iconbtn--sm" type="button" id="au-copy-password" aria-label="Copy password" title="Copy password">{{ icon("copy") }}</button>
         </span>

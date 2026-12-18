@@ -51,7 +51,7 @@ function questionBlock(box, q) {
   kind.value = q.type;
   var list = el("div", "poll-edit-opts");
   q.options.forEach(function (o) { optionRow(list, o); });
-  var more = button("Add answer", "btn--ghost", function () {
+  var more = button("Add answer", "", function () {
     if (list.children.length < MAX_OPTIONS) optionRow(list, "");
   });
   block.append(head, kind, list, more);
@@ -92,10 +92,10 @@ export function editPoll(container, poll, done) {
   var save = el("button", "btn btn--primary btn--xs", "Save");
   save.type = "submit";
   form.append(title, anon, questionsBox,
-    actions([button("Add question", "btn--ghost", function () {
+    actions([button("Add question", "", function () {
       if (questionsBox.children.length < MAX_QUESTIONS) questionBlock(questionsBox, null);
     })]),
-    error, actions([save, button("Cancel", "btn--ghost", function () { done(null); })]));
+    error, actions([save, button("Cancel", "", function () { done(null); })]));
   form.addEventListener("submit", function (e) {
     e.preventDefault();
     var body = read(form, questionsBox);

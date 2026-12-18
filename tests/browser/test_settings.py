@@ -106,11 +106,11 @@ def test_a_section_keeps_its_scroll_when_chosen_again(new_page, api):
     page = new_page(api, viewport=SHORT)
     page.goto("/")
     open_settings(page)
-    page.locator('.settings-navitem[data-section="about"]').click()
-    pane = page.locator('.settings-pane[data-pane="about"]')
+    page.locator('.settings-navitem[data-section="av"]').click()
+    pane = page.locator('.settings-pane[data-pane="av"]')
     scrolled = scroll_partway(pane)
     page.locator('.settings-navitem[data-section="account"]').click()
-    page.locator('.settings-navitem[data-section="about"]').click()
+    page.locator('.settings-navitem[data-section="av"]').click()
     assert pane.evaluate("p => p.scrollTop") == scrolled
 
 

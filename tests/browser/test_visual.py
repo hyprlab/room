@@ -2,7 +2,7 @@
 desktop and a phone. See visual.py for the comparison.
 
 The data is fixed, dates included, so the pages look the same on every run.
-Masked: the version and the changelog, which change with each release, and
+Masked: the version, which changes with each release, and
 any paragraph with <code> in it, which is drawn in the system's monospace
 font and so differs from machine to machine.
 """
@@ -28,18 +28,16 @@ SMALL = {"width": 640, "height": 900}
 MASKS = [
     ".settings-nav-version",
     ".about-version",
-    ".release-list",
     "p:has(code)",
     ".facts-link",
     "#sf-passcode",
     "#au-password",
     ".home-personal",
 ]
-# A mask hides its box but not the box's size, and a release changes both the
-# version's width and the changelog's length: pin them so a release looks alike.
+# A mask hides its box but not the box's size, and a release changes the
+# version's width: pin it so a release looks alike.
 STEADY = """
 .about-version { width: 140px; }
-.release-list { height: 160px; overflow: hidden; }
 """
 SECTIONS = ["account", "meetings", "av", "shortcuts", "general", "users", "security", "email", "about"]
 

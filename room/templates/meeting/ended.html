@@ -7,7 +7,7 @@
     <p class="hint" id="ended-hint"></p>
     <div class="lobby-actions">
       <button type="button" class="btn btn--primary" id="ended-rejoin">Rejoin</button>
-      {% if config.signedIn %}<a class="btn btn--ghost" href="{{ url_for('main.index') }}">Back to {{ app_name }}</a>{% endif %}
+      {% if config.signedIn %}<a class="btn" href="{{ url_for('main.index') }}">Back to {{ app_name }}</a>{% endif %}
     </div>
   </div>
 </section>

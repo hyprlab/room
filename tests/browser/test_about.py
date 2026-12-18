@@ -1,13 +1,9 @@
-"""The About section: the app, its stack, its links, updates and the changelog."""
+"""The About section: the kit's, with Room's wordmark, its links and updates."""
 
 import json
-import re
-from pathlib import Path
 
 import pytest
 from playwright.sync_api import expect
-
-ROOT = Path(__file__).resolve().parent.parent.parent
 
 
 def about(page):
@@ -24,7 +20,9 @@ def test_the_about_section(page):
     pane = about(page)
     expect(pane.get_by_role("img", name="Room")).to_be_visible()
     expect(pane.locator(".about-version")).to_have_text(f"Version {__version__}")
-    expect(pane.locator(".about-tagline")).to_have_text("Self-hosted video meetings")
+    expect(pane.locator(".about > .hint").nth(1)).to_have_text(
+        "Free software under the GNU AGPL-3.0. Built by Hyprlab."
+    )
     repo = "https://github.com/hyprlab/room"
     for name, href in {
         "GNU AGPL-3.0": "https://www.gnu.org/licenses/agpl-3.0.html",
@@ -36,43 +34,9 @@ def test_the_about_section(page):
         link = pane.get_by_role("link", name=name, exact=True)
         expect(link).to_have_attribute("href", href)
         expect(link).to_have_attribute("target", "_blank")
-    expect(pane.locator(".tech-tile")).to_have_count(9)
-    expect(pane.locator(".tech-tile-name").first).to_have_text("Python")
-    icon = pane.locator(".tech-icon").first.evaluate("e => getComputedStyle(e).maskImage")
-    assert re.search(r"/static/img/tech/python\.svg\?v=\d+", icon)
-
-
-def test_the_changelog_renders(page):
-    from room import about_docs
-
-    entries = about_docs.changelog()
-    pane = about(page)
-    releases = pane.locator(".release-list > li")
-    expect(releases).to_have_count(len(entries))
-    expect(releases.first.locator(".rel-version")).to_have_text(
-        re.compile(rf"^{re.escape(entries[0].version)}\s+latest$")
-    )
-    expect(releases.first.locator(".rel-meta")).to_have_text(entries[0].date_label)
-    expect(releases.first.locator(".rel-body li").first).to_be_visible()
-    expect(pane.locator(".about-details")).to_have_attribute("open", "")
-    pane.locator(".about-summary").click()
-    expect(releases.first).to_be_hidden()
-
-
-def test_the_hero_animates_only_with_motion(new_page, api):
-    page = new_page(api)
-    page.goto("/")
-    pane = about(page)
-    assert pane.locator(".about-hero-bg").evaluate("c => c.width") == 200
-    page.wait_for_function(
-        "document.querySelector('.about-hero-bg').getContext('2d')"
-        ".getImageData(100, 60, 1, 1).data[3] === 255"
-    )
-    still = new_page(api, reduced_motion="reduce")
-    still.goto("/")
-    about(still)
-    still.wait_for_timeout(300)
-    assert still.locator(".about-hero-bg").evaluate("c => c.width") == 300
+    # Only what the kit's About has: no stack of tiles, no changelog.
+    expect(pane.locator(".about")).to_have_count(1)
+    expect(pane.locator("canvas, details, .tech-tile")).to_have_count(0)
 
 
 @pytest.mark.parametrize(
@@ -90,7 +54,10 @@ def test_checking_for_updates(page, status, body, says, how):
     )
     pane = about(page)
     button = pane.get_by_role("button", name="Check for updates")
-    expect(pane.locator("#update-status")).to_have_text("Look for a newer Room on GitHub.")
+    answer = pane.locator(".about-row #update-status")
+    expect(answer).to_have_text("Look for a newer Room on GitHub.")
+    # The answer sits beside the button, as the kit's About has it.
+    assert answer.bounding_box()["x"] > button.bounding_box()["x"] + button.bounding_box()["width"]
     before = button.bounding_box()
     button.click()
     expect(pane.locator("#update-status")).to_have_text(says)

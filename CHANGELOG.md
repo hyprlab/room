@@ -9,6 +9,11 @@ All notable changes to Room are documented here. The format follows
 ### Added
 - Settings › About has What's new, Source code and Report an issue, on the web and in the desktop app, and on the web an admin can check GitHub for a newer Room
 
+### Changed
+- The web takes its look from the Hyprlab UI kit, shared with the other Hyprlab apps: neutral charcoal greys in place of the bluish ones, field labels in sentence case, 38px fields with 14px text, the kit's buttons, sidebar, settings window, dialogs and toasts, and sign-in, setup and error pages without a card around them. Room stays dark only and keeps its yellow
+- Settings › About is the kit's: the wordmark, the version, the license and who built it, updates and the links. The Built with tiles and the changelog are gone; what's new in each release is on the Releases page
+- Desktop app: Settings › About is the same as the web's, without the Built with tiles and the changelog
+
 ### Fixed
 - In a meeting's chat, reacting to or deleting a message now only works on messages you can see, so a message to the hosts, a private message or one in another breakout room can no longer be read that way
 - A form sent with a malformed session token is answered with "Your session expired" instead of a server error

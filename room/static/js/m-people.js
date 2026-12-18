@@ -94,7 +94,7 @@ function waitingRoom() {
     meta.appendChild(el("span", "person-name", w.name));
     var yes = el("button", "btn btn--primary btn--xs", "Admit");
     yes.addEventListener("click", function () { admit({ target: w.identity }); });
-    var no = el("button", "btn btn--ghost btn--xs", "Remove");
+    var no = el("button", "btn btn--xs", "Remove");
     no.addEventListener("click", function () { deny(w.identity); });
     var actions = el("div", "person-actions");
     actions.append(yes, no);
@@ -116,17 +116,17 @@ function waitingMenu(pop, w) {
 
 function footer() {
   foot.textContent = "";
-  var invite = el("button", "btn btn--ghost", "Invite");
+  var invite = el("button", "btn", "Invite");
   invite.addEventListener("click", function () { openDialog("dlg-info"); });
   foot.appendChild(invite);
   if (isHost()) {
-    var mute = el("button", "btn btn--ghost", "Mute all");
+    var mute = el("button", "btn", "Mute all");
     mute.addEventListener("click", muteAll);
-    var more = el("button", "btn btn--ghost", "More");
+    var more = el("button", "btn", "More");
     more.addEventListener("click", function (e) { e.stopPropagation(); menuAt(more, hostMenu); });
     foot.append(mute, more);
   } else {
-    var hand = el("button", "btn btn--ghost", "Raise hand");
+    var hand = el("button", "btn", "Raise hand");
     hand.addEventListener("click", function () { emit("hand-toggle"); });
     foot.appendChild(hand);
   }

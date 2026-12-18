@@ -1,16 +1,21 @@
 # Design system
 
-The interface comes from Hyprfeed's "electric editorial" design: Inter
-everywhere, one theme, dark, in GNOME's dark greys (libadwaita's, as Hylki wears them) of the `#222226` family
-(the page darkest, the sidebar and a meeting's bars a step lighter, cards and
-menus a step more), and one accent color, yellow, spent sparingly: hover and
-selection are neutral. It is
-hand-written in the stylesheets in `static/css/`, linked in a fixed order:
-`tokens` (the fonts and every token), `base` (the reset, type, icons and
-controls), `layout` (the shell), `records`, `overlays` (dialogs, the palette,
-the sheet, toasts), `settings` and `pages` (sign-in, setup, errors). Each
+The web interface's look is the Hyprlab UI kit (below): Inter everywhere, true
+neutral greys and one accent color, Room's yellow, spent sparingly. Room wears
+the kit's dark theme only. The kit's stylesheets come first, then Room's own in
+`static/css/`, which hold only what Room adds, in this order: `tokens` (Room's
+logo color and its lifted surface), `base` (the logo, arriving), `layout` (the search box), `records`, `overlays` (scrolling dialog
+bodies), `settings` (the admin's forms and the About section), `pages` (the
+sign-in extras), `signin` and `portal` (Room's pages). A meeting loads its
+`meeting*` sheets instead of `records`, `pages`, `signin` and `portal`. Each
 file's rules may override the ones before it. Icons are inline SVG, drawn by
 `{{ icon("name") }}` from `icons.py`.
+
+The desktop app keeps GNOME's dark greys (libadwaita's, as Hylki wears them);
+the web's are the kit's charcoal. That difference is deliberate (2026-12-17),
+and the only one in looks between the two. About is the kit's on both: the
+wordmark, the version, the license and who built it, updates and the links
+to what's new, the source and issues.
 
 ## Principles
 
@@ -24,73 +29,54 @@ file's rules may override the ones before it. Icons are inline SVG, drawn by
   leaves through the top, toward the toast that confirms what happened.
   Menus fade in beside what opened them, nothing pops in or out. Every
   animation is off under `prefers-reduced-motion`.
-- **Few dividing lines.** Regions are told apart by their shade and spacing;
-  a rule appears only inside a menu, between its groups.
 - **Nothing shifts.** List rows keep their grid cells when a marker hides; the
   settings window keeps its size between sections; the scrollbar gutter is
   reserved so opening a dialog doesn't move the page.
 - **Self-contained.** Inter is embedded, icons are inline SVG, and nothing is
   loaded from a CDN. Turnstile, when enabled, is the only third-party request.
 
-## Tokens
+## The UI kit
 
-Set on `:root`. Room has one theme, dark; there is no light theme to keep
-in step.
+The web interface's look is the Hyprlab UI kit, shared by every Hyprlab app:
+the tokens, the type, the controls, the shell and sidebar, the dialogs and
+toasts, the settings window, and the sign-in, setup and error pages. It lives
+in `room/static/ui/` and `room/templates/ui/`, copied from Hyprapp
+(hyprlab/hyprapp) by `tools/ui-kit.py sync` there, and is never edited here:
+`tests/test_ui_kit.py` fails when a copy no longer matches `kit.json`. Its
+reference, with every token and component, is Hyprapp's `docs/DESIGN.md`,
+"The UI kit". The check of code shape skips it, since it is checked in
+Hyprapp.
 
-| Token | Use |
-| --- | --- |
-| `--accent`, `--accent-ink`, `--accent-glow` | The brand color, text on it, and its glow. The only brand values in the file. |
-| `--bg`, `--panel`, `--surface`, `--field` | The four surface levels, GNOME's greys: the page, the sidebar and bars, cards and menus, text boxes |
-| `--raised` | A surface under the pointer, opaque |
-| `--ink`, `--muted`, `--faint` | Text: primary, secondary, tertiary. Each reads at 4.5:1 or better (WCAG AA) on every surface; a new shade must too |
-| `--line`, `--line-strong` | Rules and borders |
-| `--wash` | A neutral light at low opacity: quiet active backgrounds |
-| `--selected`, `--hover` | The chosen row in the sidebar, settings and search, and a row under the pointer: neutral, never the accent, which over grey reads as olive |
-| `--scrim` | Behind dialogs and the mobile sidebar |
-| `--danger` | Destructive actions and errors, light enough to read at 4.5:1 |
-| `--radius`, `--radius-sm` | 14px for cards and panels, 10px for controls |
-| `--shadow-1`, `--shadow-2` | Resting and raised |
-| `--sidebar-w`, `--topbar-h` | Shell dimensions |
+`templates/base.html` links the kit's stylesheets first and Room's after them.
+Every kit rule is in the `kit` cascade layer, so a rule of Room's always wins.
+Room keeps its own scripts and markup, on the kit's class names, so the kit's
+scripts and templates are unused here for now.
 
-To rebrand, change the accent tokens in `tokens.css`: `--accent`,
-`--accent-ink` and `--accent-glow`. Then replace the logo: `static/img/logo-dark.svg`, and
-`logo-light.svg`, which only the README shows, on GitHub's light pages, the
-inline copy in `templates/partials/logo.html` (colored by
-`--logo`), the app icon `static/img/favicon.png` (and `favicon-32.png`, made
-from it), `apple-touch-icon.png`, which iOS rounds itself so it has no
-transparent corners, and `og.jpg`, the 1200 by 768 card a pasted link shows.
+Room is dark only: `base.html` sets `data-theme="dark"` on `<html>` for good,
+and there is no theme switch or Appearance section. Every color is the kit's
+dark theme, the accent included, which is Room's yellow (`#F7DF1E`, near-black
+text on it). Room's own tokens are few: `--logo`, the logo's color, and
+`--lift`, a surface lifted over a card (a chat bubble, a reaction); a meeting
+adds `--stage`, `--tile` and `--tile-line` on the kit's surfaces, and its
+`--leave` and `--live` reds. Room's identity is its logo: to change it, replace
+`static/img/logo-dark.svg`, and `logo-light.svg`, which only the README shows,
+on GitHub's light pages, the inline copy in `templates/partials/logo.html`
+(colored by `--logo`), the app icon `static/img/favicon.png` (and
+`favicon-32.png`, made from it), `apple-touch-icon.png`, which iOS rounds
+itself so it has no transparent corners, and `og.jpg`, the 1200 by 768 card a
+pasted link shows.
 
-## Type
-
-Inter Variable, 15px body at 1.55. Headings use heavy weights (750 to 850)
-with negative tracking (-0.02em to -0.035em). Labels are 11px, 650 to 700
-weight, uppercase, tracked +0.07em to +0.09em, in `--muted` or `--faint`.
-Long-form text uses `.prose` at 16.5px and 1.72.
-
-## Components
+## Room's own components
 
 | Class | What it is |
 | --- | --- |
-| `.btn` + `--primary`, `--ghost`, `--danger`, `--block`, `--xs` | Buttons. One primary per view. |
-| `.iconbtn` + `--sm`, `--danger`, `.is-busy` | Square icon buttons; `.is-busy` spins the icon |
-| `.field`, `.field-label`, `.check`, `.hint`, `.form-error` | Form parts |
-| `.seg` | Segmented control over radio inputs, the chosen one in the accent |
-| `.chip`, `.chip--muted`, `.count`, `.count--accent`, `.title-chip` | Small labels and counters |
-| `.shell`, `.sidebar`, `.sidebar-head/-scroll/-foot` | The layout. The head and foot stay pinned; only the middle scrolls. |
-| `.navitem`, `.sidebar-label`, `.sidelist`, `.sideitem` | Sidebar rows. `.is-active` adds the `--selected` pill and a short rounded accent bar just outside its left edge. |
-| `.topbar`, `.context-title`, `.topbar-actions` | The sticky, blurred bar over the content |
-| `.searchpill`, `.viewswitch`, `.menu`/`.menubtn`/`.menupop`/`.menuopt` | Topbar controls |
-| `.card`, `.row`, `.kicker`, `.new-dot`, `.pinbtn`, `.is-done` | Records as cards or list rows |
-| `.empty`, `.pager`, `.pager-end` | Empty states and paging |
-| `.modal`, `.modal--wide`, `.modal-head`, `.modal-body` | Dialogs, built on `<dialog>` |
-| `.settings`, `.settings-nav`, `.settings-navitem`, `.settings-head`, `.settings-pane` | The settings window: a rail of sections beside the chosen one; on phones a list that slides into each section |
-| `.sheet`, `.sheet-bar`, `.sheet-article`, `.prose` | The full-height detail view |
-| `.palette` and its parts | The Ctrl/Cmd+K search |
-| `.toast`, `.toast--error`, `.toast-action` | Confirmations under the topbar, with an optional action such as Undo in the accent: a raised charcoal pill, or a red one for an error |
-| `.about-hero`, `.tech-stack`, `.release-list` | The About section |
-| `.auth-card`, `.auth-mark`, `.flash`, `.wizard`, `.wiz-*`, `.error-code` | Sign-in, setup and error pages |
-| `.signin`, `.signin-side`, `.signin-warp` | Sign-in and sign-up: the form beside the accent panel of listed meetings on a wide screen, and the way in, a WebGL tunnel of video tiles (`signin-warp.js`), kept but off (`WAY_IN` in `signin.js`) |
-| `.ptr` | Pull to refresh on touch devices |
+| `.logo`, `.logo--about` | Room's wordmark, in `--logo`; in About it stands for the kit's mark and name |
+| `.modal-body--scroll` | A dialog body that scrolls on its own |
+| `.seg--full`, `.seg--quiet` | A segmented control across its container, and one with a grey choice |
+| `.adduser`, `.inst-grid`, `.ts-*`, `.mail-*` | The admin's forms: adding a user, the instance settings, Turnstile and email |
+| `.signin`, `.signin-card`, `.signin-side`, `.signin-warp` | Sign-in and sign-up, in Room's own look from before the kit (centered, uppercase labels, a card on narrow screens): the form beside the accent panel of listed meetings on a wide screen, and the way in, a WebGL tunnel of video tiles (`signin-warp.js`), kept but off (`WAY_IN` in `signin.js`) |
+| `.home`, `.side-join`, `.poll-q`, `.form-grid` | Home's actions, joining from the sidebar, a poll's questions, and two fields a row |
+| `.mtg-page`, `.pj-*`, `.mset` and the `meeting*` sheets | A meeting: the pre-join card, the stage, tiles, bar, panels, chat, theater, cinema and board |
 
 ## Interface rules
 

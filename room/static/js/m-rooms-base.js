@@ -64,7 +64,7 @@ export function moveNow() {
 
 // A small button, for the room cards.
 export function small(label, cls, fn) {
-  var b = el("button", "btn btn--xs " + (cls || "btn--ghost"), label);
+  var b = el("button", "btn btn--xs " + (cls || ""), label);
   b.type = "button";
   b.addEventListener("click", fn);
   return b;

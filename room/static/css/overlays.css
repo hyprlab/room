@@ -1,53 +1,5 @@
-/* What opens over the page: dialogs and toasts. */
+/* What Room adds to the kit's dialogs (static/ui/css/dialogs.css). */
 
 /* ————— Modals ————— */
-.modal {
-  padding: 0; background: var(--surface); color: var(--ink);
-  width: min(430px, calc(100vw - 32px));
-  border-radius: 18px; box-shadow: var(--shadow-2);
-  border: 1px solid var(--line);
-}
-.modal--wide { width: min(620px, calc(100vw - 32px)); }
 .modal-body--scroll { max-height: min(70dvh, 640px); overflow-y: auto; overscroll-behavior: contain; }
-@media (max-width: 560px) {
-  /* Phones: dialogs take the whole width and as much height as they need. */
-  .modal, .modal--wide { width: 100%; max-width: 100%; margin: auto 0 0; border-radius: 18px 18px 0 0; }
-  .modal-body--scroll { max-height: 78dvh; }
-}
-.modal::backdrop { background: var(--scrim); backdrop-filter: blur(3px); }
-/* Every dialog is modal, and leaves viewport around it. A wheel over that space
-   would scroll the page behind, so freeze the page while any dialog is up.
-   overflow: hidden keeps the root's scroll offset, so the list is right where
-   it was when the dialog closes. */
-html:has(dialog[open]) { overflow: hidden; }
-.modal[open] { animation: modal-in .22s cubic-bezier(.2, .9, .3, 1.2) both; }
-@keyframes modal-in { from { transform: translateY(14px) scale(.97); opacity: 0; } }
-/* A dialog reopened after a reload reappears in place: no entrance. */
-dialog.is-restoring, dialog.is-restoring::backdrop { animation: none !important; }
-
-.modal-head {
-  display: flex; align-items: center; justify-content: space-between;
-  padding: 18px 20px 0;
-}
-.modal-head h3 { font-size: 17px; font-weight: 750; letter-spacing: -0.02em; }
-.modal-body { display: flex; flex-direction: column; gap: 12px; padding: 16px 20px 20px; }
-
-/* ————— Toast ————— */
-/* Toasts sit just under the topbar, where the eye already is: a raised
-   charcoal pill with light text, or a red one for an error. */
-.toast {
-  position: fixed; left: 50%; top: calc(var(--topbar-h) + 12px); transform: translateX(-50%);
-  z-index: 100;
-  background: #3C3C40; color: var(--ink);
-  font-size: 13.5px; font-weight: 600;
-  padding: 10px 18px; border-radius: 99px; box-shadow: var(--shadow-2), 0 0 0 1px var(--line-strong);
-  animation: toast-in .25s ease both;
-}
-@keyframes toast-in { from { transform: translate(-50%, -10px); opacity: 0; } }
-.toast.is-leaving { animation: toast-out .25s ease forwards; }
-@keyframes toast-out { to { transform: translate(-50%, -16px); opacity: 0; } }
-.toast--error { background: #4E2320; color: #FFE1DD; box-shadow: var(--shadow-2), 0 0 0 1px #6E302B; }
-.toast-action {
-  margin-left: 12px; color: var(--accent); font-weight: 750; font-size: 13px;
-  text-transform: uppercase; letter-spacing: .05em;
-}
+@media (max-width: 560px) { .modal-body--scroll { max-height: 78dvh; } }

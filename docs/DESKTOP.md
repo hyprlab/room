@@ -59,9 +59,9 @@ x86_64 and for ARM (aarch64), the ARM ones on GitHub's ARM runners
   the website's Security section) and Email (the mail server that sends
   links for forgotten passwords, and a test message). Sign-in has Forgot
   your password?, which asks the server to email that link. About, as the web app's
-  (`settings/about.rs`): the version, who built it, its license and
-  source, what the app is built with, the server, updates and the
-  changelog. All but the devices are the account's, saved on
+  (`settings/about.rs`): the wordmark, the version, its license, who
+  built it, the server, updates and the links to what's new, the source
+  and issues. All but the devices are the account's, saved on
   the server, and meetings in the app follow them (`meeting/choices.rs`): joining muted or without video,
   the preview, asking before leaving, mirror, HD, names on video, hiding
   self or non-video tiles, people per page, and the microphone's

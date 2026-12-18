@@ -20,7 +20,7 @@
       <td data-label="Started">{{ session.started_at|local }}</td>
       <td data-label="People">{{ present }}</td>
       <td class="data-tools">
-        <a class="btn btn--ghost btn--xs" href="{{ url_for('join.page', code=session.meeting.code, pwd=session.meeting.passcode or None) }}">Join</a>
+        <a class="btn btn--xs" href="{{ url_for('join.page', code=session.meeting.code, pwd=session.meeting.passcode or None) }}">Join</a>
         <button class="btn btn--danger btn--xs" data-end-session="{{ session.id }}">End</button>
       </td>
     </tr>

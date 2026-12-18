@@ -100,7 +100,7 @@ function drawMarquee() {
       : "This browser can't stream a video file; Chrome, Edge and Firefox can. You can share a screen or a window."));
     var row = el("div", "marquee-actions");
     if (canStream()) row.appendChild(action("btn--primary", "film", "Play a video file", pickFilm));
-    if (canShare()) row.appendChild(action("btn--ghost", "share", "Share a screen", function () { toggleShare(true); }));
+    if (canShare()) row.appendChild(action("", "share", "Share a screen", function () { toggleShare(true); }));
     card.appendChild(row);
   }
   marquee.appendChild(card);
