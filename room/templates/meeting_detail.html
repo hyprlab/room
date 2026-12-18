@@ -19,8 +19,8 @@
     <dt>Link</dt><dd class="facts-link">{{ url }}</dd>
   </dl>
   <div class="panel-card-tools">
-    <button class="btn btn--ghost btn--xs" data-copy-text="{{ url }}" data-copied="Link copied">{{ icon("link") }} Copy link</button>
-    {% if start %}<a class="btn btn--ghost btn--xs" href="{{ url_for('invite.calendar', meeting_id=meeting.id) }}">{{ icon("calendar") }} Add to calendar</a>{% endif %}
+    <button class="btn btn--xs" data-copy-text="{{ url }}" data-copied="Link copied">{{ icon("link") }} Copy link</button>
+    {% if start %}<a class="btn btn--xs" href="{{ url_for('invite.calendar', meeting_id=meeting.id) }}">{{ icon("calendar") }} Add to calendar</a>{% endif %}
     {{ meeting_tools(meeting) }}
   </div>
 </section>
@@ -31,7 +31,7 @@
       <p class="setting-label">Polls</p>
       <h3 class="panel-card-title">Ready to launch in the meeting</h3>
     </div>
-    <button class="btn btn--ghost btn--xs" id="poll-new">{{ icon("plus") }} New poll</button>
+    <button class="btn btn--xs" id="poll-new">{{ icon("plus") }} New poll</button>
   </div>
   <ul class="manage-list" id="poll-list"></ul>
   <p class="hint" id="poll-empty" hidden>No polls yet. A poll written here can be launched each time the meeting runs.</p>
@@ -47,7 +47,7 @@
         <span class="manage-title">{{ live.started_at|local }}</span>
         <span class="manage-sub">{% if live.ended_at %}{{ ((live.ended_at - live.started_at).total_seconds())|int|minutes }} · {{ live.peak }} people{% else %}Running now{% endif %}</span>
       </div>
-      {% if live.ended_at %}<a class="btn btn--ghost btn--xs" href="{{ url_for('main.report', session_id=live.id) }}">Report</a>{% endif %}
+      {% if live.ended_at %}<a class="btn btn--xs" href="{{ url_for('main.report', session_id=live.id) }}">Report</a>{% endif %}
     </li>
     {% endfor %}
   </ul>

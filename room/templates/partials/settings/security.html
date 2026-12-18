@@ -35,7 +35,7 @@
             <span class="btn-label">{{ 'Verify and save the keys' if turnstile.on else 'Verify and turn on' }}</span>
             <span class="btn-busy" hidden>Checking…</span>
           </button>
-          <button class="btn btn--ghost" type="button" id="ts-off" {% if not turnstile.on %}hidden{% endif %}>Turn off</button>
+          <button class="btn" type="button" id="ts-off" {% if not turnstile.on %}hidden{% endif %}>Turn off</button>
         </div>
       </form>
 

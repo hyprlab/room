@@ -3,9 +3,9 @@
       <div class="avatar-row">
         {{ avatar(current_user, "avatar--lg", "acct-avatar") }}
         <div class="avatar-tools">
-          <label class="btn btn--ghost btn--xs">{{ icon("upload") }} Upload a picture
+          <label class="btn btn--xs">{{ icon("upload") }} Upload a picture
             <input type="file" id="acct-avatar-file" accept="image/png,image/jpeg,image/webp" hidden></label>
-          <button class="btn btn--ghost btn--xs" id="acct-avatar-remove" {% if not current_user.avatar %}hidden{% endif %}>Remove</button>
+          <button class="btn btn--xs" id="acct-avatar-remove" {% if not current_user.avatar %}hidden{% endif %}>Remove</button>
           <p class="hint">Shown in meetings while your video is off.</p>
         </div>
       </div>
@@ -24,7 +24,7 @@
       <dl class="facts facts--compact">
         <dt>Personal Meeting ID</dt><dd>{{ current_user.pmi|pretty if current_user.pmi else "Made the first time you use it" }}</dd>
         <dt>Host key</dt><dd><span id="acct-host-key">{{ current_user.host_key }}</span>
-          <button class="btn btn--ghost btn--xs" id="acct-host-key-new">New key</button></dd>
+          <button class="btn btn--xs" id="acct-host-key-new">New key</button></dd>
       </dl>
 
       <p class="setting-label setting-label--spaced">Change password</p>
@@ -40,6 +40,6 @@
         <p class="hint account-meta">Signed in as <strong>{{ current_user.username }}</strong>{% if current_user.is_admin %} <span class="chip">Admin</span>{% endif %} · member since {{ current_user.created_at.strftime('%B %Y') }}</p>
         <form method="post" action="{{ url_for('auth.logout') }}">
           <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
-          <button class="btn btn--ghost">Sign out</button>
+          <button class="btn">Sign out</button>
         </form>
       </div>

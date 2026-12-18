@@ -2,9 +2,6 @@
    report or the personal room are shown in, the dashboard's figures,
    recordings, the schedule and poll forms, and the settings additions. */
 
-.btn--sm { padding: 7px 13px; font-size: 13.5px; }
-.btn--sm svg { width: 17px; height: 17px; }
-
 /* ————— Home ————— */
 .home { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: clamp(20px, 4vw, 48px); align-items: start; }
 .home-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
@@ -52,15 +49,14 @@
 .home-agenda:has([name="agenda"][value="scheduled"]:checked) [data-agenda="live"] { display: none; }
 .clock {
   padding: 22px 22px 18px; margin-bottom: 18px; border-radius: var(--radius);
-  background: linear-gradient(135deg, var(--raised), var(--surface) 70%);
+  background: linear-gradient(135deg, var(--lift), var(--surface) 70%);
   border: 1px solid var(--line);
 }
 .clock-time { font-size: clamp(34px, 5vw, 46px); font-weight: 820; letter-spacing: -0.04em; line-height: 1.05; }
 .clock-date { color: var(--muted); font-weight: 550; margin-top: 4px; }
 
 .side-join { display: flex; align-items: center; gap: 4px; padding: 0 2px 0 10px; margin: 0 0 4px; }
-.side-join input { flex: 1; min-width: 0; padding: 7px 10px; }
-.side-join input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--wash); }
+.side-join input { flex: 1; min-width: 0; }
 
 /* ————— Cards a page is made of ————— */
 .panel-card {
@@ -111,16 +107,11 @@
 
 /* ————— Forms: schedule and polls ————— */
 .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.field select { appearance: auto; }
 .poll-questions { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; counter-reset: q; }
 .poll-q { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: var(--radius-sm); background: var(--field); border: 1px solid var(--line); }
 .poll-q-head { display: flex; gap: 8px; align-items: center; }
-.poll-q input, .poll-q select, .poll-q textarea {
-  font: inherit; font-size: 14px; color: var(--ink); background: var(--surface);
-  border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px;
-}
 .poll-q-text { flex: 1; min-width: 0; }
-.poll-q textarea { resize: vertical; line-height: 1.5; }
+.poll-q textarea { min-height: 0; line-height: 1.5; }
 
 /* ————— Settings additions ————— */
 .avatar img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }

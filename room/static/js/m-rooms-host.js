@@ -51,8 +51,8 @@ function roomCard(p, room) {
   people.forEach(function (id) { card.appendChild(personRow(id, room.id, p.rooms)); });
   if (!people.length) card.appendChild(el("p", "hint", "No one assigned yet."));
   var tools = el("div", "row-actions");
-  if (p.open) tools.appendChild(small((myRoom() || {}).id === room.id ? "You are here" : "Join", "btn--ghost", function () { goTo(room.id); }));
-  else tools.appendChild(small("Delete room", "btn--ghost", function () { hostOp({ op: "delete_room", room: room.id }); }));
+  if (p.open) tools.appendChild(small((myRoom() || {}).id === room.id ? "You are here" : "Join", "", function () { goTo(room.id); }));
+  else tools.appendChild(small("Delete room", "", function () { hostOp({ op: "delete_room", room: room.id }); }));
   card.appendChild(tools);
   return card;
 }
@@ -109,7 +109,7 @@ function broadcast() {
   text.placeholder = "Message to every room";
   text.maxLength = 500;
   text.setAttribute("aria-label", "Message to every room");
-  var send = el("button", "btn btn--xs btn--ghost", "Broadcast");
+  var send = el("button", "btn btn--xs", "Broadcast");
   send.type = "submit";
   form.append(text, send);
   form.addEventListener("submit", function (e) {
@@ -131,14 +131,14 @@ function status(p) {
 function footer(foot, p) {
   if (p.open) foot.appendChild(small("Close all rooms", "btn--danger", function () { hostOp({ op: "close" }); }));
   else foot.appendChild(small("Open all rooms", "btn--primary", function () { hostOp({ op: "open" }); }));
-  foot.appendChild(small("Add a room", "btn--ghost", function () { hostOp({ op: "add" }); }));
+  foot.appendChild(small("Add a room", "", function () { hostOp({ op: "add" }); }));
   if (!p.open) {
-    foot.appendChild(small("Recreate", "btn--ghost", function () {
+    foot.appendChild(small("Recreate", "", function () {
       confirmBox("Start over?", "The rooms and who goes where will be cleared.", "Recreate")
         .then(function (yes) { if (yes) hostOp({ op: "recreate" }); });
     }));
   }
-  if (myRoom()) foot.appendChild(small("Return to main room", "btn--ghost", function () { goTo(null); }));
+  if (myRoom()) foot.appendChild(small("Return to main room", "", function () { goTo(null); }));
 }
 
 export function drawHost(scroll, foot) {

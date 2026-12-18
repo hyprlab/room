@@ -51,7 +51,7 @@ function row(poll) {
 
 function button(label, fn) {
   var btn = document.createElement("button");
-  btn.className = "btn btn--ghost btn--xs";
+  btn.className = "btn btn--xs";
   btn.textContent = label;
   btn.addEventListener("click", fn);
   return btn;

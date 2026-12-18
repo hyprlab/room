@@ -95,10 +95,10 @@ function offer(c, body, send) {
   c.note.textContent = "";
   var says = el("div", "chat-split-text");
   says.append(icon("info"), el("span", "", "This is " + grouped(n) + " characters. A message holds up to " + grouped(LIMIT) + "."));
-  var go = el("button", "btn btn--primary btn--sm", "Send as " + pieces.length + " messages");
+  var go = el("button", "btn btn--primary btn--xs", "Send as " + pieces.length + " messages");
   go.type = "button";
   go.addEventListener("click", function () { send(pieces); });
-  var back = el("button", "btn btn--ghost btn--sm", "Keep editing");
+  var back = el("button", "btn btn--xs", "Keep editing");
   back.type = "button";
   back.addEventListener("click", function () { c.note.hidden = true; c.text.focus(); });
   var actions = el("div", "chat-split-actions");

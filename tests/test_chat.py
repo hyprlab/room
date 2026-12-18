@@ -7,6 +7,7 @@ import io
 
 import pytest
 
+from .test_breakouts import step
 from .test_join import set_state
 
 
@@ -112,6 +113,26 @@ def test_reactions_toggle(app, host, guest):
     host.api(f"chat/{mid}/react", {"emoji": "+1"})
     assert host.get("chat").get_json()["messages"][0]["reactions"] == {}
     assert bo.api(f"chat/{mid}/react", {"emoji": ""}).status_code == 400
+
+
+def test_reacting_needs_a_message_you_can_see(app, host, guest, lk):
+    bo, cy, dee = guest("Bo"), guest("Cy"), guest("Dee")
+    to_hosts = say(bo, "help", to="hosts").get_json()["message"]["id"]
+    private = say(bo, "psst", to=dee.identity).get_json()["message"]["id"]
+    step(host, "create", count=1)
+    step(host, "options", auto_move=False)
+    step(host, "open")
+    bo.api("breakouts/go", {"room": 1})
+    elsewhere = say(bo, "in the room").get_json()["message"]["id"]
+    lk.clear()
+    for mid in (to_hosts, private, elsewhere):
+        assert cy.api(f"chat/{mid}/react", {"emoji": "+1"}).status_code == 404
+        assert cy.api(f"chat/{mid}/delete").status_code == 404
+    assert host.api(f"chat/{private}/react", {"emoji": "+1"}).status_code == 404
+    assert lk.sent("chat_update") == []
+    # The hosts still see what was written to them, and may delete it.
+    assert host.api(f"chat/{to_hosts}/react", {"emoji": "+1"}).status_code == 200
+    assert host.api(f"chat/{to_hosts}/delete").status_code == 200
 
 
 def test_a_reply_points_at_its_message(host):

@@ -126,11 +126,11 @@ def test_security_headers(client):
     assert resp.headers["Cache-Control"] == "no-store"
 
 
-def test_changelog_renders_in_the_about_tab(client, csrf, admin):
+def test_the_about_tab_shows_the_version_and_no_changelog(client, csrf, admin):
     from room import __version__
 
     body = client.get("/").data.decode()
-    assert "Changelog" in body and __version__ in body
+    assert f"Version {__version__}" in body and "Changelog" not in body
 
 
 def test_admin_tab_shows_meeting_counts(client, csrf, admin):

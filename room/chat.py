@@ -152,7 +152,9 @@ def _sealed(body) -> str:
 
 
 def _own(me: Attendee, message_id: int) -> ChatMessage:
-    msg = me.session.messages.filter(ChatMessage.id == message_id).first()
+    """A message this person may read, or 404: reacting or deleting sends
+    the whole message back to them, so it must be one they could see."""
+    msg = _visible(me).filter(ChatMessage.id == message_id).first()
     if msg is None:
         abort(404)
     return msg

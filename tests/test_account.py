@@ -52,7 +52,10 @@ def test_there_is_no_theme_to_choose(app, client, post, admin):
     post("/settings", {"theme": "light"})
     assert me(app).theme == "dark"
     page = client.get("/").data.decode()
-    assert "data-theme" not in page and 'data-pane="appearance"' not in page
+    # The UI kit's dark theme, fixed: nothing chooses or switches it.
+    assert '<html lang="en" data-theme="dark">' in page
+    assert "data-theme-pref" not in page and "data-theme-toggle" not in page
+    assert 'data-pane="appearance"' not in page
 
 
 def test_timezone(app, client, post, admin):

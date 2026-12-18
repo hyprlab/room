@@ -1,10 +1,11 @@
 //! Where the app says there's a newer Room (updates.rs): a round button, as
 //! T3 Code has one, at the sidebar's foot beside Settings (and on the first
 //! screen, beside the version), there only while an update is found; and
-//! Settings > About, with where updates stand and a button to look now.
+//! Settings > About, with a button to look now and where updates stand beside
+//! it.
 
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Div, FontWeight, Stateful, div, px};
+use gpui_kit::{App, Div, Stateful, div, px};
 
 use crate::palette::Palette;
 use crate::ui::{clickable, ghost, icon, tip};
@@ -61,14 +62,16 @@ pub fn about(p: &Palette, cx: &App) -> Div {
             }
         })
     });
+    // As the kit's About: the button, and where updates stand beside it, so
+    // the button never moves.
     div()
         .mt(px(14.))
         .flex()
-        .flex_col()
+        .flex_wrap()
+        .items_center()
         .gap(px(8.))
-        .child(div().text_size(px(13.)).font_weight(FontWeight::BOLD).text_color(p.faint).child("UPDATES"))
-        .child(div().text_size(px(14.)).text_color(p.muted).child(line))
-        .children(act.map(|a| div().flex().child(a)))
+        .children(act)
+        .child(div().ml(px(4.)).text_size(px(14.)).text_color(p.muted).child(line))
 }
 
 /// A line saying where updates stand, and the button's label if there is one.

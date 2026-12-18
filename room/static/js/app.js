@@ -21,7 +21,7 @@ import "./portal.js";
 import "./agenda.js";
 import "./schedule.js";
 import "./polls-editor.js";
-import "./about.js";
+import "./updates.js";
 import "./signin.js";
 import { restoreDialogs } from "./restore.js";
 

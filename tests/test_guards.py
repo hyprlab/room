@@ -67,6 +67,7 @@ def test_a_post_without_the_token_is_refused(client, csrf, admin, url):
 def test_a_wrong_token_is_refused(client, csrf, admin, url):
     assert client.post(url, json={}, headers={"X-CSRF": "nope"}).get_json() == SESSION_EXPIRED
     assert client.post(url, data={"_csrf": "nope"}).get_json() == SESSION_EXPIRED
+    assert client.post(url, data={"_csrf": "nöpe"}).get_json() == SESSION_EXPIRED
 
 
 def test_a_session_without_a_token_refuses_even_an_empty_one(app, admin):

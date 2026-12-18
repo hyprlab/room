@@ -45,7 +45,7 @@
 .msg-head { display: flex; align-items: baseline; gap: 6px; padding: 0 4px; font-size: 11.5px; color: var(--faint); }
 .msg-from { font-size: 12.5px; font-weight: 700; color: var(--ink); }
 .msg-bubble {
-  max-width: 250px; padding: 7px 12px; border-radius: 17px; background: var(--raised);
+  max-width: 250px; padding: 7px 12px; border-radius: 17px; background: var(--lift);
   display: flex; flex-direction: column; gap: 2px; min-width: 0;
 }
 .msg.is-mine .msg-bubble { background: var(--line-strong); }
@@ -68,12 +68,12 @@
   background: var(--field); border: 1px solid var(--field); color: var(--muted); font-size: 12.5px; font-weight: 600;
 }
 .msg-react:hover { background: var(--line); }
-.msg-react.is-mine { background: var(--raised); border-color: rgb(247 223 30 / .75); color: var(--ink); }
+.msg-react.is-mine { background: var(--lift); border-color: rgb(247 223 30 / .75); color: var(--ink); }
 .msg-react-emoji { font-size: 14px; }
 /* The drawer: a pill that comes out at the message's corner on hover. */
 .msg-tools {
   position: absolute; top: -14px; left: 8px; z-index: 2; display: flex; align-items: center; gap: 1px; padding: 3px;
-  background: var(--raised); border: 1px solid var(--line-strong); border-radius: 99px; box-shadow: var(--shadow-2);
+  background: var(--lift); border: 1px solid var(--line-strong); border-radius: 99px; box-shadow: var(--shadow-2);
   opacity: 0; transform: translateY(-5px); pointer-events: none; transition: opacity .15s ease, transform .2s cubic-bezier(.2, .9, .3, 1);
 }
 .msg.is-mine .msg-tools { left: auto; right: 8px; }

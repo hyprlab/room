@@ -54,12 +54,10 @@ def test_the_globals_every_template_reads(app):
     with app.test_request_context():
         out = render_template_string(
             "{{ app_name }}|{{ app_tagline }}|{{ app_version }}|{{ app_package }}|{{ source_url }}|"
-            "{{ allow_registration }}|{{ turnstile_site_key }}|{{ csrf_token()|length }}|"
-            "{{ app_changelog()[0].version }}"
+            "{{ allow_registration }}|{{ turnstile_site_key }}|{{ csrf_token()|length }}"
         )
     assert out == (
-        f"Room|Self-hosted video meetings|{room.__version__}|room|"
-        f"https://github.com/hyprlab/room|True||32|{room.__version__}"
+        f"Room|Self-hosted video meetings|{room.__version__}|room|https://github.com/hyprlab/room|True||32"
     )
 
 

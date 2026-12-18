@@ -12,7 +12,7 @@ var searchRow = el("div", "panel-search-row");
 searchRow.appendChild(search);
 var list = el("div", "panel-scroll transcript-list");
 var foot = el("div", "panel-foot");
-var save = el("button", "btn btn--ghost", "Save transcript");
+var save = el("button", "btn", "Save transcript");
 save.type = "button";
 foot.appendChild(save);
 sec.append(searchRow, list, foot);

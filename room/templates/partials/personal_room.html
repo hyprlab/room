@@ -13,9 +13,9 @@
     <dt>Link</dt><dd class="facts-link">{{ url_for('join.page', code=personal.code, pwd=personal.passcode or None, _external=True) }}</dd>
   </dl>
   <div class="panel-card-tools">
-    <button class="btn btn--ghost btn--xs" data-copy-text="{{ url_for('join.page', code=personal.code, pwd=personal.passcode or None, _external=True) }}" data-copied="Link copied">{{ icon("link") }} Copy link</button>
-    <button class="btn btn--ghost btn--xs" data-copy-invite="{{ personal.id }}">{{ icon("copy") }} Copy invitation</button>
-    <button class="btn btn--ghost btn--xs" data-edit-meeting="{{ personal.id }}">{{ icon("edit") }} Edit</button>
+    <button class="btn btn--xs" data-copy-text="{{ url_for('join.page', code=personal.code, pwd=personal.passcode or None, _external=True) }}" data-copied="Link copied">{{ icon("link") }} Copy link</button>
+    <button class="btn btn--xs" data-copy-invite="{{ personal.id }}">{{ icon("copy") }} Copy invitation</button>
+    <button class="btn btn--xs" data-edit-meeting="{{ personal.id }}">{{ icon("edit") }} Edit</button>
   </div>
   <p class="hint">The host key lets you take over as host from any device, signed in or not. Keep it to yourself.</p>
 </section>

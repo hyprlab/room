@@ -2,7 +2,7 @@
 desktop and a phone. See visual.py for the comparison.
 
 The data is fixed, dates included, so the pages look the same on every run.
-Masked: the version and the changelog, which change with each release, and
+Masked: the version, which changes with each release, and
 any paragraph with <code> in it, which is drawn in the system's monospace
 font and so differs from machine to machine.
 """
@@ -21,25 +21,26 @@ from .visual_data import FIXED, MEETINGS
 # but not 560, so a media query applied out of order shows up here.
 TABLET = {"width": 820, "height": 1000}
 SMALL = {"width": 640, "height": 900}
-# Masked: what changes with each release or each run (links that carry the
-# test server's port, the schedule form's suggested passcode, the Add user
-# form's suggested password), and paragraphs drawn in the system's monospace
-# font. The browser's clock is fixed instead.
+# Masked: what changes with each release or each run (the version, also in
+# About's What's new button, links that carry the test server's port, the
+# schedule form's suggested passcode, the Add user form's suggested
+# password), and paragraphs drawn in the system's monospace font. The
+# browser's clock is fixed instead.
 MASKS = [
     ".settings-nav-version",
     ".about-version",
-    ".release-list",
+    '.about-links a[href$="/releases"]',
     "p:has(code)",
     ".facts-link",
     "#sf-passcode",
     "#au-password",
     ".home-personal",
 ]
-# A mask hides its box but not the box's size, and a release changes both the
-# version's width and the changelog's length: pin them so a release looks alike.
+# A mask hides its box but not the box's size, and a release changes the
+# version's width: pin it so a release looks alike.
 STEADY = """
 .about-version { width: 140px; }
-.release-list { height: 160px; overflow: hidden; }
+.about-links a[href$="/releases"] { width: 220px; overflow: hidden; }
 """
 SECTIONS = ["account", "meetings", "av", "shortcuts", "general", "users", "security", "email", "about"]
 

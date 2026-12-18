@@ -22,10 +22,10 @@ function inRoom(p, room) {
   var left = secondsLeft();
   if (left !== null) card.appendChild(el("p", "room-status", "Closing in " + clock(left)));
   var tools = el("div", "row-actions");
-  tools.appendChild(small("Ask for help", "btn--ghost", function () {
+  tools.appendChild(small("Ask for help", "", function () {
     post("breakouts/help").then(function () { toast("The host has been asked to join you."); }, toastError);
   }));
-  if (p.allow_return) tools.appendChild(small("Leave room", "btn--ghost", function () { goTo(null); }));
+  if (p.allow_return) tools.appendChild(small("Leave room", "", function () { goTo(null); }));
   card.appendChild(tools);
   return card;
 }

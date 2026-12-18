@@ -71,11 +71,11 @@ def test_settings_come_back_with_their_section_and_scroll(new_page, api):
     page = new_page(api, viewport=SHORT)
     page.goto("/")
     page.locator(".sidebar-foot").get_by_role("button", name="Settings").click()
-    page.locator('.settings-navitem[data-section="about"]').click()
-    scrolled = scroll_partway(page.locator('.settings-pane[data-pane="about"]'))
+    page.locator('.settings-navitem[data-section="av"]').click()
+    scrolled = scroll_partway(page.locator('.settings-pane[data-pane="av"]'))
     page.reload()
     expect(page.locator("#settings-modal")).to_be_visible()
-    expect(page.locator("#settings-section-title")).to_have_text("About")
+    expect(page.locator("#settings-section-title")).to_have_text("Audio & video")
     page.wait_for_function(f"document.querySelector('.settings-pane.is-active').scrollTop === {scrolled}")
 
 

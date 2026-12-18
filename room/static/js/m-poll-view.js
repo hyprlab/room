@@ -3,7 +3,7 @@
 import { el } from "./m-core.js";
 
 export function button(label, cls, fn) {
-  var b = el("button", "btn btn--xs " + (cls || "btn--ghost"), label);
+  var b = el("button", "btn btn--xs " + (cls || ""), label);
   b.type = "button";
   b.addEventListener("click", fn);
   return b;

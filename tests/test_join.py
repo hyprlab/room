@@ -53,8 +53,9 @@ def test_a_name_is_needed(guest):
 
 def test_the_passcode_must_match(guest):
     person = guest(join=False)
-    resp = person.join("Bo", pwd="wrong")
-    assert resp.status_code == 403 and resp.get_json() == {"error": "That passcode is not right."}
+    for pwd in ("wrong", "pässcode"):
+        resp = person.join("Bo", pwd=pwd)
+        assert resp.status_code == 403 and resp.get_json() == {"error": "That passcode is not right."}
 
 
 def test_the_host_needs_no_passcode_and_starts_the_meeting(app, host, lk):

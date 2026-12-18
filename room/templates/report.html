@@ -7,7 +7,7 @@
       <p class="setting-label">{{ live.started_at|local }}</p>
       <h3 class="panel-card-title">{{ meeting.topic }}</h3>
     </div>
-    <a class="btn btn--ghost btn--xs" href="{{ url_for('main.attendance_csv', session_id=live.id) }}">{{ icon("download") }} Attendance CSV</a>
+    <a class="btn btn--xs" href="{{ url_for('main.attendance_csv', session_id=live.id) }}">{{ icon("download") }} Attendance CSV</a>
   </div>
   <dl class="facts">
     <dt>Meeting ID</dt><dd>{{ meeting.pretty_code }}</dd>
