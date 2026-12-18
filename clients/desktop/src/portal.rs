@@ -20,6 +20,7 @@ use crate::meeting::Target;
 use crate::motion::{SMOOTH, arrive};
 use crate::palette::{Palette, palette};
 use crate::store::Account;
+use crate::turn;
 use crate::ui::{clickable, icon, icon_button, label, logo, marked, nav_row, primary, text_box, tip};
 
 pub const SIDEBAR_W: f32 = 276.;
@@ -108,7 +109,7 @@ pub struct Portal {
     pub error: Option<String>,
     pub notice: Option<String>,
     /// The account's picture, and whether the server answered last time.
-    picture: Option<Arc<Image>>,
+    pub picture: Option<Arc<Image>>,
     online: bool,
     join_input: Option<Entity<InputState>>,
     /// The Home tile under the pointer, which eases to its hover shade.
@@ -495,18 +496,12 @@ impl Portal {
             update: crate::update_ui::button(p, "account-update", cx),
         };
         let head = drag_region(div().h(px(64.)).px(px(12.)).flex().items_center()).child(logo(22., p));
-        div()
-            .w(px(SIDEBAR_W))
-            .h_full()
-            .flex_none()
+        let inside = div()
+            .flex_1()
+            .min_h_0()
             .flex()
             .flex_col()
-            .bg(p.panel)
-            // The window's corners don't clip it (chrome.rs).
-            .rounded_tl(crate::chrome::inner_radius(window))
-            .rounded_bl(crate::chrome::inner_radius(window))
             .px(px(EDGE))
-            .pb(px(EDGE))
             .child(head)
             .child(
                 div()
@@ -520,12 +515,24 @@ impl Portal {
                         d.child(self.nav(p, "nav-dashboard", "gauge", "Dashboard", Page::Dashboard, cx))
                     }),
             )
-            .child(div().mt(px(26.)).child(self.join_box(p, window, cx)))
-            .child(div().flex_1())
-            .child(foot.render(p).mt(px(10.)))
+            .child(div().mt(px(26.)).child(self.join_box(p, window, cx)));
+        div()
+            .w(px(SIDEBAR_W))
+            .h_full()
+            .flex_none()
+            .flex()
+            .flex_col()
+            .overflow_hidden()
+            .bg(p.panel)
+            // The window's corners don't clip it (chrome.rs).
+            .rounded_tl(crate::chrome::inner_radius(window))
+            .rounded_bl(crate::chrome::inner_radius(window))
+            .child(turn::side(inside, false, window, cx))
+            // The account stays where it is while Settings turns (turn.rs).
+            .child(div().px(px(EDGE)).pb(px(EDGE)).child(foot.render(p).mt(px(10.))))
     }
 
-    fn topbar(&self, p: &Palette, cx: &mut Context<Self>) -> WindowBar {
+    fn topbar(&self, p: &Palette, window: &Window, cx: &mut Context<Self>) -> WindowBar {
         let title = match self.page {
             Page::Home => "Home".to_owned(),
             Page::Meetings(_) => "Meetings".into(),
@@ -542,14 +549,14 @@ impl Portal {
             .child(icon("video", 17., p.accent_ink))
             .child("New meeting")
             .on_click(cx.listener(|this, _, _, cx| this.new_meeting(cx)));
-        WindowBar::new()
-            .h(px(60.))
+        let held = div()
             .pl(px(36.))
             .pr(px(10.))
             .gap(px(10.))
             .child(div().flex_1().text_size(px(17.)).font_weight(FontWeight::BOLD).child(title))
             .child(schedule)
-            .child(new)
+            .child(new);
+        WindowBar::new().h(px(60.)).pr(px(10.)).child(turn::bar_part(held, false, false, window, cx))
     }
 }
 
@@ -588,15 +595,20 @@ impl Render for Portal {
                 SMOOTH,
             ))
         });
+        let scroll = div().id("page").size_full().overflow_y_scroll().px(px(36.)).py(px(32.)).child(page);
         div().size_full().flex().child(self.sidebar(&p, window, cx)).child(
-            div().relative().flex_1().min_w_0().h_full().flex().flex_col().child(self.topbar(&p, cx)).child(
-                div()
-                    .relative()
-                    .flex_1()
-                    .min_h_0()
-                    .child(div().id("page").size_full().overflow_y_scroll().px(px(36.)).py(px(32.)).child(page))
-                    .children(notice),
-            ),
+            div()
+                .relative()
+                .flex_1()
+                .min_w_0()
+                .h_full()
+                .overflow_hidden()
+                .flex()
+                .flex_col()
+                .child(self.topbar(&p, window, cx))
+                .child(
+                    div().relative().flex_1().min_h_0().child(turn::main(scroll, false, window, cx)).children(notice),
+                ),
         )
     }
 }

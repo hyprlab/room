@@ -30,6 +30,7 @@ mod settings;
 mod sign_in;
 mod sign_in_side;
 mod store;
+mod turn;
 mod ui;
 mod update_ui;
 mod updates;
