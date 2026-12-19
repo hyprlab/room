@@ -7,7 +7,8 @@
 #
 #   static   ruff (lint, format), check-code.py, check-docs.py, commit messages
 #   tests    pytest without the browser, with the coverage floor
-#   browser  the Playwright suite, visual comparison included
+#   browser  the Playwright suite, visual comparison included, in CI's
+#            container (browser-tests.sh; needs podman or docker)
 #   image    docker build
 #   desktop  the desktop app's Rust: fmt, clippy, tests (on a machine with
 #            Rust; not part of the default run)
@@ -58,10 +59,14 @@ tests() {
 
 browser() {
     step "browser suite, with the visual comparison"
+    # Only Playwright's own image sets this path: CI is already inside it.
+    if [ "${PLAYWRIGHT_BROWSERS_PATH:-}" != /ms-playwright ]; then
+        tools/browser-tests.sh
+        return
+    fi
     # The suite skips itself without Playwright; here that is a failure.
     "$py" -c "import playwright.sync_api" 2>/dev/null || {
-        echo "Playwright is not installed: pip install -r requirements-dev.txt," >&2
-        echo "then $py -m playwright install chromium" >&2
+        echo "Playwright is not installed: pip install -r requirements-dev.txt" >&2
         return 1
     }
     "$py" -m pytest -q -m browser

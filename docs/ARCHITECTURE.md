@@ -83,7 +83,7 @@ insides.
 | A command | `cli.py` |
 | A call the apps need that no page has | `api.py`, under `/api/v1`, and its line in `docs/API.md` |
 | The desktop app | A view in `clients/desktop/src/` (a meeting's in `meeting/`), the server's calls, the meeting's protocol and its media in `crates/room-core/` ([DESKTOP.md](DESKTOP.md)) |
-| A test | `tests/test_<concern>.py`; behavior in the browser in `tests/browser/`; a deliberate new look, `UPDATE_BASELINES=1` and commit the screenshots |
+| A test | `tests/test_<concern>.py`; behavior in the browser in `tests/browser/`; a deliberate new look, `UPDATE_BASELINES=1 tools/browser-tests.sh` and commit the screenshots |
 
 The sizes are enforced, not hoped for: no file over 300 lines of Python,
 JavaScript or CSS or 200 of a template, no function over 50 lines or

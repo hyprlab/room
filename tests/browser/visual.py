@@ -2,15 +2,14 @@
 
 A screenshot is compared with its baseline in tests/browser/baselines/. A
 pixel differs when any channel moves by more than PIXEL_THRESHOLD; the shot
-fails when more than MAX_DIFF_RATIO of its pixels differ. Measured in October
-2026: the same machine renders identically every time, and the pinned
-Playwright image CI uses differs from it by at most 7 pixels a shot beyond 8
-levels, antialiasing at a few edges. So a full-width hairline, a missing
+fails when more than MAX_DIFF_RATIO of its pixels differ. The shots are always
+taken in the pinned Playwright image CI uses (tools/browser-tests.sh), since
+another machine's fonts draw differently. So a full-width hairline, a missing
 icon, or a color token moved by more than 8 levels fails. On failure the new
 shot and a diff (differences in red over a faded baseline) are written to
 tests/browser/visual-diffs/, which CI uploads.
 
-    UPDATE_BASELINES=1 pytest tests/browser/test_visual.py   # accept new looks
+    UPDATE_BASELINES=1 tools/browser-tests.sh tests/browser/test_visual.py   # accept new looks
 
 A missing baseline is written and the test skipped, so a new shot (or a new
 app from the template) starts its own; in CI a missing baseline fails.
@@ -28,6 +27,12 @@ DIFFS = HERE / "visual-diffs"
 PIXEL_THRESHOLD = 8
 MAX_DIFF_RATIO = 0.0001
 
+# Playwright's own image sets this path; CI and tools/browser-tests.sh use it.
+needs_ci_fonts = pytest.mark.skipif(
+    os.environ.get("PLAYWRIGHT_BROWSERS_PATH") != "/ms-playwright",
+    reason="the baselines need CI's fonts: run tools/browser-tests.sh",
+)
+
 
 def compare(png: bytes, name: str) -> None:
     from PIL import Image, ImageChops
@@ -38,7 +43,7 @@ def compare(png: bytes, name: str) -> None:
         BASELINES.mkdir(exist_ok=True)
         baseline_path.write_bytes(png)
         if missing and os.environ.get("CI"):
-            pytest.fail(f"no baseline for {name}; run the visual tests locally and commit it")
+            pytest.fail(f"no baseline for {name}; run tools/browser-tests.sh and commit it")
         if missing:
             pytest.skip(f"wrote a new baseline for {name}; look at it and commit it")
         return

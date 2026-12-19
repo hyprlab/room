@@ -31,7 +31,7 @@ a stage can be run alone (`tools/check.sh static`).
 | --- | --- |
 | `static` | `ruff check`, `ruff format --check`, `tools/check-code.py`, `tools/check-docs.py`, and the commit message hook over the commits not yet on `main` |
 | `tests` | `pytest` without the browser, with the coverage floor |
-| `browser` | The Playwright suite in `tests/browser`, the visual comparison included |
+| `browser` | The Playwright suite in `tests/browser`, the visual comparison included, in CI's container (`tools/browser-tests.sh`, with podman or docker) |
 | `image` | `docker build` |
 
 The pre-commit hook runs the `static` checks but the commit messages, in
@@ -58,9 +58,12 @@ change instead. The same test pins it.
 and joins the snapshot when it ships.
 
 **The visual comparison** checks screenshots of every page and settings
-section, at four widths, against `tests/browser/baselines/`.
+section, at four widths, against `tests/browser/baselines/`. Fonts draw
+differently from machine to machine, so it only runs in the container CI
+uses: `tools/browser-tests.sh tests/browser/test_visual.py`. A plain `pytest`
+skips it and runs the other browser tests.
 When a change is meant to change the look, run
-`UPDATE_BASELINES=1 .venv/bin/python -m pytest tests/browser/test_visual.py`,
+`UPDATE_BASELINES=1 tools/browser-tests.sh tests/browser/test_visual.py`,
 look at the new screenshots, and commit them with the change. A change of
 more than 8 levels in any color, over more than 0.01% of a screenshot, fails.
 A failure writes the new screenshot and a diff to
