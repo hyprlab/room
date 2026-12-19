@@ -10,7 +10,7 @@
 #   browser  the Playwright suite, visual comparison included
 #   image    docker build
 #   desktop  the desktop app's Rust: fmt, clippy, tests (on a machine with
-#            Rust, such as the build machine; not part of the default run)
+#            Rust; not part of the default run)
 #
 # CI runs each stage in its own job (.github/workflows/ci.yml) by calling this
 # script, so a check is defined here once. CHECK_BASE is the commit the

@@ -2,11 +2,10 @@
 # Check the desktop app and build its AppImage and Flatpak from the release
 # tag, not the working tree, so the files attached to the release are exactly
 # what was tagged and what passed tools/check.sh desktop. The Flatpak wraps
-# the AppImage's build, so the machine needs flatpak-builder and
-# org.freedesktop.Sdk//25.08 as well.
+# the AppImage's build. It runs here, on Linux with Rust, podman or docker,
+# flatpak-builder and org.freedesktop.Sdk//25.08.
 #
-#   tools/build-desktop.sh 1.2.0                          # here: Rust and podman or docker
-#   BUILD_HOST=jason@10.0.1.23 tools/build-desktop.sh 1.2.0     # on a Linux machine, over ssh
+#   tools/build-desktop.sh 1.2.0
 #
 # It leaves clients/desktop/dist/Room-1.2.0-x86_64.AppImage and
 # Room-1.2.0-x86_64.flatpak and publishes nothing, so run it before pushing
@@ -21,22 +20,23 @@ FLATPAK="Room-$VERSION-x86_64.flatpak"
 git rev-parse -q --verify "refs/tags/$TAG" >/dev/null || { echo "There is no tag $TAG." >&2; exit 1; }
 source tools/desktop-parts.sh
 OUT=clients/desktop/dist
-# One target directory across releases, so each check builds only what changed.
-BUILD='PATH="$HOME/.cargo/bin:$PATH" CARGO_TARGET_DIR="$HOME/.cache/room-release-target" tools/check.sh desktop && clients/desktop/packaging/linux/build-appimage.sh && clients/desktop/packaging/linux/build-flatpak.sh'
 mkdir -p $OUT
 
-if [ -n "${BUILD_HOST:-}" ]; then
-    dir="room-release/$TAG"
-    git archive "$TAG" "${PARTS[@]}" | ssh "$BUILD_HOST" \
-        "rm -rf ~/$dir && mkdir -p ~/$dir && tar -x -C ~/$dir && cd ~/$dir && $BUILD"
-    scp -q "$BUILD_HOST:$dir/$OUT/$APPIMAGE" "$BUILD_HOST:$dir/$OUT/$FLATPAK" $OUT/
-    ssh "$BUILD_HOST" "rm -rf ~/$dir"
-else
-    work=$(mktemp -d)
-    trap 'rm -rf "$work"' EXIT
-    git archive "$TAG" "${PARTS[@]}" | tar -x -C "$work"
-    (cd "$work" && sh -c "$BUILD")
-    cp "$work/$OUT/$APPIMAGE" "$work/$OUT/$FLATPAK" $OUT/
-fi
+# On the disk, not in /tmp, which is often memory and too small for this.
+WORK="$HOME/room-release/$TAG"
+trap 'rm -rf "$WORK"' EXIT
+rm -rf "$WORK"
+mkdir -p "$WORK"
+git archive "$TAG" "${PARTS[@]}" | tar -x -C "$WORK"
+(
+    cd "$WORK"
+    export PATH="$HOME/.cargo/bin:$PATH"
+    # One target directory across releases, so each check builds only what changed.
+    export CARGO_TARGET_DIR="$HOME/.cache/room-release-target"
+    tools/check.sh desktop
+    clients/desktop/packaging/linux/build-appimage.sh
+    clients/desktop/packaging/linux/build-flatpak.sh
+)
+cp "$WORK/$OUT/$APPIMAGE" "$WORK/$OUT/$FLATPAK" $OUT/
 echo "$OUT/$APPIMAGE"
 echo "$OUT/$FLATPAK"

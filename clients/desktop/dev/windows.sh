@@ -1,12 +1,12 @@
 #!/bin/bash
-# Works the Windows machine (WIN_HOST, the ThinkPad by default) over ssh,
-# as sync.sh and headless.sh do saginaw. The tree is copied to C:\room; what
-# runs in the signed-in session (the app, screenshots, input) goes through
-# dev/windows/run-in-session.ps1, since an ssh session has no screen.
+# Works the Windows machine (WIN_HOST, the ThinkPad by default) over ssh.
+# The tree is copied to C:\room; what runs in the signed-in session (the app,
+# screenshots, input) goes through dev/windows/run-in-session.ps1, since an
+# ssh session has no screen.
 #
 #   dev/windows.sh sync             copy the working tree there
 #   dev/windows.sh build            the app in release mode (log: C:\room-build.log)
-#   dev/windows.sh ffmpeg           FFmpeg, built on saginaw, for the installer and the built app
+#   dev/windows.sh ffmpeg           FFmpeg, built here, for the installer and the built app
 #   dev/windows.sh msi              the installer, then copied to dist/ here
 #   dev/windows.sh run [EXE]        start the built app (or EXE) in the session, logging (ROOM_LOG)
 #   dev/windows.sh log [N]          the app's log, its last N lines
