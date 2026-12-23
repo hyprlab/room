@@ -56,7 +56,7 @@ def test_setting_up(app, client, csrf):
         max_participants="30",
     )
     assert resp.status_code == 200 and resp.get_json() == {"ok": True}
-    assert client.get_cookie("remember_token") is not None
+    assert client.get_cookie(client.application.config["REMEMBER_COOKIE_NAME"]) is not None
     assert client.get("/").status_code == 200
     with app.app_context():
         admin = User.query.one()

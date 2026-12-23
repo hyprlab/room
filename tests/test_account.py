@@ -211,12 +211,12 @@ def test_a_remembered_session_stays_remembered(app, csrf):
     client.post(
         "/setup", json={"username": "admin@example.com", "password": "password1"}, headers={"X-CSRF": token}
     )
-    assert client.get_cookie("remember_token") is not None
+    assert client.get_cookie(client.application.config["REMEMBER_COOKIE_NAME"]) is not None
     resp = client.post(
         "/account/password", json={"current": "password1", "new": "password2"}, headers={"X-CSRF": token}
     )
     assert resp.status_code == 200
-    client.delete_cookie("session")
+    client.delete_cookie(client.application.config["SESSION_COOKIE_NAME"])
     # The new remember-me cookie alone signs the browser back in.
     assert client.get("/", headers={"Accept": "text/html"}).status_code == 200
 
@@ -225,12 +225,12 @@ def test_a_session_without_remember_me_gets_no_cookie(app, client, csrf, admin):
     client.post("/logout", headers={"X-CSRF": csrf})
     token = csrf
     client.post("/login", data={"_csrf": token, "username": "admin@example.com", "password": "password1"})
-    client.delete_cookie("remember_token")
+    client.delete_cookie(client.application.config["REMEMBER_COOKIE_NAME"])
     resp = client.post(
         "/account/password", json={"current": "password1", "new": "password2"}, headers={"X-CSRF": token}
     )
     assert resp.status_code == 200
-    assert client.get_cookie("remember_token") is None
+    assert client.get_cookie(client.application.config["REMEMBER_COOKIE_NAME"]) is None
 
 
 def test_initials_and_colors_match_the_apps():

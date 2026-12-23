@@ -44,14 +44,14 @@ def test_signing_in(stranger):
     client, token = stranger
     resp = login(client, token)
     assert resp.status_code == 302 and resp.headers["Location"] == "/"
-    assert client.get_cookie("remember_token") is None
+    assert client.get_cookie(client.application.config["REMEMBER_COOKIE_NAME"]) is None
     assert client.get("/").status_code == 200
 
 
 def test_keep_me_signed_in_sets_the_remember_cookie(stranger):
     client, token = stranger
     login(client, token, remember="on")
-    assert client.get_cookie("remember_token") is not None
+    assert client.get_cookie(client.application.config["REMEMBER_COOKIE_NAME"]) is not None
 
 
 def test_the_username_ignores_case_and_spaces(stranger):

@@ -6,6 +6,9 @@ All notable changes to Room are documented here. The format follows
 
 ## Unreleased
 
+### Fixed
+- Room and another app at the same address on a different port no longer sign each other out. Everyone signs in once more after this update, the desktop app included
+
 ## [1.0.0-beta.6] — 2026-12-23
 
 ### Changed

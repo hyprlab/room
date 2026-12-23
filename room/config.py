@@ -7,6 +7,7 @@ changes while the app runs live in the ``settings`` table instead (see
 defaults for those.
 """
 
+import hashlib
 import os
 import secrets
 from pathlib import Path
@@ -41,6 +42,13 @@ def _livekit_secret(data_dir: Path) -> str:
     keyfile.write_text(key)
     keyfile.chmod(0o600)
     return key
+
+
+def _cookie_name(kind: str, key: str) -> str:
+    """Named after the secret key, so each install has its own. Browsers share
+    cookies between the ports of one host: under Flask's default names, any
+    other app at the same address signed this one out when it set its own."""
+    return f"room_{kind}_{hashlib.blake2b(key.encode(), digest_size=4).hexdigest()}"
 
 
 def _flag(name: str, default: str) -> bool:
@@ -105,6 +113,8 @@ def from_environment() -> type:
 
         # The session cookie. SESSION_COOKIE_SECURE stays off by default because
         # the app is often reached over plain HTTP on a LAN; turn it on behind TLS.
+        SESSION_COOKIE_NAME = _cookie_name("session", SECRET_KEY)
+        REMEMBER_COOKIE_NAME = _cookie_name("remember", SECRET_KEY)
         SESSION_COOKIE_HTTPONLY = True
         SESSION_COOKIE_SAMESITE = "Lax"
         SESSION_COOKIE_SECURE = _flag("SESSION_COOKIE_SECURE", "0")
