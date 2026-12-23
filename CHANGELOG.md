@@ -9,6 +9,9 @@ All notable changes to Room are documented here. The format follows
 ### Changed
 - Desktop app: Settings slides in from the left in place of the sidebar and the page, each in its own panel while the window stays still, and slides back out when you leave it
 
+### Fixed
+- A request left unfinished can no longer keep a new instance from being set up
+
 ## [1.0.0-beta.5] — 2026-12-18
 
 ### Added
