@@ -186,7 +186,7 @@ def take_password(user: User, password: str) -> None:
     user.set_password(password)
     db.session.commit()
     csrf = session.get("_csrf")
-    login_user(user, remember=bool(request.cookies.get("remember_token")))
+    login_user(user, remember=bool(request.cookies.get(current_app.config["REMEMBER_COOKIE_NAME"])))
     if csrf:
         session["_csrf"] = csrf
 
