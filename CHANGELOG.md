@@ -6,6 +6,8 @@ All notable changes to Room are documented here. The format follows
 
 ## Unreleased
 
+## [1.0.0-beta.6] — 2026-12-23
+
 ### Changed
 - Desktop app: Settings slides in from the left in place of the sidebar and the page, each in its own panel while the window stays still, and slides back out when you leave it
 
