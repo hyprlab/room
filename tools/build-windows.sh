@@ -7,9 +7,9 @@
 #
 # The machine needs OpenSSH, Rust with the MSVC tools and WiX 5 on its PATH
 # (docs/DESKTOP.md). FFmpeg for the installer is built from the tag's
-# packaging/ffmpeg on the Linux build machine (BUILD_HOST, saginaw by
-# default). It leaves clients/desktop/dist/Room-1.2.0-x86_64.msi and
-# publishes nothing, so run it before pushing the tag.
+# packaging/ffmpeg here, with podman or docker. It leaves
+# clients/desktop/dist/Room-1.2.0-x86_64.msi and publishes nothing, so run
+# it before pushing the tag.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 

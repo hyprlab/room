@@ -62,9 +62,12 @@ def wizard():
 
 @bp.route("/setup", methods=["POST"])
 def submit():
+    # The body first: a POST's first query takes the database's write lock
+    # (database.py). Held from the check to the insert, it lets one request make
+    # the admin; held while a client sends its body, it would block the owner.
+    data = json_body()
     if not needs_setup():
         refuse("This instance is already set up.", 409)
-    data = json_body()
     username = clean_email(data.get("username"))
     password = data.get("password") or ""
     check(email_problem(username))

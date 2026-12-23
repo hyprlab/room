@@ -4,7 +4,8 @@ desktop and a phone. See visual.py for the comparison.
 The data is fixed, dates included, so the pages look the same on every run.
 Masked: the version, which changes with each release, and
 any paragraph with <code> in it, which is drawn in the system's monospace
-font and so differs from machine to machine.
+font. Run with tools/browser-tests.sh: the baselines hold the fonts of CI's
+container, so anywhere else these tests are skipped.
 """
 
 import sqlite3
@@ -14,7 +15,7 @@ import pytest
 from playwright.sync_api import expect
 
 from .conftest import DESKTOP, PHONE, Api, Server
-from .visual import compare
+from .visual import compare, needs_ci_fonts
 from .visual_data import FIXED, MEETINGS
 
 # Between the breakpoints: 820px is past 1060 and 900, 640px past 700 too
@@ -262,6 +263,7 @@ for _prefix, _viewport in (("tablet", TABLET), ("small", SMALL)):
         open_settings(page, "users", phone=True)
 
 
+@needs_ci_fonts
 @pytest.mark.parametrize("name", list(SHOTS))
 def test_looks_unchanged(browser, shots_server, fresh_server, name):
     viewport, user, fresh, scene = SHOTS[name]

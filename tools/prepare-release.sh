@@ -92,8 +92,7 @@ tools/cargo-version.sh "$VERSION"
 # The tests run on the release as it will be tagged: its changelog section
 # is rendered in the About window, which main's Unreleased one never is.
 echo "==> tests, on the release as it will ship"
-if [ -x .venv/bin/python ]; then py=.venv/bin/python; else py=python3; fi
-if ! "$py" -m pytest -q; then
+if ! tools/check.sh tests browser; then
     echo "Tests failed on v$VERSION as it would ship; nothing is committed." >&2
     echo "Back out with: git checkout -- . && git checkout $branch" >&2
     exit 1

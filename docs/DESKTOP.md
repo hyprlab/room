@@ -207,7 +207,7 @@ clients/desktop/            the app (binary `room`)
   src/warp.rs               the way in after a sign-in (off)
   src/appimage.rs           an AppImage's desktop file and icon, written at start
   assets/                   Inter, the icons (dev/icons.py), the logo, the emoji font
-  dev/                      sync, fmt, headless, icons, emoji-font, windows (the ThinkPad)
+  dev/                      headless, icons, emoji-font, windows (the ThinkPad)
   packaging/ffmpeg/         FFmpeg for Linux and Windows, built from source
   packaging/linux/          the AppImage, the Flatpak (flatpak/), and the icon in every size
   packaging/windows/        the installer (WiX), its build script and the icon
@@ -255,14 +255,12 @@ clients/desktop/            the app (binary `room`)
 
 The app builds on a Linux machine with Rust, podman or docker, and these
 packages (Fedora names): `alsa-lib-devel clang-devel glib2-devel
-pipewire-devel`. Here that is saginaw (`jason@10.0.1.23`, in `~/Dev/room`),
-since the development server has no Rust:
+pipewire-devel`. From the root:
 
 ```sh
-clients/desktop/dev/sync.sh             # copy the working tree there
-clients/desktop/dev/fmt.sh              # cargo fmt there, formatted files back
-ssh jason@10.0.1.23 'cd Dev/room && tools/check.sh desktop'
-ssh jason@10.0.1.23 'cd Dev/room && clients/desktop/packaging/linux/build-appimage.sh'
+cargo fmt --all
+tools/check.sh desktop
+clients/desktop/packaging/linux/build-appimage.sh
 ```
 
 `tools/check.sh desktop` runs `cargo fmt --check`, clippy with warnings as

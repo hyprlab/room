@@ -200,22 +200,50 @@ impl RoomApp {
     }
 
     fn open_settings(&mut self, account: Option<Account>, cx: &mut Context<Self>) {
-        let page = cx.new(|cx| SettingsPage::new(account, cx));
+        // The picture the sidebar shows already, so the account box at the
+        // foot doesn't change as Settings turns in over it.
+        let picture = match &self.screen {
+            Screen::Portal(portal) => portal.read(cx).picture.clone(),
+            _ => None,
+        };
+        let page = cx.new(|cx| {
+            let mut page = SettingsPage::new(account, cx);
+            page.avatar = picture;
+            page
+        });
         self._subs.push(cx.subscribe(&page, |this, page, ev: &SettingsEvent, cx| {
-            this.settings = None;
+            // A second Back while Settings turns away is the same one.
+            if crate::turn::turning(cx) {
+                return;
+            }
             if let Screen::Portal(portal) = &this.screen {
                 let left = page.read(cx).data.as_ref().map(|d| d.account.clone());
                 match ev {
-                    SettingsEvent::SignOut => portal.update(cx, |portal, cx| portal.sign_out(cx)),
-                    SettingsEvent::Close => portal.update(cx, |portal, cx| {
-                        if let Some(account) = &left {
-                            portal.took_settings(account, cx);
+                    SettingsEvent::SignOut => {
+                        this.settings = None;
+                        portal.update(cx, |portal, cx| portal.sign_out(cx));
+                    }
+                    // Settings stays until it has turned away (render).
+                    SettingsEvent::Close => {
+                        crate::turn::start(false, cx);
+                        if !crate::turn::turning(cx) {
+                            this.settings = None;
                         }
-                    }),
+                        portal.update(cx, |portal, cx| {
+                            if let Some(account) = &left {
+                                portal.took_settings(account, cx);
+                            }
+                        });
+                    }
                 }
+            } else {
+                this.settings = None;
             }
             cx.notify();
         }));
+        if matches!(self.screen, Screen::Portal(_)) {
+            crate::turn::start(true, cx);
+        }
         self.settings = Some(page);
     }
 
@@ -377,12 +405,27 @@ impl Render for RoomApp {
         if self.dialog.is_some() && window.focused(cx).is_none() {
             self.focus.focus(window, cx);
         }
+        if crate::turn::finish(window, cx) == Some(false) {
+            self.settings = None;
+        }
         let (main, framed) = match (&self.settings, &self.screen) {
+            // Settings over the portal while it turns in or out (turn.rs).
+            (Some(page), Screen::Portal(portal)) if crate::turn::turning(cx) => {
+                let both = div()
+                    .relative()
+                    .size_full()
+                    .child(portal.clone())
+                    .child(div().absolute().inset_0().child(page.clone()))
+                    .child(crate::motion::inert());
+                (both.into_any_element(), false)
+            }
             (Some(page), _) => (page.clone().into_any_element(), false),
             (None, screen) => self.screen_view(screen, &p, cx),
         };
-        // Each screen fades in as it replaces another.
+        // Each screen fades in as it replaces another; Settings turns in
+        // over the portal instead.
         let name = match (&self.settings, &self.screen) {
+            (Some(_), Screen::Portal(_)) => "portal",
             (Some(_), _) => "settings",
             (None, Screen::Loading) => "loading",
             (None, Screen::Welcome) => "welcome",

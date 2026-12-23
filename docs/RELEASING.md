@@ -97,7 +97,7 @@ everything main has unreleased, sets `__version__`, runs the checks, commits
 the same version ([Desktop app](#desktop-app)). Then publish:
 
 ```sh
-BUILD_HOST=jason@10.0.1.23 tools/build-desktop.sh X.Y.0-beta.K
+tools/build-desktop.sh X.Y.0-beta.K
 WIN_HOST=jason@10.0.1.35 tools/build-windows.sh X.Y.0-beta.K
 git push origin main beta vX.Y.0-beta.K
 tools/fetch-arm.sh X.Y.0-beta.K           # the ARM builds, which the tag's push started
@@ -127,7 +127,7 @@ That turns `## Unreleased` into `## [X.Y.Z] — date`, sets `__version__`, runs
 the checks, commits `chore(release): X.Y.Z`, tags it, and stops. Then publish:
 
 ```sh
-BUILD_HOST=jason@10.0.1.23 tools/build-desktop.sh X.Y.Z
+tools/build-desktop.sh X.Y.Z
 WIN_HOST=jason@10.0.1.35 tools/build-windows.sh X.Y.Z
 git push origin main vX.Y.Z
 tools/fetch-arm.sh X.Y.Z           # the ARM builds, which the tag's push started
@@ -150,16 +150,15 @@ superseded releases (below).
 The server and the desktop app are one release with one version:
 `tools/prepare-release.sh` sets the Rust workspace's version with
 `tools/cargo-version.sh`, and the tests hold it equal to `__version__`.
-`tools/build-desktop.sh` builds the AppImage from the tag on a Linux
-machine with Rust (`BUILD_HOST`), after `tools/check.sh desktop` passes
-there, and then the Flatpak, which wraps the AppImage's build on the
-Freedesktop runtime (`packaging/linux/build-flatpak.sh`, so that machine
-needs flatpak-builder and `org.freedesktop.Sdk//25.08`); it publishes
+`tools/build-desktop.sh` builds the AppImage from the tag on this machine
+(Linux with Rust, and podman or docker), after `tools/check.sh desktop`
+passes, and then the Flatpak, which wraps the AppImage's build on the
+Freedesktop runtime (`packaging/linux/build-flatpak.sh`, which needs
+flatpak-builder and `org.freedesktop.Sdk//25.08`); it publishes
 nothing. `tools/build-windows.sh` builds the Windows
 installer from the tag on the Windows machine (`WIN_HOST`, the ThinkPad at
-`jason@10.0.1.35`), with the FFmpeg it carries built from the tag on the
-Linux machine (`BUILD_HOST`, saginaw by default); it too publishes nothing.
-Those are the x86_64 builds. The ARM builds (aarch64) come from GitHub's ARM
+`jason@10.0.1.35`), with the FFmpeg it carries built from the tag here;
+it too publishes nothing. Those are the x86_64 builds. The ARM builds (aarch64) come from GitHub's ARM
 runners, since none of these machines is ARM: pushing the tag starts
 `.github/workflows/arm.yml`, which builds the AppImage, the Flatpak and the
 MSI from it with the same scripts, then installs and starts each on the
@@ -249,6 +248,7 @@ first time this comes up in a project.
 
 `tools/publish-image.sh` builds from the tag with `git archive`, not from the
 working tree, so the image is exactly what was released. It pushes
-`linux/amd64` only; set `PLATFORMS=linux/amd64,linux/arm64` once the host's
-buildx has an arm64 builder. Users pick a channel with `IMAGE_TAG` in their
-`.env`: `latest` (default), `beta`, or a version to pin.
+`linux/amd64` only, built on this machine; arm64 is never built or emulated
+here, only on GitHub's ARM runners (a workflow like Tiles' `arm-image.yml`).
+Users pick a channel with `IMAGE_TAG` in their `.env`: `latest` (default),
+`beta`, or a version to pin.
