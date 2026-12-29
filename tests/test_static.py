@@ -67,7 +67,8 @@ def test_every_module_is_mapped_to_its_versioned_url(client, csrf, path):
 
 def test_the_entry_and_its_modules_are_versioned_and_preloaded(client, csrf, admin):
     _, preloads, entries = page(client, "/")
-    assert entries == [versioned("app.js")]
+    popover = JS.parent / "ui/js/popover.js"  # the UI kit's, for the sidebar's sign-out question
+    assert entries == [f"/static/ui/js/popover.js?v={int(os.path.getmtime(popover))}", versioned("app.js")]
     reachable, queue = [], ["app.js"]
     while queue:
         name = queue.pop(0)

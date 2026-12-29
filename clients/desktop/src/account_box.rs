@@ -1,21 +1,31 @@
 //! The box at the foot of the portal's sidebar with your picture, name and
 //! email, Settings and Sign out, as Flaq's account row. Settings' rail shows
 //! it in the same place, its gear in the accent while Settings is open.
+//! Sign out asks first, just above the box, as the web app's does.
 //! The picture is fetched from the server.
 
 use std::sync::Arc;
 
 use gpui_kit::prelude::*;
-use gpui_kit::{App, ClickEvent, Div, FontWeight, Image, ImageFormat, Window, div, img, px};
+use gpui_kit::{
+    AnyElement, App, ClickEvent, Div, FocusHandle, FontWeight, Image, ImageFormat, KeyDownEvent, Window, div, img, px,
+};
 use room_core::api::Server;
 use room_core::models::Me;
 use room_core::rt::io;
 
+use crate::chrome::content_bounds;
+use crate::modal::on_escape;
 use crate::palette::Palette;
-use crate::ui::{clickable, hue, icon, initials, tip};
+use crate::popover::{Place, Popover, anchor, bounds_of};
+use crate::ui::{clickable, ghost, hue, icon, initials, primary, tip};
 
 /// The room between the sidebar's edges and the box.
 pub const EDGE: f32 = 14.;
+
+/// Where the box and its Sign out were last drawn (popover.rs).
+const BOX: &str = "account-box";
+const SIGN_OUT: &str = "account-sign-out";
 
 /// What a picture's name says it is, and its type for an upload.
 pub fn format_of(name: &str) -> Option<(ImageFormat, &'static str)> {
@@ -111,6 +121,7 @@ impl AccountBox {
         )
         .on_click(move |ev, window, cx| open(ev, window, cx));
         div()
+            .relative()
             .flex()
             .flex_none()
             .items_center()
@@ -122,14 +133,70 @@ impl AccountBox {
             .border_1()
             .border_color(p.line)
             .bg(p.bg)
+            .child(anchor(BOX))
             .child(who)
             .children(self.update)
             .child(
                 tip(button(p, "account-settings", "settings", gear), "Settings")
                     .on_click(move |ev, window, cx| on_settings(ev, window, cx)),
             )
-            .child(tip(button(p, "account-sign-out", "sign-out", p.muted), "Sign out").on_click(on_sign_out))
+            .child(
+                tip(button(p, SIGN_OUT, "sign-out", p.muted).relative().child(anchor(SIGN_OUT)), "Sign out")
+                    .on_click(on_sign_out),
+            )
     }
+}
+
+/// The question over the box before signing out, pointing at its button.
+/// Enter signs out, as the web app's focused button does; Escape, Cancel or
+/// a click elsewhere closes it.
+pub fn sign_out_question(
+    p: &Palette,
+    focus: &FocusHandle,
+    window: &Window,
+    cx: &App,
+    close: impl Fn(&mut Window, &mut App) + Clone + 'static,
+    sign_out: impl Fn(&mut Window, &mut App) + Clone + 'static,
+) -> AnyElement {
+    let (cancel, enter) = (close.clone(), sign_out.clone());
+    let buttons = div()
+        .flex()
+        .gap(px(8.))
+        .child(
+            ghost(p, "sign-out-no", "Cancel")
+                .flex_1()
+                .h(px(36.))
+                .justify_center()
+                .on_click(move |_, window, cx| cancel(window, cx)),
+        )
+        .child(
+            primary(p, "sign-out-yes", "Sign out", false)
+                .flex_1()
+                .h(px(36.))
+                .px(px(11.))
+                .rounded(px(8.))
+                .text_size(px(13.))
+                .on_click(move |_, window, cx| sign_out(window, cx)),
+        );
+    // The box is noted inside its outline, a pixel in from its edge.
+    let place = Place::card(bounds_of(BOX, window, cx).dilate(px(1.)), bounds_of(SIGN_OUT, window, cx));
+    let panel = crate::ui::menu_panel(p, place.width)
+        .p(px(14.))
+        .gap(px(14.))
+        .child(div().text_size(px(14.)).font_weight(FontWeight::BOLD).child("Sign out of Room?"))
+        .child(buttons);
+    let shown = Popover { id: "sign-out-ask".into(), place, panel, leaving: None }.render(
+        p,
+        content_bounds(window),
+        close.clone(),
+    );
+    on_escape(div().absolute().child(shown), focus, close)
+        .on_key_down(move |ev: &KeyDownEvent, window, cx| {
+            if ev.keystroke.key == "enter" {
+                enter(window, cx);
+            }
+        })
+        .into_any_element()
 }
 
 fn button(p: &Palette, id: &'static str, name: &str, color: gpui_kit::Hsla) -> gpui_kit::Stateful<Div> {

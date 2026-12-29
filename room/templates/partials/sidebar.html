@@ -1,4 +1,5 @@
 {% from "partials/avatar.html" import avatar %}
+{% from "ui/sidebar.html" import sign_out with context %}
 {% macro navitem(name, label, icon_name, endpoint) %}
         <a class="navitem {{ 'is-active' if page == name }}" href="{{ url_for(endpoint) }}"{% if page == name %} aria-current="page"{% endif %}>
           {{ icon(icon_name) }}
@@ -43,11 +44,7 @@
       <button class="iconbtn" data-open="settings-modal" aria-label="Settings" title="Settings">
         {{ icon("settings") }}
       </button>
-      <form method="post" action="{{ url_for('auth.logout') }}" class="inline-form">
-        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
-        <button class="iconbtn" aria-label="Sign out" title="Sign out">
-          {{ icon("sign-out") }}
-        </button>
-      </form>
+      {{ sign_out(url_for('auth.logout')) }}
     </div>
   </aside>
+  <script type="module" src="{{ static_url('ui/js/popover.js') }}"></script>

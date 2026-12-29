@@ -29,7 +29,7 @@ x86_64 and for ARM (aarch64), the ARM ones on GitHub's ARM runners
 - **The portal**, laid out as the web app's: the sidebar (Home, Meetings,
   Recordings, Dashboard for admins, Join a meeting, and at its foot your
   picture and name, which open Settings at Account, with Settings and Sign
-  out), the top bar (Schedule, New
+  out, which asks first just above them), the top bar (Schedule, New
   meeting), and the pages. Home has New meeting, Join, Schedule and Copy my
   room link, the time, and a list switched between In progress (first: every
   meeting running on the server, to join at once; another's still asks its

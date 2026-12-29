@@ -39,6 +39,8 @@ enum Dialog {
     Poll(Entity<PollDialog>),
     /// The portal asks before something that can't be undone.
     Confirm(Ask),
+    /// Whether to sign out, asked over the account box (account_box.rs).
+    SignOut,
 }
 
 pub struct RoomApp {
@@ -126,6 +128,10 @@ impl RoomApp {
         match ev {
             PortalEvent::SignedOut(url) => {
                 update(cx, |s| s.forget(url));
+                // Signed out by the server while the question was open.
+                if matches!(self.dialog, Some(Dialog::SignOut)) {
+                    self.dialog = None;
+                }
                 self.screen = Screen::Welcome;
             }
             PortalEvent::Join(typed) => {
@@ -171,6 +177,7 @@ impl RoomApp {
                 }));
                 self.dialog = Some(Dialog::Poll(dialog));
             }
+            PortalEvent::AskSignOut => self.dialog = Some(Dialog::SignOut),
             PortalEvent::Confirm(ask) => self.dialog = Some(Dialog::Confirm(ask.clone())),
             PortalEvent::Edit(account, id) => {
                 let (account, id) = (account.clone(), *id);
@@ -219,6 +226,7 @@ impl RoomApp {
             if let Screen::Portal(portal) = &this.screen {
                 let left = page.read(cx).data.as_ref().map(|d| d.account.clone());
                 match ev {
+                    SettingsEvent::AskSignOut => this.dialog = Some(Dialog::SignOut),
                     SettingsEvent::SignOut => {
                         this.settings = None;
                         portal.update(cx, |portal, cx| portal.sign_out(cx));
@@ -379,7 +387,31 @@ impl RoomApp {
         }
     }
 
-    fn dialog_layer(&self, p: &Palette, corner: gpui_kit::Pixels, cx: &mut Context<Self>) -> Option<AnyElement> {
+    /// Asks before signing out, from the portal or from Settings over it.
+    fn sign_out_layer(&self, p: &Palette, window: &Window, cx: &mut Context<Self>) -> AnyElement {
+        let (closing, leaving) = (cx.entity().downgrade(), cx.entity().downgrade());
+        let close = move |window: &mut Window, cx: &mut App| {
+            // Settings takes the focus back, for its Escape.
+            window.blur(cx);
+            let _ = closing.update(cx, |this, cx| {
+                this.dialog = None;
+                cx.notify();
+            });
+        };
+        let sign_out = move |window: &mut Window, cx: &mut App| {
+            window.blur(cx);
+            let _ = leaving.update(cx, |this, cx| {
+                (this.dialog, this.settings) = (None, None);
+                if let Screen::Portal(portal) = &this.screen {
+                    portal.update(cx, |portal, cx| portal.sign_out(cx));
+                }
+                cx.notify();
+            });
+        };
+        crate::account_box::sign_out_question(p, &self.focus, window, cx, close, sign_out)
+    }
+
+    fn dialog_layer(&self, p: &Palette, window: &Window, cx: &mut Context<Self>) -> Option<AnyElement> {
         let dialog = self.dialog.as_ref()?;
         let weak = cx.entity().downgrade();
         let close = move |_: &mut gpui_kit::Window, cx: &mut gpui_kit::App| {
@@ -393,8 +425,9 @@ impl RoomApp {
             Dialog::Schedule(d) => div().child(d.clone()),
             Dialog::Poll(d) => div().child(d.clone()),
             Dialog::Confirm(ask) => self.confirm_card(p, ask, cx),
+            Dialog::SignOut => return Some(self.sign_out_layer(p, window, cx)),
         };
-        Some(crate::modal::layer(p, corner, &self.focus, close, card))
+        Some(crate::modal::layer(p, crate::chrome::inner_radius(window), &self.focus, close, card))
     }
 }
 
@@ -402,7 +435,10 @@ impl Render for RoomApp {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let p = palette(cx);
         let corner = radius(window);
-        if self.dialog.is_some() && window.focused(cx).is_none() {
+        // Nothing in the sign-out question takes the focus itself, so it goes
+        // from whatever has it under the question.
+        let asking = matches!(self.dialog, Some(Dialog::SignOut)) && !self.focus.is_focused(window);
+        if asking || (self.dialog.is_some() && window.focused(cx).is_none()) {
             self.focus.focus(window, cx);
         }
         if crate::turn::finish(window, cx) == Some(false) {
@@ -450,7 +486,7 @@ impl Render for RoomApp {
             .when(corner > px(0.), |d| d.border_1().border_color(p.line_strong))
             .child(main)
             .when(framed, |d| d.child(div().absolute().top_0().left_0().right_0().child(bar)))
-            .children(self.dialog_layer(&p, crate::chrome::inner_radius(window), cx))
+            .children(self.dialog_layer(&p, window, cx))
     }
 }
 

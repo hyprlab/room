@@ -115,7 +115,7 @@
 
 /* ————— Settings additions ————— */
 .avatar img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
-.avatar--lg { width: 64px; height: 64px; font-size: 26px; }
+.avatar--lg { width: 64px; height: 64px; margin-right: 0; border-radius: var(--radius-sm); font-size: 26px; }  /* not the kit's, which is for its own picker */
 .avatar-row { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; }
 .avatar-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .avatar-tools .hint { flex-basis: 100%; }
