@@ -46,24 +46,32 @@ pub enum Side {
 }
 
 /// Where a popover opens: beside `target`, `width` wide; a menu points at
-/// it with an arrow, a drop-down list lines up under it instead.
+/// it with an arrow, a drop-down list lines up under it instead. One beside
+/// a card points at `tip`, the control in it that opened it.
 #[derive(Clone, Copy, Debug)]
 pub struct Place {
     pub target: Bounds<Pixels>,
     pub side: Side,
     pub width: f32,
     pub arrow: bool,
+    pub tip: Option<Pixels>,
 }
 
 impl Place {
     pub fn menu(target: Bounds<Pixels>, side: Side, width: f32) -> Self {
-        Place { target, side, width, arrow: true }
+        Place { target, side, width, arrow: true, tip: None }
+    }
+
+    /// Over the whole of `card`, as wide, pointing at `control` in it.
+    pub fn card(card: Bounds<Pixels>, control: Bounds<Pixels>) -> Self {
+        let width = f32::from(card.size.width);
+        Place { target: card, side: Side::Above, width, arrow: true, tip: Some(control.center().x) }
     }
 
     /// A drop-down's list: under its box (over it near the window's foot),
     /// as wide.
     pub fn list(target: Bounds<Pixels>) -> Self {
-        Place { target, side: Side::Auto, width: f32::from(target.size.width), arrow: false }
+        Place { target, side: Side::Auto, width: f32::from(target.size.width), arrow: false, tip: None }
     }
 }
 
@@ -83,7 +91,8 @@ fn horizontal(place: &Place, (lo, hi): (f32, f32)) -> (f32, f32) {
     let x = if place.arrow { center - place.width / 2. } else { left };
     let x = x.min(hi - MARGIN - place.width).max(lo + MARGIN);
     let corner = 14.;
-    let tip = (center - x - ARROW_W / 2.).clamp(corner, (place.width - corner - ARROW_W).max(corner));
+    let at = place.tip.map_or(center, f32::from);
+    let tip = (at - x - ARROW_W / 2.).clamp(corner, (place.width - corner - ARROW_W).max(corner));
     (x, tip)
 }
 
@@ -236,6 +245,18 @@ mod tests {
         assert_eq!(x, 1179. - 8. - 260.);
         let (x, _) = horizontal(&Place::menu(at(20., 30.), Side::Above, 260.), (21., 1179.));
         assert_eq!(x, 21. + 8.);
+    }
+
+    #[test]
+    fn over_a_card_it_is_as_wide_and_points_at_the_control() {
+        // The account box and its Sign out, 7 pixels from the box's edge.
+        let (card, control) = (at(35., 232.), at(226., 34.));
+        let place = Place::card(card, control);
+        assert_eq!(place.width, 232.);
+        let (x, tip) = horizontal(&place, (21., 1179.));
+        assert_eq!(x, 35.);
+        // Within a pixel: the arrow keeps out of the panel's round corner.
+        assert!((x + tip + 11. - 243.).abs() <= 1.);
     }
 
     #[test]

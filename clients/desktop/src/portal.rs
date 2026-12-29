@@ -91,6 +91,8 @@ pub enum PortalEvent {
     /// Ask before something that can't be undone.
     Confirm(Ask),
     Settings(Account),
+    /// Ask before signing out.
+    AskSignOut,
 }
 
 pub struct Portal {
@@ -492,7 +494,7 @@ impl Portal {
             online: self.online,
             settings_open: false,
             on_settings: Box::new(cx.listener(|this, _, _, cx| cx.emit(PortalEvent::Settings(this.account.clone())))),
-            on_sign_out: Box::new(cx.listener(|this, _, _, cx| this.sign_out(cx))),
+            on_sign_out: Box::new(cx.listener(|_, _, _, cx| cx.emit(PortalEvent::AskSignOut))),
             update: crate::update_ui::button(p, "account-update", cx),
         };
         let head = drag_region(div().h(px(64.)).px(px(12.)).flex().items_center()).child(logo(22., p));

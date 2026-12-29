@@ -33,6 +33,8 @@ use crate::palette::Palette;
 use crate::store::Account;
 
 pub enum SettingsEvent {
+    /// The account box's Sign out, which asks first.
+    AskSignOut,
     SignOut,
     Close,
 }

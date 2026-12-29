@@ -8,6 +8,7 @@ All notable changes to Room are documented here. The format follows
 
 ### Changed
 - Sign out asks first, just above your name in the sidebar
+- Desktop app: Sign out in the sidebar asks first too, just above your name
 
 ## [1.0.0-beta.7] — 2026-12-23
 

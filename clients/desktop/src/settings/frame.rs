@@ -65,7 +65,7 @@ impl SettingsPage {
                 online: self.data.is_some(),
                 settings_open: true,
                 on_settings: Box::new(cx.listener(|_, _, _, cx| cx.emit(SettingsEvent::Close))),
-                on_sign_out: Box::new(cx.listener(|_, _, _, cx| cx.emit(SettingsEvent::SignOut))),
+                on_sign_out: Box::new(cx.listener(|_, _, _, cx| cx.emit(SettingsEvent::AskSignOut))),
                 update: crate::update_ui::button(p, "settings-update", cx),
             };
             div().px(px(EDGE)).pb(px(EDGE)).child(boxed.render(p).mt(px(10.)))
