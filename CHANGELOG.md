@@ -10,6 +10,9 @@ All notable changes to Room are documented here. The format follows
 - Sign out asks first, just above your name in the sidebar
 - Desktop app: Sign out in the sidebar asks first too, just above your name
 
+### Fixed
+- Flask and requests are updated for their published security fixes
+
 ## [1.0.0-beta.7] — 2026-12-23
 
 ### Fixed
