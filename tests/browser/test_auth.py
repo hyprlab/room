@@ -84,6 +84,8 @@ def test_signing_in_and_out(new_page, server):
     expect(page.locator(".context-title")).to_have_text("Home")
 
     page.get_by_role("button", name="Sign out").click()
+    ask = page.get_by_role("dialog", name="Sign out of Room?")
+    ask.get_by_role("button", name="Sign out").click()
     expect(page).to_have_url(server.url + "/login")
     page.goto("/meetings?tab=previous")
     expect(page).to_have_url(server.url + "/login?next=/meetings?tab%3Dprevious")
